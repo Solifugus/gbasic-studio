@@ -1,91 +1,83 @@
-# Asks for gBASIC, held until it has time
+# Asks for gBASIC
 
-gBASIC is busy porting to other platforms (2026-11-11), so Studio's asks wait
-here rather than being sent. Each one says what Studio does meanwhile, so
-none of them blocks anything. **Before sending one, check gBASIC's HEAD:** a
-request list is a snapshot and can be stale before it is read (CLAUDE.md,
-§0.33's lesson). Remove an entry when it lands, and say what Studio changed.
+Studio's requests of the language, with what Studio does meanwhile, so none of
+them blocks anything. **Before acting on one, check gBASIC's HEAD:** a request
+list is a snapshot and can be stale before it is read (CLAUDE.md, §0.33's
+lesson). When one lands, Matthew passes on its commit and final spelling;
+until then Studio keeps its workaround. Remove an entry when Studio has moved
+onto it, and say what changed.
 
-Checked against gBASIC `018f18f5` on 2026-11-11 and 2026-11-14, and `5592db1e` (with `windows-port`) on 2026-11-14.
+Last reconciled with the gBASIC session's reply of 2026-11-28 (gBASIC HEAD
+`94340ec8`).
 
-## Language
+## Coming -- approved, not ready yet
 
-- **Line continuation after a binary operator.** A `+` at the end of a line is
-  a parse error (`unexpected NEWLINE`), so a long string built over several
-  lines has to be an array and a `join`. *Met by:* `studio_lesson.prelude`.
+Keep the workaround until Matthew says the piece is ready.
 
-## Processes
+- **Line continuation after a binary operator.** A line ending in `+`, `and`
+  and the like will continue onto the next. *Workaround to remove:*
+  `studio_lesson.prelude` builds its text as an array and a `join`.
+- **`process.exec`** (POSIX `execve`; on Windows run, wait, and leave with the
+  child's status) and/or `group: "same"` on `process.start`. Measured: a child
+  `process.start` makes sits in a process group of its own, so a terminal's
+  Ctrl+C ended the launcher and orphaned the window. *Workaround to remove:*
+  `./studio` evals the plan `app/launch.bas --plan-sh` prints and lets the
+  shell exec it; the launcher can then be gBASIC alone.
+- **A neutral window-chrome theme**: background, text, button and accent
+  colours in one record each backend applies its own way (Qt through its
+  palette). *Workaround to revisit:* Studio's toolbar SVGs and the light
+  palette under a dark rendering, for what a stylesheet could not reach.
+- **A header-less `markdown` block** (an option on `ui.blocks`; spelling to
+  come). The collapse bar shows over open documentation prose too. *Meanwhile:*
+  nothing; it is cosmetic (CLAUDE.md, "Documentation comments as prose").
 
-- **`stdin:` on `process.run`.** `process.start` has `stdin: "pipe"`;
-  `process.run` has nothing, so its child inherits Studio's stdin. *Met by:*
-  the measured export and Check Lesson time out a program that calls `input`
-  (10s) and refuse it. With `stdin: ""` (or a closed stdin) such a program
-  would see end-of-input at once, and the checker's `--- input` could be
-  offered.
+## Asked 2026-11-26, queued -- tables under a section
 
-- **An `exec`, or a child in the caller's process group.** A launcher
-  written in gBASIC cannot hand over to the program it starts: there is no
-  `exec`, and `process.start` puts the child in a group of its own --
-  measured, so a terminal's Ctrl+C (sent to the foreground group) ends the
-  launcher and orphans the child. *Met by:* `./studio` evals a plan
-  `app/launch.bas` prints and lets the shell exec it; `studio.cmd` runs a
-  child and Ctrl+C there is the Windows session's to measure. Either a
-  `process.exec(options)` (POSIX `execve`; on Windows run, wait, and leave
-  with the child's status) or a `group: "same"` option would let the
-  launcher be gBASIC alone.
+From the user's table design (memory `table-display-design`). Studio did its
+own half: the export is read in windows (`studio_table.from_export_file`,
+`read_at`), and the grid has no sort.
 
-## Across platforms (from `docs/windows_readiness.md`)
+- **An asking table block**: content as a row count and a cell source, so the
+  editor's table never needs all its rows (the grid window's `table to ask`
+  does this already).
+- **`align:` per column in a table block**, so numbers sit right as they do in
+  the grid window.
+- **Two events on a table block**: the top-left CORNER, for the wide/tall
+  toggle Studio does by transposing; and the TITLE bar, to pop the table out
+  into the grid window.
+- **A user-resizable block**: six rows by default, dragged taller, the height
+  reported so Studio can keep it per table.
 
-- **`GBASIC_PATH` on Windows.** Both splitters cut at `:` (`src/main.c:417`,
-  `src/eval.c:9577`; the reference says "colon-separated"), so any absolute
-  Windows entry (`C:\...`) comes apart at its drive letter. `;` on Windows,
-  as `PATH` does, would be the expected answer. *Meanwhile:* a relative `lib`
-  only, and gBASIC finding its own stdlib.
-  (`studio_paths` now meets the next three in Studio, after the first
-  Windows run; a builtin would make them one answer for every program.)
-- **"Is this path absolute?" as a builtin.** gBASIC has `path_is_absolute` in
-  C, reading both separators on Windows; programs test `left(p, 1) = "/"`,
-  which calls `C:\x` relative.
-- **A lexical path normaliser, and a same-file comparison.** `real_path`
-  needs the path to exist; an editor canonicalises paths it is about to
-  create, and decides whether two spellings are one open document. On Windows
-  that comparison also has to ignore case. Something like `normal_path(p)`
-  and `same_path(a, b)`.
-- **Where per-user data goes.** gBASIC solved this for itself
-  (`%LOCALAPPDATA%\gbasic` ahead of `HOME`, because PowerShell and cmd set no
-  `HOME`); every application has the same question. A builtin answering the
-  platform's per-user data directory would make it one answer.
+## Proposed -- not yet confirmed by Matthew
 
-## Qt
+- **`stdin:` on `process.run`** (today `unknown option 'stdin'`). The child
+  inherits Studio's stdin. *Meanwhile:* the measured export and Check Lesson
+  time out a program that calls `input` (10 s) and refuse it.
+- **Path builtins**: `path_is_absolute`, `normal_path`, `same_path`
+  (case-blind on Windows), and the per-user data directory. *Meanwhile:*
+  `lib/studio_paths.bas` and `studio_launch.default_home` answer these for
+  Studio alone (docs/windows_readiness.md).
+- **`GBASIC_PATH` split at `;` on Windows.** It is split at `:`, so an absolute
+  Windows entry (`C:\...`) comes apart at its drive letter. *Meanwhile:* the
+  Windows launcher passes only the relative `lib`.
 
-- **A header-less `markdown` block.** The collapse bar shows over open prose
-  too; documentation reads better without it. *Met by:* nothing; it is
-  cosmetic. (CLAUDE.md, "Documentation comments as prose".)
-- **A palette verb.** A stylesheet does not move Qt's palette, so Studio's
-  dark sheet cannot reach what the palette paints (standard-pixmap icons, a
-  combo's arrow, dock buttons). *Met by:* Studio's own SVG icons and a light
-  palette under a dark sheet. A named editor theme (D1) now covers the
-  editor; the chrome is still open. Re-check before sending.
-- **A `form` label on anything but a `field`.** New Project's licence `choice`
-  carries `label: "Licence"` and shows none. Asked once; upstream has since
-  fixed leaf labels in general (`qt_gui_design.md`, "`label:` had never
-  reached any widget"), so **re-check first** -- this may be done.
 ## Built upstream, not yet used by Studio
 
-Not asks -- follow-ups on Studio's side, kept here so they are not re-asked.
+Not asks -- Studio's own follow-ups.
 
-- **Content blocks in MCP results** (`mcp.content([mcp.text(t),
-  mcp.image(bytes, mime)])`, gBASIC 15dcdba5, 2026-11-10). Studio's own
-  protocol half (`lib/studio_mcp.bas`) could move onto `mcp.handle` now.
-  This was on the list as an open ask for four days after it landed -- the
-  stale-request lesson again.
-## Undecided -- to discuss with the gBASIC session
+- **Content blocks in MCP results** (`mcp.content` / `mcp.text` /
+  `mcp.image`, gBASIC 15dcdba5). `lib/studio_mcp.bas` could move onto
+  `mcp.handle`; it records sessions and enforces the permission policy, so it
+  is a refactor with nothing new to see.
+- **A raise: the `error` statement** (`error "text"` or `error { message, ... }`,
+  catchable by `on error goto next`, extra fields in `error.details`; gBASIC
+  docs/ai/ERRORS.md §3). Nothing in Studio needs one today.
 
-- **An `assert` or `raise` statement.** Not an ask yet: the user is still
-  weighing it (2026-11-14) and wants to talk it over with the gBASIC session
-  once that one is free. The case against, as it stands: a raise is a program
-  giving up, and reaching for one is often a failure to be robust. Lesson
-  checks are one data point for that side: Studio's rewrite of
-  `print <expression>` check lines reports every check, keeps going past a
-  false one, and returns the result as data -- telling "not yet" apart from
-  "does not run" -- where an assert would stop at the first false claim.
+## Done -- removed from the asks
+
+- **A `choice` in a form shows its label** (gBASIC fixed the parent's
+  placement for `choice` as for `field`). Seen on 94340ec8: New Project's
+  Licence drop-down is labelled.
+- **`assert` -- declined by Matthew.** `error` already raises, and stopping at
+  the first false claim works against "robust by default". Studio's lesson
+  checks, which report every check and keep going, are the pattern he cited.

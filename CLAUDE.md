@@ -1398,12 +1398,12 @@ its "Try this" through the window.
 - **A check line is `print <expression>`**, so an author writes the claim
   once and it reads both ways: plain gBASIC prints `true`, Check Lesson
   rewrites the line into `__gbstudio_check(<line>, <expression>)`, which
-  prints `@@gbstudio-check pass|fail <line>`. gBASIC has no `assert` and no
-  `raise` statement, which is why it is a rewrite and not a call the
-  author makes -- whether gBASIC should have one is UNDECIDED (the user, 2026-11-14,
-  to discuss with the gBASIC session; `docs/gbasic_asks.md`). The rewrite
-  stands either way: every check reports, a false one does not stop the
-  rest, and the result is data. Measured on all three builds: `=` is a comparison inside a
+  prints `@@gbstudio-check pass|fail <line>`. gBASIC HAS a raise (the
+  `error` statement), and Matthew DECLINED an `assert` (2026-11-28): stopping
+  at the first false claim works against "robust by default", and these
+  checks -- every one reports, a false one does not stop the rest, the
+  result is data -- are the pattern he cited. (This file said for a while
+  that gBASIC had no raise statement; it does.) Measured on all three builds: `=` is a comparison inside a
   call's arguments, and a function defined at the top of the file (the
   prelude) is visible to top-level statements below it. A check line cannot
   end in a comment (the comment would swallow the closing parenthesis), and
