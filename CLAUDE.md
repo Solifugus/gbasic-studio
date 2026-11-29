@@ -1347,9 +1347,17 @@ and `qtview_prose` presses the item.
   `check-measured.py` under a pin naming the scratch gBASIC (`GBPIN=<file>`
   with `version` and `path`), and a block with one output digit changed fails
   it. Not wired into the suite: that tool is the book's.
-- **Known limit:** the child inherits Studio's stdin, so a program calling
-  `input` waits out `measured_timeout()` (10s) and is refused. The checker's
-  `--- input` is not offered.
+- **A program that reads input (2026-11-29, gBASIC's `process.run` `input:`).**
+  Measured and lesson runs pass `input: ""` (`studio_ui._no_input`): end of
+  input at once, where the child used to inherit Studio's stdin and wait out
+  the 10 s timeout. But the BOOK'S CHECKER runs a program on a terminal, so one
+  that reads input waits there and is hung up (status 129) -- measured with
+  check-measured.py on an exported block. So the export runs a third time WITH
+  a line of input, and output that changes is refused at once
+  (`measured-reads-input`) rather than exported to fail at book-build time. A
+  program that reads input and prints nothing different is not caught; the
+  book's build says so. Not on Windows yet: gBASIC refuses `input:` there, and
+  the timeout stands.
 
 #### On Windows: paths and line endings (the first Windows run)
 

@@ -3476,8 +3476,11 @@ library studio_ui
         if action = "measured-control" then
             return "the program prints a tab, carriage return or escape, which the book's checker cannot read back — it was not exported"
         end if
+        if action = "measured-reads-input" then
+            return "the program reads input, and the book's checker gives it a terminal, not input -- it was not exported (give it its input in the book, as a --- input section)"
+        end if
         if action = "measured-timeout" then
-            return "the program did not finish within " + string(studio_ui.measured_timeout()) + " seconds (one that reads input cannot be measured) — it was not exported"
+            return "the program did not finish within " + string(studio_ui.measured_timeout()) + " seconds — it was not exported"
         end if
         if action = "measured-signal" then
             return "the program was killed by signal " + detail + " — it was not exported"
@@ -6592,18 +6595,40 @@ library studio_ui
 
     ' Run the code once, as the checker will.
     function _measured_run(app, doc, found, code)
+        return studio_ui._measured_run_with(app, doc, found, code, "")
+    end function
+
+    ' The same, with `given` as the program's standard input (and its end).
+    function _measured_run_with(app, doc, found, code, given)
         dir = app.paths.home + "/scratch/measured-" + doc.id
         persist.ensure_dir(dir)
         leaf = studio_ui._leaf(doc.path)
         f{file} = dir + "/" + leaf
         write(f, code + "\n")
-        r = process.run({ command: found, args: [leaf], cwd: dir,
-                          env: { GBASIC_PATH: nothing },
-                          timeout: studio_ui.measured_timeout() })
+        opts = { command: found, args: [leaf], cwd: dir,
+                 env: { GBASIC_PATH: nothing },
+                 timeout: studio_ui.measured_timeout() }
+        opts = studio_ui._no_input(opts)
+        if given != "" and has(opts, "input") then
+            opts.input = given
+        end if
+        r = process.run(opts)
         if exists(f) then
             delete(f)
         end if
         return r
+    end function
+
+    ' A program run to be MEASURED or CHECKED reads nothing: `input: ""`
+    ' (gBASIC 2026-11-28) gives it end of input at once, where it used to
+    ' inherit Studio's own standard input and wait on it until the timeout.
+    ' Not on Windows yet -- gBASIC refuses the option there, saying so -- so
+    ' there a program that reads input still waits out the timeout.
+    function _no_input(opts)
+        if studio_paths.os_name() != "windows" then
+            opts.input = ""
+        end if
+        return opts
     end function
 
     function export_measured(app)
@@ -6644,6 +6669,20 @@ library studio_ui
         end for
         if runs[0].stdout != runs[1].stdout or runs[0].stderr != runs[1].stderr or runs[0].exit_code != runs[1].exit_code then
             return { app: app, action: "measured-unstable", detail: "" }
+        end if
+        ' DOES IT READ INPUT? Both runs above had end of input at once (`input:
+        ' ""`), which is not what the book's checker gives: it runs the program
+        ' on a TERMINAL, so a program that reads input waits there and is hung
+        ' up (status 129) -- measured with check-measured.py. A third run with
+        ' a line of input tells: output that changes means the program reads
+        ' it, and the block could never pass. Refused now, by name, where it
+        ' used to wait out the timeout first. (A program that reads input and
+        ' prints nothing different is not caught; the book's build will say.)
+        if studio_paths.os_name() != "windows" then
+            probe = studio_ui._measured_run_with(app, doc, found, code, "studio-input-probe\n")
+            if probe.stdout != runs[0].stdout or probe.stderr != runs[0].stderr or probe.exit_code != runs[0].exit_code then
+                return { app: app, action: "measured-reads-input", detail: "" }
+            end if
         end if
         m = studio_ui.measured_text(leaf, code, runs[0])
         if not m.ok then
@@ -6757,7 +6796,7 @@ library studio_ui
         if count(keys(envr)) > 0 then
             opts.env = envr
         end if
-        r = process.run(opts)
+        r = process.run(studio_ui._no_input(opts))
         f{file} = path
         if exists(f) then
             delete(f)

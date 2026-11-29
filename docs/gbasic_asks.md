@@ -31,13 +31,6 @@ Keep the workaround until Matthew says the piece is ready.
   come). The collapse bar shows over open documentation prose too. *Meanwhile:*
   nothing; it is cosmetic (CLAUDE.md, "Documentation comments as prose").
 
-- **`stdin:` on `process.run`** (approved by Matthew, 2026-11-28; today
-  `unknown option 'stdin'`). The child inherits Studio's stdin. *Workaround to
-  remove:* the measured export and Check Lesson time out a program that calls
-  `input` (10 s) and refuse it; with a closed or given stdin such a program
-  would see end of input at once, and the checker's `--- input` could be
-  offered.
-
 ## Asked 2026-11-26, queued -- tables under a section
 
 From the user's table design (memory `table-display-design`). Studio did its
@@ -54,6 +47,17 @@ own half: the export is read in windows (`studio_table.from_export_file`,
   into the grid window.
 - **A user-resizable block**: six rows by default, dragged taller, the height
   reported so Studio can keep it per table.
+
+## Landed upstream 2026-11-28/29 -- waiting for Matthew's word before Studio moves
+
+Seen on gBASIC HEAD 29272d32, NOT yet adopted (the rule: Matthew says a piece
+is ready first): `process.exec` (b25d5622 and before), `normal_path` /
+`is_absolute_path` / `same_path` / `user_data_dir` (b7dd246e), `GBASIC_PATH`
+split at `;` on Windows (ddd6e346), and `ui.blocks`' `header: false`
+(ace47a0d), and line continuation after a binary operator (its new
+diagnostic -- "line 5 ends in '+', which continues the statement, but the
+file ended" -- moved Studio's `sections_invalid` golden). The chrome theme was
+not seen yet.
 
 ## Proposed -- not yet confirmed by Matthew
 
@@ -78,6 +82,11 @@ Not asks -- Studio's own follow-ups.
   docs/ai/ERRORS.md §3). Nothing in Studio needs one today.
 
 ## Done -- removed from the asks
+
+- **Standard input for `process.run`**, spelled `input:` (gBASIC f2d1d92b;
+  `stdin:` in `process.start` is a mode). Studio's measured and lesson runs
+  pass `input: ""`; the measured export refuses an input-reading program at
+  once instead of after a 10 s timeout. Not on Windows yet (refused there).
 
 - **A `choice` in a form shows its label** (gBASIC fixed the parent's
   placement for `choice` as for `field`). Seen on 94340ec8: New Project's

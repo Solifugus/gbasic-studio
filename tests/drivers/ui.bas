@@ -1784,6 +1784,9 @@ program main(args)
     uf{file} = projdir + "/clock.bas"
     write(uf, "print monotonic()\n")
     app = open_and_measure(app, projdir, "clock.bas")
+    af{file} = projdir + "/asks.bas"
+    write(af, "name = input()\nprint \"got [\" + name + \"]\"\n")
+    app = open_and_measure(app, projdir, "asks.bas")
     tf{file} = projdir + "/tab.bas"
     write(tf, "print \"a\\tb\"\n")
     app = open_and_measure(app, projdir, "tab.bas")

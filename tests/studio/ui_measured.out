@@ -65,6 +65,7 @@
   | 
 == refusals ==
   clock.bas: measured-unstable: two runs printed different things, so the book could never check it — it was not exported
+  asks.bas: measured-reads-input: the program reads input, and the book's checker gives it a terminal, not input -- it was not exported (give it its input in the book, as a --- input section)
   tab.bas: measured-control: the program prints a tab, carriage return or escape, which the book's checker cannot read back — it was not exported
   clash.bas: measured-clash: line 2 would end the measured block (a ``` fence or a --- section line) — reword it to export
   oclash.bas: measured-output-clash: the program prints a line that would end the measured block (a ``` fence or a --- section line)
