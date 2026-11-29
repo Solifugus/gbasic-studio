@@ -31,6 +31,13 @@ Keep the workaround until Matthew says the piece is ready.
   come). The collapse bar shows over open documentation prose too. *Meanwhile:*
   nothing; it is cosmetic (CLAUDE.md, "Documentation comments as prose").
 
+- **`stdin:` on `process.run`** (approved by Matthew, 2026-11-28; today
+  `unknown option 'stdin'`). The child inherits Studio's stdin. *Workaround to
+  remove:* the measured export and Check Lesson time out a program that calls
+  `input` (10 s) and refuse it; with a closed or given stdin such a program
+  would see end of input at once, and the checker's `--- input` could be
+  offered.
+
 ## Asked 2026-11-26, queued -- tables under a section
 
 From the user's table design (memory `table-display-design`). Studio did its
@@ -50,9 +57,6 @@ own half: the export is read in windows (`studio_table.from_export_file`,
 
 ## Proposed -- not yet confirmed by Matthew
 
-- **`stdin:` on `process.run`** (today `unknown option 'stdin'`). The child
-  inherits Studio's stdin. *Meanwhile:* the measured export and Check Lesson
-  time out a program that calls `input` (10 s) and refuse it.
 - **Path builtins**: `path_is_absolute`, `normal_path`, `same_path`
   (case-blind on Windows), and the per-user data directory. *Meanwhile:*
   `lib/studio_paths.bas` and `studio_launch.default_home` answer these for
