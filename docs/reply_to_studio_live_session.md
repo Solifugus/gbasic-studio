@@ -104,7 +104,12 @@ Any `gsql.verb(db, ...)` is also `db.verb(...)`.
 4. the kernel, increments 1-3
 
 We will send a note as each lands. The items you list as queued since
-2026-11-26 (`docs/gbasic_asks.md`) get a separate answer. At least two of them
-(an asking table, column `align:`) look like they already exist here
-(`run_ui_ask`, `run_ui_align`), so that answer will say which are built and
-which are not.
+2026-11-26 (`docs/gbasic_asks.md`) get a separate answer.
+
+**Corrected by gBASIC, 2026-11-29:** this reply first said two of those
+(an asking table, column `align:`) might already exist (`run_ui_ask`,
+`run_ui_align`). Those are the `table` PART. The asks are for the `ui.blocks`
+"table" block, and all four are unbuilt: today it takes a built
+`{ columns, rows }`, shows at most 1,000 rows (`src/modules/ui.c` ~7764), and
+has no `align:`. They will reuse the table part's ask and align machinery,
+queued after the list above unless Matthew moves them up.
