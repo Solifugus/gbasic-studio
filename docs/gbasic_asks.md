@@ -31,9 +31,32 @@ Keep the workaround until Matthew says the piece is ready.
   come). The collapse bar shows over open documentation prose too. *Meanwhile:*
   nothing; it is cosmetic (CLAUDE.md, "Documentation comments as prose").
 
+## Agreed 2026-11-29 -- a live session and a G-SQL catalog
+
+Asked in `docs/gbasic_asks_live_session.md`; gBASIC's answer, agreed by
+Matthew, is `docs/reply_to_studio_live_session.md`. Nothing built yet. Their
+order:
+
+1. Two gaps at the prompt that a kernel would meet: a re-entered `shape` is
+   refused, and an `sql` block cannot see a `database` declared in an earlier
+   chunk.
+2. **The G-SQL catalog**, in ODBC's spelling (`db.tables()`,
+   `db.columns({ table })`, `db.primary_keys`, `db.foreign_keys`, unique keys
+   and indexes), so Studio's schema browser can share its ODBC code; the
+   question shown is the call itself.
+3. **SQL highlighted inside `sql ... end sql`.** (The block keywords landed in
+   d8a6d840 and reach Studio's editor unchanged -- seen in a capture.)
+4. **`gbasic --kernel`**, in three usable increments: run with output framing
+   and document lines; interrupt and the event loop between chunks; `vars`
+   and restart (a fresh process). Declarations replace; re-declaring a running
+   server restarts it.
+
 ## Asked 2026-11-26, queued -- tables under a section
 
-From the user's table design (memory `table-display-design`). Studio did its
+From the user's table design (memory `table-display-design`). These are for
+the `ui.blocks` item of kind `table` (the result table UNDER A SECTION), not
+the `table` part, which has `table to ask` and `align:` already and which the
+grid window uses (clarified to gBASIC 2026-11-29). Studio did its
 own half: the export is read in windows (`studio_table.from_export_file`,
 `read_at`), and the grid has no sort.
 
