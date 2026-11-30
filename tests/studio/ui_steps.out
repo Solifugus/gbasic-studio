@@ -1,0 +1,39 @@
+== one run of statements is one section, however long ==
+  sec-1 statements lines 1-6
+  sec-2 function lines 8-10
+== a click beside the loop's first line: a step break above it ==
+  break-added: a step break above line 3: the statements above and below now run as separate sections
+  the edit the window applies, undoably: {"line":3,"column":1,"line2":3,"column2":1,"text":"'' ---\n"}
+  the clicked statement is now on line 4
+  sec-3 statements lines 1-2
+  sec-4 statements lines 4-7
+  sec-2 function lines 9-11
+  the margin's break marks (0-based): [2]
+  | rows = [3, 1, 2]
+  | print count(rows)
+  | '' ---
+  | for each r in rows
+  |     print r
+  | next
+  | print "done"
+  | 
+  | function twice(x)
+  |     return x * 2
+  | end function
+  | 
+== where a break does not go (the marker is above line 4 now) ==
+  line 5: break-not-here: a step break goes between two top-level statements -- line 5 is not the start of one (inside a loop, a comment, or a blank line)
+  line 6: break-not-here: a step break goes between two top-level statements -- line 6 is not the start of one (inside a loop, a comment, or a blank line)
+  line 9: break-already: line 9 already starts a section
+  line 1: break-already: line 1 already starts a section
+  line 8: break-not-here: a step break goes between two top-level statements -- line 8 is not the start of one (inside a loop, a comment, or a blank line)
+== a click on the line under the marker -- or on the marker -- takes it out ==
+  line 4 (under it): break-removed: the step break at line 3 is gone; the statements around it are one section again  edit {"line":3,"column":1,"line2":4,"column2":1,"text":""}
+  sec-5 statements lines 1-6
+  sec-2 function lines 8-10
+  added, then clicked ON it: break-removed; the text is as it began: true
+== indented statements keep their indentation; a marker on the last line ==
+  break-added; line 3 now: [    '' ---]
+  sec-1 statements lines 2-2
+  sec-2 statements lines 4-4
+  a marker as the last line, clicked: break-removed edit {"line":1,"column":8,"line2":2,"column2":7,"text":""} text now [print 1]

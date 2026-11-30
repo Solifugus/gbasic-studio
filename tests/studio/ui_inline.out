@@ -11,13 +11,14 @@ entries: 0   shown: true
   res-sec-4 under line 15  standing=current
 == the blocks: printed output and errors as text, a table as a table ==
   (a function that printed nothing gets no block)
-  res-sec-2 @9 text  [sec-2  finished exit 0  at 1969-12-31 19:16:40]
+  res-sec-2 @9 text  [Output -- sec-2  finished exit 0  at 1969-12-31 19:16:40]
     | twice 21 is 42
     | second line
-  res-sec-2-rows @9 table  [rows: 2 rows]
+  res-sec-2-rows @9 table  [Table -- rows: 2 rows]
     columns id,name, 2 rows
-  res-sec-4 @15 text  [sec-4  finished exit 1  at 1969-12-31 19:16:40]
-    | 15:7  division by zero
+  res-sec-4 @15 text  [Error -- sec-4  finished exit 1  at 1969-12-31 19:16:40]
+    | -- errors --
+    |   line 15:7  division by zero
 == asking again with nothing changed: the same signature ==
   same: true
 == the collapse control folds a block, and only that one ==
@@ -35,9 +36,9 @@ entries: 0   shown: true
   res-sec-2 under line 10  standing=stale-content
   res-sec-3 under line 14  standing=current
   res-sec-4 under line 16  standing=current
-  res-sec-2  [sec-2  finished exit 0  at 1969-12-31 19:16:40  [section edited since this run]]
-  res-sec-2-rows  [rows: 2 rows  [section edited since this run]]
-  res-sec-4  [sec-4  finished exit 1  at 1969-12-31 19:16:40]
+  res-sec-2  [Output -- sec-2  finished exit 0  at 1969-12-31 19:16:40  [section edited since this run]]
+  res-sec-2-rows  [Table -- rows: 2 rows  [section edited since this run]]
+  res-sec-4  [Error -- sec-4  finished exit 1  at 1969-12-31 19:16:40]
 == a long output is cut at the cap, and says where the rest is ==
   cap 200
   201 lines, last: ... 5 more lines in the console

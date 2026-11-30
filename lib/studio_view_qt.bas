@@ -290,6 +290,8 @@ function _gutter(win, app)
     e = studio_ui.error_marks(app)
     app = e.app
     z = ui.mark(win, part, "error", studio_view_qt._one_based(e.lines))
+    ' A step break's `'' ---` line wears the margin's `break` glyph.
+    z = ui.mark(win, part, "break", studio_view_qt._one_based(studio_ui.step_break_lines(app)))
     return app
 end function
 

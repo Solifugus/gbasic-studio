@@ -28,7 +28,9 @@ The release is cut when that gBASIC is published.
 - Sections: run the one the cursor is in; Studio replays what it depends on,
   and keeps each section's results and history, marked stale after an edit.
 - Results, tables and documentation prose shown under their sections in the
-  editor.
+  editor, each labelled Output, Error or Table.
+- Step breaks: a click in the margin splits a section at that statement
+  (`'' ---` in the file, undoable).
 - Tables offered from what a run leaves behind: a sample at once, or every row
   on request, read from disk in windows so large tables stay small in memory.
   Rows are shown in the order the program made them.

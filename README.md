@@ -51,6 +51,10 @@ writes into a project of yours unless you ask it to.
 - **Sections and replay.** Run any section; Studio runs what it depends on
   first, so a result always comes from the code as written. Each section keeps
   the history of its runs, and knows when one is stale.
+- **Steps where you want them.** Click in the margin beside a statement to
+  split a section there (Studio writes `'' ---`, a comment plain gBASIC
+  ignores); click it again, or Ctrl+Z, to take it out. Run each step on its
+  own and see its output under it.
 - **Results where the code is.** Printed output and tables show under the
   section that made them; documentation comments (`''`) read as formatted
   prose (Settings ▸ Show documentation comments as prose).

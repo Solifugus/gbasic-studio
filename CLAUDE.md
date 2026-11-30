@@ -103,7 +103,7 @@ directory with `GBASIC_PATH=lib`.
 ## Tests
 
 ```sh
-tests/run_studio.sh            # 223 cases, headless; honours GBASIC / GBASIC_STDLIB
+tests/run_studio.sh            # 225 cases, headless; honours GBASIC / GBASIC_STDLIB
 tests/run_studio_agent.sh      # 30 cases, headless AND offline (scripted transport)
 ```
 
@@ -1304,6 +1304,39 @@ other -- and the folds are sent with it.
   export. The run finder moved into `studio_sections` for this
   (`prose_runs`, `doc_marker`); `studio_ui` delegates. Only files with `''`
   between statements are affected, and no golden moved.
+
+#### Step breaks: a margin click splits a section (2026-11-30)
+
+The user's design, for statistical work and data flows run in steps with
+output between them, at places only the author knows. A click in the margin
+beside a TOP-LEVEL statement puts `'' ---` above it, at its indentation
+(`studio_ui.toggle_step_break`); clicking the marker, or the line under it,
+takes it out. It is in the FILE, by the user's choice -- visible, carried by
+git and every editor, ignored by plain gBASIC, never drifting -- and it is a
+`''` line, so it splits a statements section by the prose rule that already
+existed: no new section logic. The margin's `break` glyph sits on it.
+
+- **Undoable.** The answer carries the change as an `edit`, which the handler
+  applies with gBASIC's `ui.replace_text` -- one undoable step, the caret
+  staying on its text -- BEFORE the redraw, so the redraw finds the editor
+  already holding the model's text and writes nothing. Measured red with a
+  whole-text write instead: the caret went to 1:1 and Ctrl+Z could not take
+  the marker out. (The same route would make Insert SQL… and the schema's
+  `select` undoable; not done yet.)
+- **Refused by name** inside a loop, on a comment or a blank line
+  (`break-not-here`), and where a section already starts (`break-already`):
+  a declaration, the first statement, a statement after a `''` paragraph.
+- **Known:** a split and its undo give the reunited section a NEW id (the
+  matcher compares with the previous state, not the one before), so results
+  filed under the original no longer show as that section's.
+- `ui_steps` decides it headlessly; `qtview_steps` presses the margin
+  (`ui.gutter_press`) and the editor's own undo.
+
+**Inline blocks are labelled** (the same day): a block's title says what it is
+first -- `Output -- sec-2 ...`, `Error -- ...` for a failed run, `Table -- ...`
+-- in words, the figure fonts lacking the arrows; a failed run's errors sit
+under `-- errors --`. A tinted block and a coloured left bar are asked of
+gBASIC (`tone:` on `ui.blocks`).
 
 #### Export as Markdown (proposal §4, stage 3)
 

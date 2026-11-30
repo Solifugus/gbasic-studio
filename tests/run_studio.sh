@@ -887,7 +887,7 @@ done
 for m in sqlconn rows open expand project bounds tabs edit save newproj refresh \
          newfile newfolder adopt exit \
          names rename delete closetab notice \
-         run runstop runerr runrefuse badsyntax filetypes projfile projpin newproj2 panes context menus settings projtabs anchors cursor drafts branch table overlay overlay_conflict inline measured lesson portable; do
+         run runstop runerr runrefuse badsyntax filetypes projfile projpin newproj2 panes context menus settings projtabs anchors cursor drafts branch table overlay overlay_conflict inline measured lesson portable steps; do
     run_ui "$m"
 done
 
@@ -1199,6 +1199,14 @@ fi
             cat "$stdout_file" "$qt_err"; fail "$tier (nonzero exit)"
         fi
     }
+
+    # STEP BREAKS, pressed in the margin (ui.gutter_press): `'' ---` goes in as
+    # one undoable edit, the section splits, the margin marks it, and the
+    # editor's own undo takes it out again.
+    qh="$tmproot/qtview_steps"; qp="$tmproot/qtview_steps_proj"
+    rm -rf "$qh" "$qp"; mkdir -p "$qh"; mkproj_ui "$qp"
+    printf 'rows = [3, 1, 2]\nprint count(rows)\nfor each r in rows\n    print r\nnext\nprint "done"\n' > "$qp/flow.bas"
+    qt_mode_tier qtview_steps steps "$qh" "$qp" "a margin click splits a section; undo takes it back"
 
     # STUDIO ON A SMALLER BACKEND (gBASIC 0.12.0's capability groups): Qt
     # with the four groups Studio guards withheld, which is what a second

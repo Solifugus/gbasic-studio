@@ -479,6 +479,27 @@ end function
 ' and the redraw sends the blocks again. A click on a block's body is reading
 ' it, and is not an act. Only the active editor has blocks sent to it, so the
 ' event is about the active document; `qt.block_event` does not say which.
+' A CLICK IN THE MARGIN: a step break, added or taken out
+' (`studio_ui.toggle_step_break`).
+function on_qt_editor_gutter()
+    if G.redrawing then
+        return nothing
+    end if
+    c = ui.gutter_click()
+    if is_unknown(c) then
+        return nothing
+    end if
+    r = studio_ui.toggle_step_break(G.app, c.line)
+    ' The change goes into the editor as ONE UNDOABLE EDIT first, so the
+    ' redraw finds the editor already holding the model's text and writes
+    ' nothing -- Ctrl+Z takes a step break back out.
+    if has(r, "edit") then
+        doc = studio_docs.active_doc(G.app.dm)
+        z = ui.replace_text(G.win, studio_shell_qt.part_editor(doc.id), r.edit)
+    end if
+    return qt_took(r)
+end function
+
 function on_qt_editor_block()
     if G.redrawing then
         return nothing
@@ -2526,7 +2547,8 @@ program main(args)
     ' see `studio_view_qt.editor_handlers`. Before the window is built, so the
     ' editors open at launch carry them as well as every one built later.
     G.app["qt_blocks_ok"] = qt_blocks_probe()
-    G.app["qt_editor_handlers"] = [ { event: "wheel", handler: on_qt_editor_wheel } ]
+    G.app["qt_editor_handlers"] = [ { event: "wheel", handler: on_qt_editor_wheel },
+                                    { event: "gutter", handler: on_qt_editor_gutter } ]
     if G.app.qt_blocks_ok then
         G.app["qt_editor_handlers"] = append(G.app.qt_editor_handlers, { event: "block", handler: on_qt_editor_block })
     end if
@@ -3214,6 +3236,36 @@ program main(args)
         print "the session toggle in Settings"
         z = ui.invoke(win, qt_item("restore-session"), "press")
         print "  action=" + G.last_action + ", checked=" + string(ui.read(win, qt_item("restore-session"), "checked"))
+        return nothing
+    end if
+
+    if mode = "steps" then
+        ' STEP BREAKS, pressed for real: `ui.gutter_press` clicks the margin,
+        ' and the handler puts `'' ---` above the statement as ONE UNDOABLE
+        ' EDIT (`ui.replace_text`). Undo takes it back out -- the editor's own
+        ' undo, which a whole-text write would have cleared.
+        rows = studio_ui.nav_rows(G.app)
+        ro = studio_ui.activate_row(G.app, rows, studio_qt_row_index(rows, "file", "flow.bas"))
+        G.app = ro.app
+        z = qt_redraw()
+        doc = studio_docs.active_doc(G.app.dm)
+        ed = studio_shell_qt.part_editor(doc.id)
+        z = ui.caret_to(win, ed, 2, 3)
+        print "sections before: " + qt_section_list()
+        z = ui.gutter_press(win, ed, 3)
+        print "margin pressed at line 3: " + G.last_action
+        print "  the editor: " + replace(ui.read(win, ed, "text"), chr(10), " / ")
+        print "  sections: " + qt_section_list()
+        print "  break marks: " + string(ui.marks(win, ed, "break")) + ", section marks: " + string(ui.marks(win, ed, "section"))
+        c = ui.caret(win, ed)
+        print "  the caret stayed on its text: line " + string(c.line) + " column " + string(c.column)
+        z = ui.invoke(win, ed, "undo")
+        G.app = qt_sync_buffer(G.app)
+        print "Ctrl+Z (the editor's undo): " + replace(ui.read(win, ed, "text"), chr(10), " / ")
+        print "  sections: " + qt_section_list()
+        z = ui.gutter_press(win, ed, 5)
+        print "margin pressed inside the loop: " + G.last_action + " -- " + ui.read(win, studio_shell_qt.part_status(), "text")
+        z = ui.close(win)
         return nothing
     end if
 
@@ -4522,6 +4574,17 @@ end function
 ' way addresses the same thing a click does.
 ' The first row of a given KIND, whatever it is called -- so a tier can ask for
 ' "a directory" without knowing the fixture's names.
+' The active document's sections, as "id kind lines a-b" joined by "; ".
+function qt_section_list()
+    v = studio_ui.view_for(G.app)
+    G.app = v.app
+    out = []
+    for each s in v.st.sections
+        out = append(out, s.id + " " + s.kind + " " + string(s.start_line) + "-" + string(s.end_line))
+    end for
+    return join(out, "; ")
+end function
+
 function qt_row_of_kind(kind)
     i = 0
     for each r in studio_ui.nav_rows(G.app)

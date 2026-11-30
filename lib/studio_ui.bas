@@ -3491,6 +3491,25 @@ library studio_ui
         if action = "export-exists" then
             return leaf + " is already there and Studio did not write it — rename it to export"
         end if
+        ' ---- step breaks
+        if action = "break-added" then
+            return "a step break above line " + detail + ": the statements above and below now run as separate sections"
+        end if
+        if action = "break-removed" then
+            return "the step break at line " + detail + " is gone; the statements around it are one section again"
+        end if
+        if action = "break-not-here" then
+            return "a step break goes between two top-level statements -- line " + detail + " is not the start of one (inside a loop, a comment, or a blank line)"
+        end if
+        if action = "break-already" then
+            return "line " + detail + " already starts a section"
+        end if
+        if action = "break-no-parse" then
+            return "this file does not parse -- fix it before adding a step break"
+        end if
+        if action = "break-not-gbasic" then
+            return "step breaks are for gBASIC files"
+        end if
         if action = "export-open-dirty" then
             return leaf + " is open with unsaved changes — save or close it before exporting over it"
         end if
@@ -5818,8 +5837,21 @@ library studio_ui
 
     ' A run's one-line heading: which section, how it ended, when, and how it
     ' stands now -- the same note the results pane prints.
+    ' The block's title says WHAT it is first -- "Output", or "Error" for a
+    ' run that failed -- so a result reads as a result and not as more code
+    ' (the user, 2026-11-30). Words, not glyphs: the figure fonts are pinned
+    ' and lack the arrows. A tinted block and a coloured left bar are asked of
+    ' gBASIC (`tone:` on ui.blocks); this is the part Studio can do alone.
     function inline_title(sid, r, standing)
-        t = sid + "  " + r.outcome
+        what = "Output"
+        if r.outcome = "failed" or r.outcome = "refused" then
+            what = "Error"
+        else
+            if r.outcome = "finished" and string(r.exit_code) != "0" then
+                what = "Error"
+            end if
+        end if
+        t = what + " -- " + sid + "  " + r.outcome
         if r.outcome != "refused" then
             t = t + " exit " + r.exit_code
         end if
@@ -5885,12 +5917,24 @@ library studio_ui
                     if out != "" then
                         body = append(body, studio_ui._cap_lines(out))
                     end if
+                    ' ERRORS SET APART: under their own heading, after what
+                    ' the run printed, so a failure is not read as output.
+                    errs = []
                     for each a in r.attribution
-                        body = append(body, a.line + ":" + a.column + "  " + a.message)
+                        errs = append(errs, "  line " + a.line + ":" + a.column + "  " + a.message)
                     end for
                     err = studio_ui._capture_or(app, o, "err_target", "")
                     if err != "" then
-                        body = append(body, studio_ui._cap_lines(err))
+                        errs = append(errs, studio_ui._cap_lines(err))
+                    end if
+                    if count(errs) > 0 then
+                        if count(body) > 0 then
+                            body = append(body, "")
+                        end if
+                        body = append(body, "-- errors --")
+                        for each x in errs
+                            body = append(body, x)
+                        end for
                     end if
                     title = studio_ui.inline_title(e.sid, r, e.standing)
                     if count(body) > 0 then
@@ -5915,7 +5959,7 @@ library studio_ui
                         if made then
                             tid = e.id + "-" + tv.name
                             items = append(items, { id: tid, line: e.line, kind: "table",
-                                                    title: studio_table.caption(tv.name, src) + studio_results._standing_note(e.standing),
+                                                    title: "Table -- " + studio_table.caption(tv.name, src) + studio_results._standing_note(e.standing),
                                                     content: { columns: src.cols, rows: src.rows },
                                                     collapsed: contains(plan.folded, tid) })
                         end if
@@ -6110,6 +6154,145 @@ library studio_ui
             end if
         end for
         return folds
+    end function
+
+    ' ---- step breaks: a margin click splits a section (2026-11-30) ----------
+    '
+    ' For statistical work or a data flow, a person wants to run in STEPS, with
+    ' output between them, at places only they know. A click in the margin
+    ' beside a top-level statement puts `'' ---` above it (at its indentation),
+    ' and the statements above and below become two sections. IN THE FILE, by
+    ' the user's choice: visible, carried by git and every editor, ignored by
+    ' plain gBASIC, never drifting onto the wrong line. Clicking the marker --
+    ' or the line under it -- again takes it out. UNDOABLE: the answer carries
+    ' the change as an `edit`, which the window applies with gBASIC's
+    ' `ui.replace_text` -- one undoable step, the caret staying on its text and
+    ' the rest of the undo history kept -- so the editor already holds the
+    ' model's text and the redraw writes nothing. (Writing the text whole, as
+    ' Studio otherwise does, clears an editor's undo history.)
+
+    function _is_step_line(raw)
+        return trim(raw) = studio_sections.step_break_marker()
+    end function
+
+    ' The step breaks in the active document, as 0-based lines (the margin's
+    ' `break` mark, beside each).
+    function step_break_lines(app)
+        doc = studio_docs.active_doc(app.dm)
+        out = []
+        if doc = nothing then
+            return out
+        end if
+        if not studio_ui.is_gbasic(doc.path) then
+            return out
+        end if
+        i = 0
+        for each l in split(doc.content, "\n")
+            if studio_ui._is_step_line(l) then
+                out = append(out, i)
+            end if
+            i = i + 1
+        end for
+        return out
+    end function
+
+    function _without_line(lines, k)
+        out = []
+        i = 0
+        for each l in lines
+            if i != k then
+                out = append(out, l)
+            end if
+            i = i + 1
+        end for
+        return out
+    end function
+
+    ' A margin click on 1-based `line1`. Answers `{ app, action, detail, line }`,
+    ' `line` the 1-based line the clicked statement is on afterwards (0 when
+    ' nothing moved).
+    function toggle_step_break(app, line1)
+        doc = studio_docs.active_doc(app.dm)
+        if doc = nothing then
+            return { app: app, action: "break-none", detail: "", line: 0 }
+        end if
+        if not studio_ui.is_gbasic(doc.path) then
+            return { app: app, action: "break-not-gbasic", detail: "", line: 0 }
+        end if
+        lines = split(doc.content, "\n")
+        if line1 < 1 or line1 > count(lines) then
+            return { app: app, action: "break-none", detail: "", line: 0 }
+        end if
+        ' A click ON a marker, or on the line under one, takes it out.
+        k = 0 - 1
+        if studio_ui._is_step_line(lines[line1 - 1]) then
+            k = line1 - 1
+        else
+            if line1 > 1 then
+                if studio_ui._is_step_line(lines[line1 - 2]) then
+                    k = line1 - 2
+                end if
+            end if
+        end if
+        if k >= 0 then
+            app = studio.edit_document(app, doc.id, join(studio_ui._without_line(lines, k), "\n"))
+            ' The marker line and its line end; the last line of a file takes
+            ' the line end BEFORE it instead.
+            ed = { line: k + 1, column: 1, line2: k + 2, column2: 1, text: "" }
+            if k + 1 >= count(lines) then
+                ed = { line: k, column: len(lines[k - 1]) + 1, line2: k + 1,
+                       column2: len(lines[k]) + 1, text: "" }
+            end if
+            return { app: app, action: "break-removed", detail: string(k + 1), line: k + 1, edit: ed }
+        end if
+        starts = studio_sections.scope_starts(doc.content)
+        if starts = nothing then
+            return { app: app, action: "break-no-parse", detail: "", line: 0 }
+        end if
+        at = 0 - 1
+        i = 0
+        for each st in starts
+            if st.line = line1 then
+                at = i
+            end if
+            i = i + 1
+        end for
+        if at < 0 then
+            return { app: app, action: "break-not-here", detail: string(line1), line: 0 }
+        end if
+        if at = 0 or starts[at].decl or starts[at - 1].decl then
+            return { app: app, action: "break-already", detail: string(line1), line: 0 }
+        end if
+        if studio_sections._break_between(studio_sections._prose_breaks(doc.content), starts[at - 1].end_line, line1) then
+            return { app: app, action: "break-already", detail: string(line1), line: 0 }
+        end if
+        raw = lines[line1 - 1]
+        indent = left(raw, len(raw) - len(studio_ui._ltrim(raw)))
+        out = []
+        i = 0
+        for each l in lines
+            if i = line1 - 1 then
+                out = append(out, indent + studio_sections.step_break_marker())
+            end if
+            out = append(out, l)
+            i = i + 1
+        end for
+        app = studio.edit_document(app, doc.id, join(out, "\n"))
+        return { app: app, action: "break-added", detail: string(line1), line: line1 + 1,
+                 edit: { line: line1, column: 1, line2: line1, column2: 1,
+                         text: indent + studio_sections.step_break_marker() + "\n" } }
+    end function
+
+    function _ltrim(s)
+        i = 0
+        while i < len(s)
+            c = mid(s, i, 1)
+            if c != " " and c != "\t" then
+                break
+            end if
+            i = i + 1
+        end while
+        return mid(s, i, len(s) - i)
     end function
 
     ' ---- the combined view as Markdown (proposal §4, stage 3) ---------------

@@ -383,6 +383,30 @@ library studio_sections
         return { ok: r.ok, runs: runs }
     end function
 
+    ' A STEP BREAK (the user's design, 2026-11-30): a `''` line holding only
+    ' `---`. It is prose, so it breaks a statements section by the rule below
+    ' with nothing new -- and plain gBASIC reads it as a comment, and Markdown
+    ' as a rule across the page.
+    function step_break_marker()
+        return "'' ---"
+    end function
+
+    ' The top-level nodes sections are built from, as `{ line, end_line, decl }`
+    ' (1-based) -- where a step break may go and where a section already starts
+    ' -- or nothing when the source does not parse.
+    function scope_starts(source)
+        o = source_outline(source)
+        if not o.ok then
+            return nothing
+        end if
+        out = []
+        for each n in studio_sections._scope_nodes(o).nodes
+            out = append(out, { line: n.start_line, end_line: n.end_line,
+                                decl: studio_sections._is_decl(n.kind) })
+        end for
+        return out
+    end function
+
     ' The lines a prose run STARTS on, where a statements section breaks. None
     ' on a gBASIC that cannot say which lines are comments: the sections are
     ' then what they always were.

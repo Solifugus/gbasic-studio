@@ -81,6 +81,15 @@ function shown(app)
   return d.display_name + " (matches the file: " + string(d.content = read(f)) + ")"
 end function
 
+' The active document's sections, one line each.
+function show_sections(app)
+  v = studio_ui.view_for(app)
+  for each s in v.st.sections
+    print "  " + s.id + " " + s.kind + " lines " + s.start_line + "-" + s.end_line
+  end for
+  return v.app
+end function
+
 ' Open a project file and press Check Lesson, then Export Student Edition.
 function open_and_lesson(app, leaf)
   rows = studio_ui.nav_rows(app)
@@ -1534,6 +1543,65 @@ program main(args)
     app = r.app
     print "  a file that does not parse: " + r.action + ": " + studio_ui.action_notice(r.action, r.detail)
     print "  export path of a.b.bas: " + studio_ui._leaf(studio_ui.export_path("/x/a.b.bas"))
+  end if
+
+  if mode = "steps" then
+    sf{file} = projdir + "/flow.bas"
+    write(sf, "rows = [3, 1, 2]\nprint count(rows)\nfor each r in rows\n    print r\nnext\nprint \"done\"\n\nfunction twice(x)\n    return x * 2\nend function\n")
+    rows = studio_ui.nav_rows(app)
+    r = studio_ui.activate_row(app, rows, row_index(rows, "file", "flow.bas"))
+    app = r.app
+    banner("one run of statements is one section, however long")
+    app = show_sections(app)
+
+    banner("a click beside the loop's first line: a step break above it")
+    r = studio_ui.toggle_step_break(app, 3)
+    app = r.app
+    print "  " + r.action + ": " + studio_ui.action_notice(r.action, r.detail)
+    print "  the edit the window applies, undoably: " + json_encode(r.edit)
+    print "  the clicked statement is now on line " + r.line
+    app = show_sections(app)
+    print "  the margin's break marks (0-based): " + json_encode(studio_ui.step_break_lines(app))
+    for each l in split(studio_docs.active_doc(app.dm).content, "\n")
+      print "  | " + l
+    end for
+
+    banner("where a break does not go (the marker is above line 4 now)")
+    for each at in [5, 6, 9, 1, 8]
+      r = studio_ui.toggle_step_break(app, at)
+      app = r.app
+      print "  line " + at + ": " + r.action + ": " + studio_ui.action_notice(r.action, r.detail)
+    end for
+
+    banner("a click on the line under the marker -- or on the marker -- takes it out")
+    r = studio_ui.toggle_step_break(app, 4)
+    app = r.app
+    print "  line 4 (under it): " + r.action + ": " + studio_ui.action_notice(r.action, r.detail) + "  edit " + json_encode(r.edit)
+    app = show_sections(app)
+    r = studio_ui.toggle_step_break(app, 3)
+    app = r.app
+    r = studio_ui.toggle_step_break(app, 3)
+    app = r.app
+    print "  added, then clicked ON it: " + r.action + "; the text is as it began: " + string(studio_docs.active_doc(app.dm).content = read_file_text(projdir + "/flow.bas"))
+
+    banner("indented statements keep their indentation; a marker on the last line")
+    pf{file} = projdir + "/prog.bas"
+    write(pf, "program main(args)\n    a = 1\n    print a\nend program\n")
+    rows = studio_ui.nav_rows(app)
+    r = studio_ui.activate_row(app, rows, row_index(rows, "file", "prog.bas"))
+    app = r.app
+    r = studio_ui.toggle_step_break(app, 3)
+    app = r.app
+    print "  " + r.action + "; line 3 now: [" + split(studio_docs.active_doc(app.dm).content, "\n")[2] + "]"
+    app = show_sections(app)
+    lf{file} = projdir + "/last.bas"
+    write(lf, "print 1\n'' ---")
+    rows = studio_ui.nav_rows(app)
+    r = studio_ui.activate_row(app, rows, row_index(rows, "file", "last.bas"))
+    app = r.app
+    r = studio_ui.toggle_step_break(app, 2)
+    app = r.app
+    print "  a marker as the last line, clicked: " + r.action + " edit " + json_encode(r.edit) + " text now [" + studio_docs.active_doc(app.dm).content + "]"
   end if
 
   if mode = "portable" then
