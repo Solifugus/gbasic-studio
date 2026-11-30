@@ -9,7 +9,7 @@ from the language, which lives at `~/development/gbasic`. Studio depends on
 gBASIC the way any application depends on its runtime; nothing in gBASIC depends
 on Studio.
 
-**Read `README.md` first for status.** Every phase the plan named is built:
+**Read `docs/DEVELOPMENT.md` first for status** (the development log that was the README until release 0.1.0; `README.md` is now for users, and `CHANGELOG.md` says what each release holds). Every phase the plan named is built:
 STU-0..STU-6 the MVP, STU-7 and STU-9 the two kinds of exploratory branch,
 STU-8 rich viewers and the tabular tier, STU-10 the assistant acting under a
 permission model, STU-11 optional git, STU-13 the browser pane and its
@@ -103,7 +103,7 @@ directory with `GBASIC_PATH=lib`.
 ## Tests
 
 ```sh
-tests/run_studio.sh            # 222 cases, headless; honours GBASIC / GBASIC_STDLIB
+tests/run_studio.sh            # 223 cases, headless; honours GBASIC / GBASIC_STDLIB
 tests/run_studio_agent.sh      # 30 cases, headless AND offline (scripted transport)
 ```
 
@@ -203,6 +203,26 @@ Before a release, also run against what users actually have:
 ```sh
 GBASIC=/usr/local/bin/gbasic GBASIC_STDLIB=/usr/local/share/gbasic/stdlib tests/run_studio.sh
 ```
+
+## Releasing (Studio 0.1.0 prepared 2026-11-30)
+
+Studio is versioned ON ITS OWN (the user's choice): `studio_model.studio_version()`
+is the one place, read by `--version`, the MCP server's `serverInfo` and the
+CHANGELOG heading; `studio_model.min_gbasic()` is the oldest gBASIC it runs on,
+and `app/launch.bas`'s `too_old()` refuses an older one at launch, by name.
+`install.sh` installs (PREFIX, DESTDIR, `--uninstall`); the `install` tier
+stages one and runs it through its link. `README.md` is for users,
+`docs/DEVELOPMENT.md` is the development log, `CHANGELOG.md` the releases.
+
+0.1.0 waits on the gBASIC release after 0.12.0, because Studio uses
+`process.run`'s `input:` (2026-11-28), which 0.12.0 lacks -- `too_old()`
+PROBES for it, since a development build reports the same `0.12.0` as the
+release. To cut it:
+
+1. Raise `min_gbasic()` to that release; the `input:` probe can then go.
+2. Date the CHANGELOG heading; check its list against what changed since.
+3. Run both suites against the RELEASED gBASIC as installed, not a checkout.
+4. Tag `v0.1.0` (signed, as gBASIC tags) on master, and push the tag.
 
 ## Architecture
 
@@ -992,7 +1012,7 @@ window on the user's desktop; use a scratch home, never theirs.
   §4.2. Closing the window and then entering `qt.run()` HUNG with every print
   lost; it returns before the loop, as every test mode does.
 - **`./studio shoot <script> <out>` is the scripted form, and the book's
-  route** (`lib/studio_shots.bas`; README, "Figures of Studio, from a
+  route** (`lib/studio_shots.bas`; docs/DEVELOPMENT.md, "Figures of Studio, from a
   script"). See "Book figures from a script" below.
 - **Every SECOND window is a plain `QWidget`**, which neither `QMainWindow` nor
   `QDialog` reaches, so in Dark they were light windows with light text. The

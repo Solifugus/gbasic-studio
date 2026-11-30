@@ -101,9 +101,12 @@ library studio_launch
             gb = "../gbasic/gbasic" + exe
         end if
         gb = studio_paths.from_os_on(gb, os)
+        ' The stdlib: as named, else the adapter's default -- a sibling
+        ' checkout's when there is one, else the interpreter's own
+        ' (`runtime().stdlib`), which is how an INSTALLED gBASIC is found.
         stdlib = studio_launch._get(env, "GBASIC_STDLIB")
         if stdlib = "" then
-            stdlib = "../gbasic/stdlib"
+            stdlib = default(inp["stdlib_default"], "../gbasic/stdlib")
         end if
         stdlib = studio_paths.from_os_on(stdlib, os)
         root = studio_paths.from_os_on(inp.root, os)
@@ -159,11 +162,16 @@ library studio_launch
             if mode = "qt" then
                 mode = "gui"
             end if
+            ' The syntax definition: as named, else a checkout's editors/kate
+            ' beside the stdlib. An installed gBASIC finds its own (compiled
+            ' in), so the adapter says "" and nothing is set.
             syn = studio_launch._get(env, "GBASIC_SYNTAX_PATH")
             if syn = "" then
-                syn = studio_launch._dir_of(stdlib) + "/editors/kate"
+                syn = default(inp["syntax_default"], studio_launch._dir_of(stdlib) + "/editors/kate")
             end if
-            p.env.GBASIC_SYNTAX_PATH = studio_paths.from_os_on(syn, os)
+            if syn != "" then
+                p.env.GBASIC_SYNTAX_PATH = studio_paths.from_os_on(syn, os)
+            end if
         end if
 
         ' `./studio shoot <script> <out-dir>`: a figure, in a fresh home.

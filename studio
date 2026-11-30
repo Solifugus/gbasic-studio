@@ -5,8 +5,8 @@
 #   ./studio shoot <script> <out-dir>        a book figure from a shot script
 #   ./studio mcp [home|-] [folder]           Studio over MCP on stdin/stdout
 #
-# The interpreter and stdlib default to a sibling gBASIC checkout and both are
-# overridable:
+# The interpreter and stdlib default to a sibling gBASIC checkout, then to the
+# installed gBASIC on PATH; both are overridable:
 #
 #   GBASIC=/usr/local/bin/gbasic GBASIC_STDLIB=/usr/local/share/gbasic/stdlib ./studio
 #
@@ -19,8 +19,17 @@
 set -u
 # Remembered before the cd: a path the user typed is relative to where THEY are.
 export GBASIC_STUDIO_CWD="$PWD"
-cd "$(dirname "$0")" || exit 1
-GBASIC="${GBASIC:-../gbasic/gbasic}"
+# Studio's own directory, through any symlink: an installed `gbasic-studio`
+# on PATH is a link to this file.
+cd "$(dirname "$(readlink -f "$0")")" || exit 1
+# The interpreter: as named, else a sibling checkout's, else the installed one.
+if [ -z "${GBASIC:-}" ]; then
+    if [ -x ../gbasic/gbasic ]; then
+        GBASIC=../gbasic/gbasic
+    else
+        GBASIC="$(command -v gbasic || echo gbasic)"
+    fi
+fi
 if [ ! -x "$GBASIC" ]; then
     printf 'no gbasic interpreter at %s\n' "$GBASIC" >&2
     printf 'set GBASIC=/path/to/gbasic (and GBASIC_STDLIB=/path/to/stdlib)\n' >&2

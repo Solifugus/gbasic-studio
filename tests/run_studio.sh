@@ -853,6 +853,21 @@ else
     fail "launch_quote (output diff)"
 fi
 
+# INSTALLING (release 0.1.0): ./install.sh into a staged DESTDIR, the
+# installed `gbasic-studio` -- a link into the install -- run from somewhere
+# else, finding gBASIC as $GBASIC says and its stdlib through the interpreter;
+# then --uninstall, which must leave nothing behind.
+ins="$tmproot/install"; rm -rf "$ins"
+if DESTDIR="$ins" PREFIX=/usr ./install.sh >/dev/null \
+   && v=$(cd / && GBASIC_STDLIB= "$ins/usr/bin/gbasic-studio" --version) \
+   && (cd / && GBASIC_STDLIB= "$ins/usr/bin/gbasic-studio" startup "$tmproot/install_home" | grep -q '^settings.theme=') \
+   && DESTDIR="$ins" PREFIX=/usr ./install.sh --uninstall >/dev/null \
+   && [ -z "$(find "$ins" -type f)" ]; then
+    printf 'PASS install (staged, run through its link, uninstalled clean: %s)\n' "${v%% (*}"
+else
+    fail "install (a staged install did not run, or did not uninstall clean)"
+fi
+
 # STU-14: the SQL statement scanner. It is the foundation the `.sql` document
 # type sits on -- split wrongly and every cell boundary, result and stable id is
 # filed against the wrong text -- and it needs no fixture at all.

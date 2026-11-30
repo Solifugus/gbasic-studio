@@ -1,0 +1,57 @@
+# Changelog
+
+gBASIC Studio is versioned on its own; each release says which gBASIC it
+needs. Studio refuses an older gBASIC at launch, by name.
+
+## 0.1.0 -- unreleased
+
+The first release. Needs **the gBASIC release after 0.12.0** (Studio uses
+`process.run`'s `input:` option, which 0.12.0 does not have), built with Qt 6.
+The release is cut when that gBASIC is published.
+
+### The editor and the window
+
+- A Qt window on gBASIC's own GUI module: a file tree, tabbed editors with
+  gBASIC highlighting and line numbers, a console, and dockable panes for
+  results, tables, branches, git and the assistant -- arranged as you leave
+  them, and remembered.
+- Projects: New Project (with a licence, a README, git, all optional), Open
+  Folder, Open Samples. A project file (`.gstudio.json`) only when you ask.
+- Unsaved work survives closing the window. A file changed on disk is
+  reloaded, or flagged when you have edits of your own.
+- Themes: follow the desktop, or Studio's dark; a print theme for book
+  figures. Editor text size, and a one-press toggle for invisible characters.
+- Line endings and paths are kept as they are on disk, on Linux and Windows.
+
+### Running code
+
+- Sections: run the one the cursor is in; Studio replays what it depends on,
+  and keeps each section's results and history, marked stale after an edit.
+- Results, tables and documentation prose shown under their sections in the
+  editor.
+- Tables offered from what a run leaves behind: a sample at once, or every row
+  on request, read from disk in windows so large tables stay small in memory.
+  Rows are shown in the order the program made them.
+- Branches (alternative values) and overlays (alternative code for a section),
+  without editing the file.
+- `.sql` documents against SQLite, PostgreSQL and ODBC, with Run All, a schema
+  browser, statement builders, and credentials kept out of every file.
+- gBASIC's G-SQL `database` and `sql` blocks, and shapes, in `.bas` sections.
+
+### Teaching and publishing
+
+- Lessons in a gBASIC file: exercises, solutions, starters and checks marked in
+  comments; Check Lesson; Export Student Edition.
+- Export as Markdown, and Export as Measured Program for the gBASIC books.
+- `shoot`: book figures from a script, deterministic to the byte.
+
+### Assistant and automation
+
+- A read-only assistant ("Where was I?") over a permission-gated tool surface.
+- `mcp`: Studio as an MCP server, in a visible window when given a home.
+
+### Installing
+
+- `install.sh` (PREFIX, DESTDIR, `--uninstall`), a desktop entry and icons;
+  `gbasic-studio --version`; the launcher written in gBASIC for Linux and
+  Windows alike.

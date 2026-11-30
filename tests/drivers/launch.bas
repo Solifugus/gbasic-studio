@@ -45,6 +45,7 @@ program main(args)
     show("linux, shoot: a figure's world", { os: "linux", args: ["shoot", "s.shot", "out"], env: lx, root: root, cwd: cwd })
     show("linux, shoot without its arguments", { os: "linux", args: ["shoot"], env: lx, root: root, cwd: cwd })
     show("linux, mcp in a fresh home", { os: "linux", args: ["mcp", "-"], env: lx, root: root, cwd: cwd })
+    show("linux, an INSTALLED gBASIC: its own stdlib, and no syntax path (it has its own)", { os: "linux", args: ["gui"], env: { HOME: "/home/u", GBASIC: "/usr/bin/gbasic" }, root: "/usr/share/gbasic-studio", cwd: cwd, stdlib_default: "/usr/share/gbasic/stdlib", syntax_default: "" })
     show("linux, mcp in a named home, offscreen already chosen", { os: "linux", args: ["mcp", "h", "p"], env: { HOME: "/home/u", QT_QPA_PLATFORM: "xcb" }, root: root, cwd: cwd })
     wn = { LOCALAPPDATA: "C:\\Users\\u\\AppData\\Local", USERPROFILE: "C:\\Users\\u", GBASIC: "C:\\gb\\gbasic.exe", GBASIC_STDLIB: "C:\\gb\\stdlib" }
     wroot = "C:\\studio"

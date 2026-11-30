@@ -24,6 +24,59 @@
 ' fields are normalized in, so unknown newer fields survive a round trip.
 library studio_model
 
+    ' gBASIC Studio's own version (the user's choice, 2026-11-30: Studio is
+    ' versioned on its own and states the gBASIC it needs). ONE place: the
+    ' launcher's --version, the MCP server's serverInfo and the CHANGELOG
+    ' heading all read it.
+    function studio_version()
+        return "0.1.0"
+    end function
+
+    ' The oldest gBASIC release Studio runs on. Raise it when Studio starts to
+    ' rely on something a release brings.
+    function min_gbasic()
+        return "0.12.0"
+    end function
+
+    ' A gBASIC version as numbers, so "0.12.0" < "0.12.1" < "0.13.0" compare
+    ' as versions and not as text. A build suffix ("+29272d32") is ignored.
+    function version_parts(v)
+        core = v
+        plus = find(v, "+")
+        if plus != nothing then
+            core = left(v, plus)
+        end if
+        out = []
+        for each p in split(core, ".")
+            if p = "" then
+                out = append(out, 0)
+            else
+                out = append(out, number(p))
+            end if
+        end for
+        while count(out) < 3
+            out = append(out, 0)
+        end while
+        return out
+    end function
+
+    ' Is version `have` at least `need`?
+    function version_at_least(have, need)
+        h = studio_model.version_parts(have)
+        n = studio_model.version_parts(need)
+        i = 0
+        while i < 3
+            if h[i] > n[i] then
+                return true
+            end if
+            if h[i] < n[i] then
+                return false
+            end if
+            i = i + 1
+        end while
+        return true
+    end function
+
     ' The current on-disk schema version for all Studio stores.
     function schema_version()
         return 1

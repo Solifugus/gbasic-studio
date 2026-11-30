@@ -17,6 +17,7 @@
 load persist
 load studio_paths
 load studio_launch
+load studio_model
 
 ' The environment the plan reads, as a record of the variables that are set.
 function launch_env()
@@ -29,6 +30,42 @@ function launch_env()
         end if
     end for
     return e
+end function
+
+' A sibling gBASIC checkout's stdlib when there is one, else the stdlib of
+' the interpreter running this -- which is the one Studio will run under, since
+' the stub runs the launcher with it.
+function stdlib_default()
+    d{file} = "../gbasic/stdlib"
+    if exists(d) then
+        return "../gbasic/stdlib"
+    end if
+    return studio_paths.from_os(runtime().stdlib)
+end function
+
+' A checkout's syntax definition, or "" for an installed gBASIC's own.
+function syntax_default()
+    d{file} = "../gbasic/editors/kate"
+    if exists(d) then
+        return "../gbasic/editors/kate"
+    end if
+    return ""
+end function
+
+' Is this gBASIC new enough? Its version against `min_gbasic()`, and the one
+' thing Studio relies on that a version number cannot show yet: process.run's
+' `input:` (after the 0.12.0 release). "" when it is, else why not.
+function too_old()
+    have = runtime().version
+    if not studio_model.version_at_least(have, studio_model.min_gbasic()) then
+        return "this is gBASIC " + have + "; gBASIC Studio " + studio_model.studio_version() + " needs " + studio_model.min_gbasic() + " or later"
+    end if
+    on error goto next
+    r = process.run({ command: env("GBASIC"), args: ["--version"], input: "", timeout: 10 })
+    if error then
+        return "this gBASIC (" + have + ") has no process.run input: option; gBASIC Studio " + studio_model.studio_version() + " needs a newer gBASIC"
+    end if
+    return ""
 end function
 
 ' The first font fontconfig can see that Studio does not ship, or "". A
@@ -60,7 +97,8 @@ function prepared(user)
     if not is_string(cwd) then
         cwd = root
     end if
-    inp = { os: os, args: user, env: launch_env(), root: root, cwd: cwd }
+    inp = { os: os, args: user, env: launch_env(), root: root, cwd: cwd,
+            stdlib_default: stdlib_default(), syntax_default: syntax_default() }
     p = studio_launch.plan(inp)
     if p.refuse != "" then
         return p
@@ -141,7 +179,26 @@ program main(args)
         end if
         i = i + 1
     end for
+    ' `--version`: Studio's, and the gBASIC it would run under.
+    if count(user) > 0 then
+        if user[0] = "--version" then
+            line = "gBASIC Studio " + studio_model.studio_version() + " (gBASIC " + runtime().version + ")"
+            if how = "--plan-sh" then
+                print "printf '%s\\n' " + studio_launch.sh_quote(line)
+            else
+                print line
+            end if
+            return nothing
+        end if
+    end if
     p = prepared(user)
+    if p.refuse = "" then
+        old = too_old()
+        if old != "" then
+            p.refuse = old
+            p.status = 1
+        end if
+    end if
     if how = "--plan-sh" then
         print studio_launch.sh_text(p)
     else

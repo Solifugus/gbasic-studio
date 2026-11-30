@@ -31,13 +31,14 @@ library studio_mcp
     load studio_tools
     load studio_shots
     load studio_permissions
+    load studio_model
 
     function server_name()
         return "gbasic-studio"
     end function
 
     function server_version()
-        return "0.1.0"
+        return studio_model.studio_version()
     end function
 
     ' The protocol revisions this server speaks. A client asking for one of
