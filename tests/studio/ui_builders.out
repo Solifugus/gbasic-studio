@@ -1,0 +1,11 @@
+== an inserted statement, as an edit, gives exactly the model's text ==
+  "a = 1\nb = 2\n" at line 0: true  {"line":1,"column":1,"line2":1,"column2":1,"text":"select x\nfrom t;\n\n"}
+  "a = 1\nb = 2\n" at line 1: true  {"line":1,"column":1,"line2":1,"column2":1,"text":"select x\nfrom t;\n\n"}
+  "a = 1\nb = 2\n" at line 2: true  {"line":2,"column":1,"line2":2,"column2":1,"text":"select x\nfrom t;\n\n"}
+  "a = 1\nb = 2\n" at line 3: true  {"line":3,"column":1,"line2":3,"column2":1,"text":"select x\nfrom t;\n\n"}
+  "a = 1\nb = 2\n" at line 9: true  {"line":3,"column":1,"line2":3,"column2":1,"text":"\nselect x\nfrom t;\n"}
+  "a = 1\nb = 2" at line 0: true  {"line":1,"column":1,"line2":1,"column2":1,"text":"select x\nfrom t;\n\n"}
+  "a = 1\nb = 2" at line 1: true  {"line":1,"column":1,"line2":1,"column2":1,"text":"select x\nfrom t;\n\n"}
+  "a = 1\nb = 2" at line 2: true  {"line":2,"column":1,"line2":2,"column2":1,"text":"select x\nfrom t;\n\n"}
+  "a = 1\nb = 2" at line 3: true  {"line":2,"column":6,"line2":2,"column2":6,"text":"\nselect x\nfrom t;\n"}
+  "a = 1\nb = 2" at line 9: true  {"line":2,"column":6,"line2":2,"column2":6,"text":"\nselect x\nfrom t;\n"}

@@ -25,3 +25,8 @@ select 1;
 
 -- and the strip names the statement just written --
 section: sec-2 create reporting
+-- Ctrl+Z (the editor's undo) --
+-- @database prod
+
+select 1;
+

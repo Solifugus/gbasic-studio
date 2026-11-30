@@ -788,8 +788,20 @@ function on_qt_snip_insert()
         return nothing
     end if
     z = ui.close(G.snipwin)
+    z = qt_insert_edit(r)
     z = qt_took(r)
     return qt_caret_to_model()
+end function
+
+' A builder's text goes into the editor as ONE UNDOABLE EDIT, before the
+' redraw, which then finds the editor already holding the model's text -- so
+' Ctrl+Z takes it back out (the step break's route).
+function qt_insert_edit(r)
+    if has(r, "edit") then
+        doc = studio_docs.active_doc(G.app.dm)
+        z = ui.replace_text(G.win, studio_shell_qt.part_editor(doc.id), r.edit)
+    end if
+    return nothing
 end function
 
 function on_qt_snip_cancel()
@@ -899,6 +911,7 @@ function on_qt_schema_insert()
         return nothing
     end if
     z = ui.close(G.schemawin)
+    z = qt_insert_edit(r)
     z = qt_took(r)
     return qt_caret_to_model()
 end function
@@ -2826,6 +2839,13 @@ program main(args)
         print ui.read(win, studio_shell_qt.part_editor(studio_docs.active_doc(G.app.dm).id), "text")
         print "-- and the strip names the statement just written --"
         print ui.read(win, "run_section", "text")
+        ' THE INSERT WAS ONE UNDOABLE EDIT (`ui.replace_text`), so the
+        ' editor's own undo takes the statement back out.
+        sed = studio_shell_qt.part_editor(studio_docs.active_doc(G.app.dm).id)
+        z = ui.invoke(win, sed, "undo")
+        G.app = qt_sync_buffer(G.app)
+        print "-- Ctrl+Z (the editor's undo) --"
+        print ui.read(win, sed, "text")
         return nothing
     end if
 

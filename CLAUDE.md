@@ -103,7 +103,7 @@ directory with `GBASIC_PATH=lib`.
 ## Tests
 
 ```sh
-tests/run_studio.sh            # 225 cases, headless; honours GBASIC / GBASIC_STDLIB
+tests/run_studio.sh            # 226 cases, headless; honours GBASIC / GBASIC_STDLIB
 tests/run_studio_agent.sh      # 30 cases, headless AND offline (scripted transport)
 ```
 
@@ -1321,8 +1321,11 @@ existed: no new section logic. The margin's `break` glyph sits on it.
   staying on its text -- BEFORE the redraw, so the redraw finds the editor
   already holding the model's text and writes nothing. Measured red with a
   whole-text write instead: the caret went to 1:1 and Ctrl+Z could not take
-  the marker out. (The same route would make Insert SQL… and the schema's
-  `select` undoable; not done yet.)
+  the marker out. **Insert SQL… and the schema's Insert take the same route**
+  (`studio_ui._insert_edit`, applied by `qt_insert_edit`), so a builder's
+  statement comes back out with Ctrl+Z too -- `qtview_snippet` undoes one,
+  red with the edit switched off; `ui_builders` checks the edit gives exactly
+  `_insert_at_line`'s text at the top, middle and end of a file.
 - **Refused by name** inside a loop, on a comment or a blank line
   (`break-not-here`), and where a section already starts (`break-already`):
   a declaration, the first statement, a statement after a `''` paragraph.

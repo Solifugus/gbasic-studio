@@ -2152,10 +2152,11 @@ library studio_ui
             return { app: app, action: "need-value", detail: r.why }
         end if
         line1 = doc.cursor.line
+        ed = studio_ui._insert_edit(doc.content, line1, r.text)
         app = studio.edit_document(app, doc.id,
                                    studio_ui._insert_at_line(doc.content, line1, r.text))
         app = studio.set_document_cursor(app, doc.id, line1, 1)
-        return { app: app, action: "inserted", detail: t.name }
+        return { app: app, action: "inserted", detail: t.name, edit: ed }
     end function
 
     ' A value that would not survive being pasted into SQL.
@@ -2191,6 +2192,25 @@ library studio_ui
     ' Splice text in at the start of a 1-based line. `text` ends in a newline,
     ' so splitting it leaves an empty last element -- which becomes the blank
     ' line separating the new statement from the one it was inserted above.
+    ' The same insertion as an EDIT for `ui.replace_text`: the window applies it
+    ' as one undoable step, so Ctrl+Z takes a builder's text back out, and the
+    ' redraw then finds the editor already holding the model's text (the step
+    ' break's route, 2026-11-30). Positions are 1-based, columns in characters;
+    ' `ui_builders` checks applying it gives exactly `_insert_at_line`'s text.
+    function _insert_edit(content, line1, text)
+        lines = split(content, "\n")
+        n = count(lines)
+        at = line1 - 1
+        if at < 0 then
+            at = 0
+        end if
+        if at < n then
+            return { line: at + 1, column: 1, line2: at + 1, column2: 1, text: text + "\n" }
+        end if
+        last = lines[n - 1]
+        return { line: n, column: len(last) + 1, line2: n, column2: len(last) + 1, text: "\n" + text }
+    end function
+
     function _insert_at_line(content, line1, text)
         lines = split(content, "\n")
         add = split(text, "\n")
@@ -2532,10 +2552,11 @@ library studio_ui
         end for
         text = "select " + join(names, ", ") + "\nfrom " + studio_ui._qualified_sql(t) + ";\n"
         line1 = doc.cursor.line
+        ed = studio_ui._insert_edit(doc.content, line1, text)
         app = studio.edit_document(app, doc.id,
                                    studio_ui._insert_at_line(doc.content, line1, text))
         app = studio.set_document_cursor(app, doc.id, line1, 1)
-        return { app: app, action: "inserted", detail: studio_schema.qualified(t) }
+        return { app: app, action: "inserted", detail: studio_schema.qualified(t), edit: ed }
     end function
 
     ' The table name as it goes into the statement: each part quoted on its

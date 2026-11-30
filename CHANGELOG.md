@@ -37,7 +37,8 @@ The release is cut when that gBASIC is published.
 - Branches (alternative values) and overlays (alternative code for a section),
   without editing the file.
 - `.sql` documents against SQLite, PostgreSQL and ODBC, with Run All, a schema
-  browser, statement builders, and credentials kept out of every file.
+  browser, statement builders (whose text Ctrl+Z takes back out), and
+  credentials kept out of every file.
 - gBASIC's G-SQL `database` and `sql` blocks, and shapes, in `.bas` sections.
 
 ### Teaching and publishing

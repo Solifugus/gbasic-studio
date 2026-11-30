@@ -81,6 +81,27 @@ function shown(app)
   return d.display_name + " (matches the file: " + string(d.content = read(f)) + ")"
 end function
 
+' A `ui.replace_text` edit applied to text, as the editor would: lines and
+' columns 1-based, columns in characters.
+function edit_applied(content, ed)
+  lines = split(content, "\n")
+  before = 0
+  i = 0
+  while i < ed.line - 1
+    before = before + len(lines[i]) + 1
+    i = i + 1
+  end while
+  a = before + ed.column - 1
+  before = 0
+  i = 0
+  while i < ed.line2 - 1
+    before = before + len(lines[i]) + 1
+    i = i + 1
+  end while
+  b = before + ed.column2 - 1
+  return left(content, a) + ed.text + mid(content, b, len(content) - b)
+end function
+
 ' The active document's sections, one line each.
 function show_sections(app)
   v = studio_ui.view_for(app)
@@ -1543,6 +1564,23 @@ program main(args)
     app = r.app
     print "  a file that does not parse: " + r.action + ": " + studio_ui.action_notice(r.action, r.detail)
     print "  export path of a.b.bas: " + studio_ui._leaf(studio_ui.export_path("/x/a.b.bas"))
+  end if
+
+  if mode = "builders" then
+    ' A builder's insertion is applied in the window as an EDIT (undoable);
+    ' the model computes the new text itself. The two must agree exactly, at
+    ' the top, the middle and past the end of a file, with and without a
+    ' final newline.
+    banner("an inserted statement, as an edit, gives exactly the model's text")
+    for each content in ["a = 1\nb = 2\n", "a = 1\nb = 2"]
+      for each line1 in [0, 1, 2, 3, 9]
+        add = "select x\nfrom t;\n"
+        want = studio_ui._insert_at_line(content, line1, add)
+        ed = studio_ui._insert_edit(content, line1, add)
+        got = edit_applied(content, ed)
+        print "  " + quote(content) + " at line " + line1 + ": " + string(got = want) + "  " + json_encode(ed)
+      end for
+    end for
   end if
 
   if mode = "steps" then
