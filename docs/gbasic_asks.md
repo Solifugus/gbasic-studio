@@ -51,6 +51,23 @@ order:
    and restart (a fresh process). Declarations replace; re-declaring a running
    server restarts it.
 
+## Built in gBASIC 2026-11-30, unpushed -- tables and blocks
+
+Waiting on gBASIC's next push and Matthew's word before Studio moves.
+
+- `tone:` on a block: "output" | "error" | "note" | "plain"; a 3 px bar in the
+  theme's accent (output), a new optional theme field `error`, or the text
+  half-way to the base (note), over a tinted background; read back. Re-send
+  the blocks after a theme change.
+- A table block's column `align:` ("left" | "right" | "center").
+- A block's TITLE-bar press (action "title"); `resizable: true` (a grip;
+  action "resize"; the current max_height read back).
+- An ASKING table block: content `{ columns, count, ask }`, cells asked
+  (row, column) from 0, only what is shown.
+- The CORNER: Matthew chose (a), 2026-11-30 -- row numbers shown with Qt's own
+  corner button (action "corner"), plus Studio's ask that the row header take
+  LABELS, so the tall view puts the field names down the left.
+
 ## Asked 2026-11-26, queued -- tables under a section
 
 From the user's table design (memory `table-display-design`). These are for
