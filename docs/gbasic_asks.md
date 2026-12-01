@@ -73,6 +73,16 @@ The ASKING table block is built and NOT used, for the reason below.
   an export a window at a time. With the id, the editor's table can fetch as
   it scrolls, which is the last part of the user's table design.
 
+## Asked 2026-12-01 -- a box inside a `cells` cell (a defect, then an ask)
+
+- **A container in a `cells` row is accepted and silently not drawn**
+  (measured on 6328f0f6 with `ui.capture`: labels, checks and buttons inside
+  a `row` box, or a `column` holding one, vanish, and the field after them
+  slides into column 0). Asked: draw it, so a `stretch` can right-justify a
+  label against its box and centre Up / Down under the inputs -- Matthew's
+  Find window polish -- or at least refuse it by name. *Meanwhile:* the Find
+  window keeps its left-aligned grid, which `ui.capture` shows drawn.
+
 ## Asked 2026-12-01 -- a radio group (a `choice` drawn as radios)
 
 - **Exclusive radio buttons**: a `choice` drawn as a row of radios, with the
