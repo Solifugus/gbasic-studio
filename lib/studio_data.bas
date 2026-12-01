@@ -409,6 +409,112 @@ library studio_data
         return { src: src, offset: at }
     end function
 
+    ' ---- find ---------------------------------------------------------------
+
+    ' `re` MUST BE MULTI-LINE (the "m" flag, as `studio_find.compile` makes a
+    ' regular expression): a block is first tested whole, and the block test
+    ' must never be stricter than the line test -- without "m" a `^` matches
+    ' only at a block's start, and lines below it would be passed over.
+    '
+    ' The next line after `from_line` (or the one before it, `backward`)
+    ' whose text matches `re`, wrapping round the end when `wrap` -- a line
+    ' number, or 0 for none. A block at a time: one regex pass over a block's
+    ' joined text (in C) passes over the whole block when nothing in it
+    ' matches, and only a block that matches is walked line by line. An
+    ' edited line is searched as edited. Indexed lines only.
+    ' Answers { src, line, wrapped }.
+    function find_line(src, re, from_line, backward, wrap)
+        r = studio_data._find_span(src, re, from_line, backward)
+        src = r.src
+        if r.line > 0 or not wrap then
+            return { src: src, line: r.line, wrapped: false }
+        end if
+        edge = 0
+        if backward then
+            edge = src.lines + 1
+        end if
+        r = studio_data._find_span(src, re, edge, backward)
+        return { src: r.src, line: r.line, wrapped: r.line > 0 }
+    end function
+
+    function _find_span(src, re, from_line, backward)
+        bl = studio_data.block_lines()
+        nb = count(src.offsets)
+        if nb = 0 then
+            return { src: src, line: 0 }
+        end if
+        b = floor((from_line - 1) / bl)
+        if from_line < 1 then
+            b = 0
+        end if
+        if b >= nb then
+            b = nb - 1
+        end if
+        stepb = 1
+        if backward then
+            stepb = -1
+        end if
+        ' The blocks holding an edited line, which must be searched as
+        ' edited whatever their bytes on disk say.
+        edited = {}
+        for each k in keys(src.edits)
+            edited[string(floor((number(k) - 1) / bl))] = true
+        end for
+        f{file} = src.path
+        while b >= 0 and b < nb
+            ' THE BLOCK'S BYTES FIRST, unsplit: one regex pass in C, and a
+            ' block nothing in it matches costs only its read. Splitting
+            ' every block into lines first cost 9.8 s for a whole 207 MB
+            ' scan (measured). CRLF read as LF so `$` means a line's end.
+            look = has(edited, string(b))
+            if not look then
+                start = src.offsets[b]
+                upto = src.size
+                if b + 1 < nb then
+                    upto = src.offsets[b + 1]
+                end if
+                raw = read_at(f, start, upto - start)
+                if src.crlf then
+                    raw = replace(raw, "\r\n", "\n")
+                end if
+                look = contains(raw, re)
+            end if
+            if look then
+                got = studio_data._block(src, b)
+                src = got.src
+                ls = got.lines
+                i = 0
+                if backward then
+                    i = count(ls) - 1
+                end if
+                while i >= 0 and i < count(ls)
+                    n = b * bl + i + 1
+                    t = ls[i]
+                    key = string(n)
+                    if has(src.edits, key) then
+                        t = src.edits[key]
+                    end if
+                    ok = n <= src.lines
+                    if backward then
+                        ok = ok and n < from_line
+                    else
+                        ok = ok and n > from_line
+                    end if
+                    if ok and contains(t, re) then
+                        return { src: src, line: n }
+                    end if
+                    if backward then
+                        i = i - 1
+                    else
+                        i = i + 1
+                    end if
+                end while
+            end if
+            b = b + stepb
+        end while
+        return { src: src, line: 0 }
+    end function
+
     ' ---- fields -------------------------------------------------------------
 
     ' A line's fields. A quoted field may hold the delimiter, and `""` inside

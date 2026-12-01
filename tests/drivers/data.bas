@@ -122,6 +122,35 @@ program main(args)
   sv = studio_data.save(sv.src)
   print "  nothing to save: " + sv.why
 
+  print "== find: a block at a time, wrapping, an edited line as edited =="
+  re = regex("SKU-12999", "m")
+  at = 0
+  hits = []
+  k = 0
+  while k < 5
+    fr = studio_data.find_line(src, re, at, false, true)
+    src = fr.src
+    mark = ""
+    if fr.wrapped then
+      mark = " (wrapped)"
+    end if
+    hits = append(hits, string(fr.line) + mark)
+    at = fr.line
+    k = k + 1
+  end while
+  print "  SKU-12999 downward from the top: " + join(hits, " ")
+  fr = studio_data.find_line(src, re, 2000, true, true)
+  print "  upward from line 2000: " + fr.line
+  fr = studio_data.find_line(src, regex("unclosed", "m"), 0, false, false)
+  print "  the unbalanced quote: line " + fr.line
+  fr = studio_data.find_line(src, regex("nowhere at all", "m"), 10, false, true)
+  print "  no match: line " + fr.line + ", wrapped " + fr.wrapped
+  ed = studio_data.set_line(src, 7, "found only in the overlay")
+  fr = studio_data.find_line(ed, regex("only in the overlay", "m"), 0, false, false)
+  print "  an edit is searched as edited: line " + fr.line
+  fr = studio_data.find_line(src, regex("^9000\t", "m"), 0, false, false)
+  print "  ^ at a line's start, mid-block: line " + fr.line
+
   print "== the big file's edits: one row fixed, everything else as it was =="
   big = dir + "/copy.tsv"
   b{file} = big

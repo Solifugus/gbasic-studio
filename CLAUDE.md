@@ -1425,6 +1425,12 @@ has at 193 MB. Read-write: "sometimes we do need to make edits in place".
   Windows-1252 byte, an interior CR, a blank line and a truncated last line
   at known rows. Matthew's work files stay at work. `data_engine` runs it at
   10,000 rows, including the same answer in 4 KB steps as in one.
+- **Find over the file** (`find_line`): a block's raw bytes are tested
+  first with one regex pass in C, and only a block that matches (or holds an
+  edit) is split and walked. A whole 207 MB scan: 0.18 s; splitting every
+  block first took 9.8 s (measured). The regex must be multi-line ("m", as
+  `studio_find.compile` makes it): the block test may never be stricter than
+  the line test, and without "m" a `^` matched only at a block's start.
 - `open_data` and `line_text`, not `open` and `line`: names a builtin could
   take, which would shadow at every load.
 
