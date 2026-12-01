@@ -66,7 +66,7 @@
   lesson-average at line 54 (Exercise: The mean): **Solution passes** its 3 check(s). The student edition fails 2 of its 2 public check(s), as it should until the student does the exercise.
   lesson-middle at line 84 (Exercise: The median): **Solution passes** its 3 check(s). The student edition fails 2 of its 2 public check(s), as it should until the student does the exercise.
   lesson-spread at line 113 (Exercise: The standard deviation): **Solution passes** its 2 check(s). The student edition fails 1 of its 1 public check(s), as it should until the student does the exercise.
-  as blocks: {"id":"lesson-average","line":54,"kind":"markdown","title":"Exercise: The mean","content":"**Solution passes** its 3 check(s). The student edition fails 2 of its 2 public check(s), as it should until the student does the exercise.","collapsed":false}
+  as blocks: {"id":"lesson-average","line":54,"kind":"markdown","title":"Exercise: The mean","content":"**Solution passes** its 3 check(s). The student edition fails 2 of its 2 public check(s), as it should until the student does the exercise.","tone":"note","collapsed":false}
 == an edit makes the notes stale, and they go ==
   notes: 0
 == what the notes say when the lesson itself is wrong ==

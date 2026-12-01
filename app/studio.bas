@@ -948,6 +948,9 @@ function qt_inline_report(win, ed)
     out = []
     for each b in ui.blocks(win, ed)
         t = b.id + "@" + string(b.line) + " " + b.kind
+        if default(b["tone"], "plain") != "plain" then
+            t = t + " " + b.tone
+        end if
         if b.collapsed then
             t = t + " collapsed"
         end if

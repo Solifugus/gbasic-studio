@@ -65,7 +65,41 @@ function too_old()
     if error then
         return "this gBASIC (" + have + ") has no process.run input: option; gBASIC Studio " + studio_model.studio_version() + " needs a newer gBASIC"
     end if
+    on error stop
+    if not tone_ok() then
+        return "this gBASIC (" + have + ") has no tone: on ui.blocks; gBASIC Studio " + studio_model.studio_version() + " needs a newer gBASIC"
+    end if
     return ""
+end function
+
+' Does this gBASIC's ui.blocks take `tone:` (2026-11-30)? A window is the only
+' place that can be asked -- a window that is not open answers "not open"
+' before it looks at a block -- so a tiny program opens one OFFSCREEN, in a
+' child, and says. Nothing reaches the screen. A gBASIC with no GUI backend
+' passes: it cannot draw a block at all, and Studio's headless modes still run.
+function tone_ok()
+    t = temp_file({ prefix: "gbasic-studio-probe-" })
+    lines = ["program main(args)",
+             "    if is_unknown(ui.backend()) then",
+             "        print \"no-ui\"",
+             "        exit(0)",
+             "    end if",
+             "    w = { kind: \"window\", name: \"p\", options: { title: \"p\" }, items: [{ kind: \"part\", word: \"source\", name: \"e\", options: {} }] }",
+             "    z = ui.open(w)",
+             "    on error goto next",
+             "    z = ui.blocks(w, \"e\", [{ id: \"p\", line: 1, kind: \"text\", content: \"\", tone: \"output\" }])",
+             "    if error then",
+             "        print \"no-tone\"",
+             "    else",
+             "        print \"tone-ok\"",
+             "    end if",
+             "    z = ui.close(w)",
+             "end program"]
+    write(t, join(lines, "\n") + "\n")
+    r = process.run({ command: env("GBASIC"), args: [string(t)], input: "", timeout: 30,
+                      env: { QT_QPA_PLATFORM: "offscreen", GBASIC_PATH: nothing } })
+    z = delete(t)
+    return contains(r.stdout, "tone-ok") or contains(r.stdout, "no-ui")
 end function
 
 ' The first font fontconfig can see that Studio does not ship, or "". A

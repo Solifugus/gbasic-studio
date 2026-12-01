@@ -1338,8 +1338,18 @@ existed: no new section logic. The margin's `break` glyph sits on it.
 **Inline blocks are labelled** (the same day): a block's title says what it is
 first -- `Output -- sec-2 ...`, `Error -- ...` for a failed run, `Table -- ...`
 -- in words, the figure fonts lacking the arrows; a failed run's errors sit
-under `-- errors --`. A tinted block and a coloured left bar are asked of
-gBASIC (`tone:` on `ui.blocks`).
+under `-- errors --`.
+
+**And toned** (gBASIC's `tone:` on `ui.blocks`, 2026-11-30, asked by Studio):
+results and tables are `output` (a bar and tint in the theme's `accent`), a
+failed run `error` (the theme's `error`), a lesson's notes `note`; prose stays
+plain. Studio's dark palette carries `accent` and `error`; the PRINT palette
+carries GRAY ones, or gBASIC's defaults would put orange and red into a
+black-and-white figure. `qtview_inline` reads each tone back from Qt.
+**The suite now needs a gBASIC whose blocks take `tone:`** -- `too_old()` in
+the launcher probes for it in an offscreen child (a window that is not open
+answers before it looks at a block, so nothing cheaper can tell) and refuses
+an older one by name; pin the installed or a newer build.
 
 #### Export as Markdown (proposal §4, stage 3)
 

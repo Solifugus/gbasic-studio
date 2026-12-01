@@ -39,7 +39,7 @@
   and under dark, probed: dark
   theme is the print one: true   not the dark one: true
   system sets no theme: true
-  gray: bg, base, ctl, hi, fg, faint, line, sel, on_sel
+  gray: bg, base, ctl, hi, fg, faint, line, sel, on_sel, accent, error
 == the editor's text size ==
   starts at 100%   a 10pt editor is 10pt
   bigger -> zoom-set   editor text: 115%

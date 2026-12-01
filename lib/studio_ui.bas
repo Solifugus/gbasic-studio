@@ -5922,7 +5922,7 @@ library studio_ui
         for each e in plan.entries
             if e.running then
                 items = append(items, { id: e.id, line: e.line, kind: "text",
-                                        title: e.sid + "  running",
+                                        title: e.sid + "  running", tone: "output",
                                         content: "(running)", collapsed: contains(plan.folded, e.id) })
             else
                 r = nothing
@@ -5959,8 +5959,16 @@ library studio_ui
                     end if
                     title = studio_ui.inline_title(e.sid, r, e.standing)
                     if count(body) > 0 then
+                        ' TONE (gBASIC, 2026-11-30): a bar down the block's
+                        ' left edge and a tint, so a result reads as a result
+                        ' -- the accent for output, the theme's error colour
+                        ' for a run that failed (the title says which in words).
+                        tone = "output"
+                        if starts_with(title, "Error") then
+                            tone = "error"
+                        end if
                         items = append(items, { id: e.id, line: e.line, kind: "text",
-                                                title: title, content: join(body, "\n"),
+                                                title: title, tone: tone, content: join(body, "\n"),
                                                 collapsed: contains(plan.folded, e.id) })
                     end if
                     ' Only a table this section MADE OR CHANGED. The capture
@@ -5979,7 +5987,7 @@ library studio_ui
                         end if
                         if made then
                             tid = e.id + "-" + tv.name
-                            items = append(items, { id: tid, line: e.line, kind: "table",
+                            items = append(items, { id: tid, line: e.line, kind: "table", tone: "output",
                                                     title: "Table -- " + studio_table.caption(tv.name, src) + studio_results._standing_note(e.standing),
                                                     content: { columns: src.cols, rows: src.rows },
                                                     collapsed: contains(plan.folded, tid) })
@@ -7157,8 +7165,10 @@ library studio_ui
     function lesson_items(plan)
         items = []
         for each e in plan.entries
+            ' A lesson's note is commentary on the exercise, not its output:
+            ' the quiet "note" tone.
             items = append(items, { id: e.id, line: e.line, kind: "markdown",
-                                    title: e.title, content: e.note,
+                                    title: e.title, content: e.note, tone: "note",
                                     collapsed: e.collapsed })
         end for
         return items

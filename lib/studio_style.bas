@@ -89,6 +89,10 @@ library studio_style
                  fg: studio_style.dark_fg(), faint: studio_style.dark_dim(),
                  line: studio_style.dark_line(), sel: studio_style.dark_sel(),
                  on_sel: "#ffffff",
+                 ' A block's tone (gBASIC 2026-11-30) bars and tints output in
+                 ' the accent and a failed run in `error`: the cue's orange and
+                 ' a muted red, both already Studio's colours.
+                 accent: "#d08770", error: "#bf616a",
                  arrow: studio_style.control_icon("down"),
                  tick: studio_style.control_icon("check"),
                  dock_close: "", dock_float: "" }
@@ -112,6 +116,10 @@ library studio_style
         return { bg: "#f0f0f0", base: "#ffffff", ctl: "#e2e2e2", hi: "#d4d4d4",
                  fg: "#111111", faint: "#666666", line: "#a8a8a8",
                  sel: "#c4c4c4", on_sel: "#000000",
+                 ' GRAY like everything else here: left to gBASIC, a block's
+                 ' tone would bar output in orange and errors in red, and a
+                 ' figure for a black-and-white page would have colour in it.
+                 accent: "#555555", error: "#222222",
                  arrow: studio_style.control_icon("down-light"),
                  tick: studio_style.control_icon("check-light"),
                  dock_close: studio_style.control_icon("close-light"),

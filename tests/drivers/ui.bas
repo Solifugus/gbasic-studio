@@ -2578,7 +2578,7 @@ program main(args)
     print "  system sets no theme: " + string(studio_style.qt_theme_for("system") = "")
     pal = studio_style.print_palette()
     grays = []
-    for each k in ["bg", "base", "ctl", "hi", "fg", "faint", "line", "sel", "on_sel"]
+    for each k in ["bg", "base", "ctl", "hi", "fg", "faint", "line", "sel", "on_sel", "accent", "error"]
       c = pal[k]
       if mid(c, 1, 2) = mid(c, 3, 2) and mid(c, 3, 2) = mid(c, 5, 2) then
         grays = append(grays, k)
