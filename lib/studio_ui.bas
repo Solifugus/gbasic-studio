@@ -3659,6 +3659,9 @@ library studio_ui
         if action = "find-marked" then
             return "marked " + detail + " match" + studio_ui._plural_es(detail)
         end if
+        if action = "find-mark-file" then
+            return "Mark marks the current file -- choose Current file in Apply to"
+        end if
         if action = "find-unmarked" then
             return "marks cleared"
         end if
@@ -5343,6 +5346,8 @@ library studio_ui
     function find_form(o)
         f = o
         f.mode = studio_find.mode_label(o.mode)
+        f.op = studio_find.op_label(o.op)
+        f.apply_to = studio_find.scope_label(o.apply_to)
         return f
     end function
 
@@ -5356,6 +5361,16 @@ library studio_ui
         for each m in studio_find.modes()
             if studio_find.mode_label(m) = f.mode then
                 o.mode = m
+            end if
+        end for
+        for each x in studio_find.ops()
+            if studio_find.op_label(x) = f.op then
+                o.op = x
+            end if
+        end for
+        for each x in studio_find.scopes()
+            if studio_find.scope_label(x) = f.apply_to then
+                o.apply_to = x
             end if
         end for
         return o
@@ -5566,6 +5581,87 @@ library studio_ui
             end if
         end for
         return { app: app, action: "find-replaced-open", detail: total + " in " + files, docs: per }
+    end function
+
+    ' ---- the window's one press: Up or Down -------------------------------
+    '
+    ' Matthew's redesign (2026-12-01): an operation (`o.op`), a scope
+    ' (`o.apply_to`) and a Replace box decide what Up and Down do, so every
+    ' press arrives here and is sent to the function that already does that
+    ' one thing. The answer is always ONE shape, whatever ran:
+    '   { app, action, detail, select, edits, highlight, docs, armed, results }
+    ' `results` true means the Search results pane has something new to show.
+    function find_do(app, o, sel, backward, armed)
+        o.backward = backward
+        r = nothing
+        if o.op = "next" then
+            ' Next is about what is on screen: the current file, whatever
+            ' Apply to says, as Notepad++'s Find Next is.
+            if o.replace then
+                r = studio_ui.replace_one(app, o, sel)
+            else
+                r = studio_ui.find_next(app, o, sel)
+            end if
+            return studio_ui._find_shape(r, false)
+        end if
+        if o.op = "mark" then
+            if o.apply_to != "file" then
+                app = studio_ui.set_find_options(app, o)
+                return studio_ui._find_shape({ app: app, action: "find-mark-file", detail: "" }, false)
+            end if
+            return studio_ui._find_shape(studio_ui.mark_all(app, o, sel), false)
+        end if
+        if o.op = "count" then
+            if o.apply_to = "file" then
+                return studio_ui._find_shape(studio_ui.find_count(app, o, sel), false)
+            end if
+            ' Counted by the search that would list them, with the pane left
+            ' as it was: a count is not a new list of results.
+            before = studio_ui.find_results(app)
+            if o.apply_to = "open" then
+                r = studio_ui.find_all_open(app, o)
+            else
+                r = studio_ui.find_in_files(app, o)
+            end if
+            if r.action = "find-all" or r.action = "find-all-capped" then
+                n = count(studio_ui.find_results(r.app).rows)
+                a = r.app
+                a.find_results = before
+                return studio_ui._find_shape({ app: a, action: "find-count", detail: string(n) }, false)
+            end if
+            return studio_ui._find_shape(r, false)
+        end if
+        ' op = "all"
+        if o.replace then
+            if o.apply_to = "file" then
+                return studio_ui._find_shape(studio_ui.replace_all_doc(app, o, sel), false)
+            end if
+            if o.apply_to = "open" then
+                return studio_ui._find_shape(studio_ui.replace_all_open(app, o), false)
+            end if
+            return studio_ui._find_shape(studio_ui.replace_in_files(app, o, armed), false)
+        end if
+        if o.apply_to = "file" then
+            r = studio_ui.find_all_doc(app, o, sel)
+        else
+            if o.apply_to = "open" then
+                r = studio_ui.find_all_open(app, o)
+            else
+                r = studio_ui.find_in_files(app, o)
+            end if
+        end if
+        return studio_ui._find_shape(r, r.action = "find-all" or r.action = "find-all-capped")
+    end function
+
+    function _find_shape(r, results)
+        out = { app: r.app, action: r.action, detail: r.detail, select: nothing,
+                edits: [], highlight: nothing, docs: [], armed: "", results: results }
+        for each k in ["select", "edits", "highlight", "docs", "armed"]
+            if has(r, k) then
+                out[k] = r[k]
+            end if
+        end for
+        return out
     end function
 
     ' ---- Find All: the Search results pane ----

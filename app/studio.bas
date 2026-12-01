@@ -841,11 +841,12 @@ end function
 
 ' ---- Find and Replace -------------------------------------------------------
 '
-' Every press is one `studio_ui` call over the options the form holds and the
-' editor's selection; what comes back is applied here and nowhere else:
-' `edits` through `ui.replace_text` (one undoable step), `select` through
+' The window's one press is Up or Down: `studio_ui.find_do` runs the chosen
+' operation over the chosen scope, and its answer -- always one shape -- is
+' applied here and nowhere else: `edits` through `ui.replace_text` (one
+' undoable step), `docs` likewise per open editor, `select` through
 ' `ui.select_text`, `highlight` through `ui.highlight_text`. The model was
-' edited in step, so the redraw after finds the editor already holding it.
+' edited in step, so the redraw after finds the editors already holding it.
 
 function qt_find_open()
     if G.findwin = nothing then
@@ -854,12 +855,52 @@ function qt_find_open()
     return ui.is_open(G.findwin)
 end function
 
-' The options: off the form while the window is open, else the last used.
+' The parts the window holds, by the options field each one is.
+function qt_find_fields()
+    return ["what", "with", "folder", "filters"]
+end function
+
+function qt_find_checks()
+    return ["replace", "match_case", "whole_word", "wrap", "in_selection",
+            "dot_newline", "subfolders", "hidden"]
+end function
+
+' The options: read off the window while it is open, else the last used.
 function qt_find_opts()
-    if qt_find_open() then
-        return studio_ui.find_from_form(ui.subject(G.findwin, studio_shell_qt.find_form_subject()))
+    if not qt_find_open() then
+        return studio_ui.find_options(G.app)
     end if
-    return studio_ui.find_options(G.app)
+    f = studio_find.default_options()
+    for each k in qt_find_fields()
+        f[k] = ui.read(G.findwin, k, "text")
+    end for
+    for each k in qt_find_checks()
+        f[k] = ui.read(G.findwin, k, "checked")
+    end for
+    f.mode = ui.read(G.findwin, "mode", "text")
+    f.op = ui.read(G.findwin, "op", "text")
+    f.apply_to = ui.read(G.findwin, "apply_to", "text")
+    return studio_ui.find_from_form(f)
+end function
+
+function qt_find_put(o)
+    f = studio_ui.find_form(o)
+    for each k in qt_find_fields()
+        z = ui.write(G.findwin, k, f[k])
+    end for
+    for each k in qt_find_checks()
+        z = ui.set(G.findwin, k, "checked", f[k])
+    end for
+    z = ui.write(G.findwin, "mode", f.mode)
+    z = ui.write(G.findwin, "op", f.op)
+    z = ui.write(G.findwin, "apply_to", f.apply_to)
+    return qt_find_scope_shown()
+end function
+
+' The folder fields are shown only for Files in a folder.
+function qt_find_scope_shown()
+    o = qt_find_opts()
+    return ui.set(G.findwin, "fw_files_box", "visible", o.apply_to = "folder")
 end function
 
 function qt_find_editor()
@@ -884,7 +925,8 @@ function qt_find_sel()
     return { line: c.line, column: c.column }
 end function
 
-' Put what a press answered into the editor, the note and the status line.
+' Put what a press answered into the editors, the note, the status line and
+' the Search results pane.
 function qt_find_apply(r)
     ed = qt_find_editor()
     if ed != "" then
@@ -895,8 +937,25 @@ function qt_find_apply(r)
             z = ui.highlight_text(G.win, ed, r.highlight)
         end if
     end if
-    z = qt_find_note(r)
+    if count(r.docs) > 0 then
+        shown = []
+        for each t in studio_ui.tab_rows(G.app)
+            shown = append(shown, t.doc_id)
+        end for
+        for each d in r.docs
+            if contains(shown, d.doc_id) then
+                z = ui.replace_text(G.win, studio_shell_qt.part_editor(d.doc_id), d.edits)
+            end if
+        end for
+    end if
+    G.find_armed = r.armed
+    if qt_find_open() then
+        z = ui.set(G.findwin, "fw_note", "text", studio_ui.action_notice(r.action, r.detail))
+    end if
     z = qt_took(r)
+    if r.results then
+        z = ui.invoke(G.win, studio_shell_qt.part_find_dock(), "raise")
+    end if
     if ed != "" and r.select != nothing then
         z = ui.select_text(G.win, ed, r.select.line, r.select.column, r.select.line2, r.select.column2)
         G.app = qt_sync_caret(G.app)
@@ -904,40 +963,31 @@ function qt_find_apply(r)
     return nothing
 end function
 
-' Edits for several documents at once (Replace All in All Opened Documents,
-' Replace in Files): each editor that is in a tab gets its own undoable step.
-function qt_find_apply_docs(r)
-    shown = []
-    for each t in studio_ui.tab_rows(G.app)
-        shown = append(shown, t.doc_id)
-    end for
-    for each d in r.docs
-        if contains(shown, d.doc_id) then
-            z = ui.replace_text(G.win, studio_shell_qt.part_editor(d.doc_id), d.edits)
-        end if
-    end for
-    z = qt_find_note(r)
-    return qt_took(r)
+function qt_find_go(backward)
+    return qt_find_apply(studio_ui.find_do(G.app, qt_find_opts(), qt_find_sel(), backward, G.find_armed))
 end function
 
-' A Find All's rows are in the pane, so the pane comes forward.
-function qt_find_results(r)
-    z = qt_find_note(r)
-    z = qt_took(r)
-    return ui.invoke(G.win, studio_shell_qt.part_find_dock(), "raise")
+function on_qt_fw_up()
+    return qt_find_go(true)
 end function
 
-function qt_find_note(r)
-    if qt_find_open() then
-        z = ui.set(G.findwin, "fw_note", "text", studio_ui.action_notice(r.action, r.detail))
-    end if
-    return nothing
+function on_qt_fw_down()
+    return qt_find_go(false)
+end function
+
+function on_qt_fw_scope()
+    return qt_find_scope_shown()
 end function
 
 ' Open the window -- or bring the open one forward -- with the selected text
-' to find when it is one line, as Notepad++ does, and the caret in `focus`.
-function qt_find_show(focus)
+' to find when it is one line, as Notepad++ does; `how` says which menu item
+' asked: Find leaves Replace unticked, Replace ticks it, Find in Files
+' chooses Files in a folder.
+function qt_find_show(how)
     o = studio_ui.find_options(G.app)
+    if qt_find_open() then
+        o = qt_find_opts()
+    end if
     ed = qt_find_editor()
     if ed != "" then
         s = ui.selection(G.win, ed)
@@ -947,22 +997,26 @@ function qt_find_show(focus)
             end if
         end if
     end if
+    focus = "what"
+    if how = "find" then
+        o.replace = false
+    end if
+    if how = "replace" then
+        o.replace = true
+        focus = "with"
+    end if
+    if how = "files" then
+        o.apply_to = "folder"
+        o.op = "all"
+        focus = "folder"
+    end if
     if not qt_find_open() then
-        ' THE SUBJECT IS BOUND OUT OF THIS FRAME, by the name the record
-        ' declares, as New Project's is.
-        fopts = studio_ui.find_form(o)
         w = studio_shell_qt.find_window()
-        w = qt_on(w, "fw_next", "pressed", on_qt_fw_next)
-        w = qt_on(w, "fw_count", "pressed", on_qt_fw_count)
-        w = qt_on(w, "fw_mark", "pressed", on_qt_fw_mark)
+        w = qt_on(w, "fw_up", "pressed", on_qt_fw_up)
+        w = qt_on(w, "fw_down", "pressed", on_qt_fw_down)
+        w = qt_on(w, "what", "entered", on_qt_fw_down)
+        w = qt_on(w, "apply_to", "changed", on_qt_fw_scope)
         w = qt_on(w, "fw_unmark", "pressed", on_qt_clear_marks)
-        w = qt_on(w, "fw_all_doc", "pressed", on_qt_fw_all_doc)
-        w = qt_on(w, "fw_all_open", "pressed", on_qt_fw_all_open)
-        w = qt_on(w, "fw_replace", "pressed", on_qt_fw_replace)
-        w = qt_on(w, "fw_replace_all", "pressed", on_qt_fw_replace_all)
-        w = qt_on(w, "fw_replace_open", "pressed", on_qt_fw_replace_open)
-        w = qt_on(w, "fw_files", "pressed", on_qt_fw_files)
-        w = qt_on(w, "fw_replace_files", "pressed", on_qt_fw_replace_files)
         w = qt_on(w, "fw_close", "pressed", on_qt_fw_close)
         G.findwin = w
         z = ui.open(G.findwin)
@@ -971,37 +1025,47 @@ function qt_find_show(focus)
             labels = append(labels, studio_find.mode_label(m))
         end for
         z = ui.options(G.findwin, "mode", labels)
-        z = ui.write(G.findwin, "mode", studio_find.mode_label(o.mode))
-    else
-        z = ui.write(G.findwin, "what", o.what)
+        labels = []
+        for each m in studio_find.ops()
+            labels = append(labels, studio_find.op_label(m))
+        end for
+        z = ui.options(G.findwin, "op", labels)
+        labels = []
+        for each m in studio_find.scopes()
+            labels = append(labels, studio_find.scope_label(m))
+        end for
+        z = ui.options(G.findwin, "apply_to", labels)
     end if
+    z = qt_find_put(o)
     G.find_armed = ""
     z = ui.invoke(G.findwin, focus, "focus")
     return nothing
 end function
 
 function on_qt_find()
-    return qt_find_show("what")
+    return qt_find_show("find")
 end function
 
 function on_qt_replace()
-    return qt_find_show("with")
+    return qt_find_show("replace")
 end function
 
 function on_qt_find_in_files()
-    return qt_find_show("folder")
+    return qt_find_show("files")
 end function
 
-' F3 and Shift+F3: the last search again, no window needed -- and the window
-' when there has been no search, since there is nothing to repeat.
+' F3 and Shift+F3: the next or previous match of the last search, no window
+' needed -- and the window when there has been no search to repeat. Always a
+' plain Next, whatever Do and Replace say: a key that replaced would be a
+' surprise.
 function qt_find_again(backward)
     o = qt_find_opts()
     if o.what = "" then
-        return qt_find_show("what")
+        return qt_find_show("find")
     end if
-    o.backward = backward
-    r = studio_ui.find_next(G.app, o, qt_find_sel())
-    return qt_find_apply(r)
+    o.op = "next"
+    o.replace = false
+    return qt_find_apply(studio_ui.find_do(G.app, o, qt_find_sel(), backward, ""))
 end function
 
 function on_qt_find_next()
@@ -1013,54 +1077,8 @@ function on_qt_find_prev()
 end function
 
 function on_qt_clear_marks()
-    return qt_find_apply(studio_ui.clear_marks(G.app))
-end function
-
-function on_qt_fw_next()
-    return qt_find_apply(studio_ui.find_next(G.app, qt_find_opts(), qt_find_sel()))
-end function
-
-function on_qt_fw_count()
-    return qt_find_apply(studio_ui.find_count(G.app, qt_find_opts(), qt_find_sel()))
-end function
-
-function on_qt_fw_mark()
-    return qt_find_apply(studio_ui.mark_all(G.app, qt_find_opts(), qt_find_sel()))
-end function
-
-function on_qt_fw_replace()
-    return qt_find_apply(studio_ui.replace_one(G.app, qt_find_opts(), qt_find_sel()))
-end function
-
-function on_qt_fw_replace_all()
-    return qt_find_apply(studio_ui.replace_all_doc(G.app, qt_find_opts(), qt_find_sel()))
-end function
-
-function on_qt_fw_replace_open()
-    return qt_find_apply_docs(studio_ui.replace_all_open(G.app, qt_find_opts()))
-end function
-
-function on_qt_fw_all_doc()
-    r = studio_ui.find_all_doc(G.app, qt_find_opts(), qt_find_sel())
-    return qt_find_results(r)
-end function
-
-function on_qt_fw_all_open()
-    r = studio_ui.find_all_open(G.app, qt_find_opts())
-    return qt_find_results(r)
-end function
-
-function on_qt_fw_files()
-    r = studio_ui.find_in_files(G.app, qt_find_opts())
-    return qt_find_results(r)
-end function
-
-' Armed by the first press, done by the second -- with nothing about the
-' search changed between them, which the key `replace_in_files` mints checks.
-function on_qt_fw_replace_files()
-    r = studio_ui.replace_in_files(G.app, qt_find_opts(), G.find_armed)
-    G.find_armed = r.armed
-    return qt_find_apply_docs(r)
+    r = studio_ui.clear_marks(G.app)
+    return qt_find_apply(studio_ui._find_shape(r, false))
 end function
 
 function on_qt_fw_close()
@@ -3722,10 +3740,10 @@ program main(args)
     end if
 
     if mode = "find" then
-        ' FIND AND REPLACE, pressed for real: the keys from inside the editor
-        ' (the editor must not eat them), the window's buttons, the editor's
-        ' own undo after a Replace All, and the Search results pane. What
-        ' each press MEANS is `ui_find`'s.
+        ' FIND AND REPLACE, pressed for real (Matthew's redesign): the keys
+        ' from inside the editor, Up and Down running whichever operation Do
+        ' names over Apply to's scope, Replace ticked, the editor's own undo,
+        ' and the Search results pane. What each press MEANS is `ui_find`'s.
         rows = studio_ui.nav_rows(G.app)
         ro = studio_ui.activate_row(G.app, rows, studio_qt_row_index(rows, "file", "calc.bas"))
         G.app = ro.app
@@ -3738,25 +3756,39 @@ program main(args)
         print "Search results share the console's dock area: " + ui.dock(win, studio_shell_qt.part_find_dock()).area + ", tabbed with " + ui.dock(win, studio_shell_qt.part_find_dock()).tabbed_with
         z = ui.select_text(win, ed, 1, 1, 1, 6)
         took = ui.key(win, ed, "Ctrl+F")
-        print "Ctrl+F in the editor: took=" + string(took) + ", the window open: " + string(qt_find_open()) + ", Find what holds the selection: [" + ui.read(G.findwin, "what", "text") + "]"
-        print "  search mode showing: " + ui.read(G.findwin, "mode", "text")
+        print "Ctrl+F in the editor: took=" + string(took) + ", Find what holds the selection: [" + ui.read(G.findwin, "what", "text") + "], Replace ticked: " + string(ui.read(G.findwin, "replace", "checked"))
+        print "  Search mode " + ui.read(G.findwin, "mode", "text") + ", Do " + ui.read(G.findwin, "op", "text") + ", Apply to " + ui.read(G.findwin, "apply_to", "text") + ", the folder fields shown: " + string(ui.read(G.findwin, "fw_files_box", "visible"))
+        print "  the two text boxes line up: " + json_encode(ui.at(G.findwin, "what")) + " " + json_encode(ui.at(G.findwin, "with"))
         z = ui.set(G.findwin, "whole_word", "checked", true)
         z = ui.caret_to(win, ed, 1, 1)
-        z = ui.invoke(G.findwin, "fw_next", "press")
-        print "Find Next: " + ui.read(G.findwin, "fw_note", "text") + ", selected " + json_encode(ui.selection(win, ed))
+        z = ui.invoke(G.findwin, "fw_down", "press")
+        print "Down: " + ui.read(G.findwin, "fw_note", "text") + ", selected " + json_encode(ui.selection(win, ed))
+        z = ui.invoke(G.findwin, "fw_down", "press")
+        print "Down: " + ui.read(G.findwin, "fw_note", "text")
+        z = ui.invoke(G.findwin, "fw_up", "press")
+        print "Up: " + ui.read(G.findwin, "fw_note", "text")
         took = ui.key(win, ed, "F3")
-        print "F3: " + G.last_action + " " + G.last_detail + ", selected [" + ui.selection(win, ed).text + "] at " + ui.selection(win, ed).line
-        took = ui.key(win, ed, "Shift+F3")
-        print "Shift+F3: " + G.last_detail
-        z = ui.invoke(G.findwin, "fw_count", "press")
-        print "Count: " + ui.read(G.findwin, "fw_note", "text")
-        z = ui.invoke(G.findwin, "fw_mark", "press")
-        print "Mark All: " + ui.read(G.findwin, "fw_note", "text") + ", " + count(ui.highlights(win, ed)) + " highlighted"
+        print "F3: " + G.last_detail + ", Shift+F3: " + string(ui.key(win, ed, "Shift+F3")) + " " + G.last_detail
+        z = ui.write(G.findwin, "op", studio_find.op_label("count"))
+        z = ui.invoke(G.findwin, "fw_down", "press")
+        print "Do Count: " + ui.read(G.findwin, "fw_note", "text")
+        z = ui.write(G.findwin, "op", studio_find.op_label("mark"))
+        z = ui.invoke(G.findwin, "fw_down", "press")
+        print "Do Mark: " + ui.read(G.findwin, "fw_note", "text") + ", " + count(ui.highlights(win, ed)) + " highlighted"
         z = ui.invoke(G.findwin, "fw_unmark", "press")
         print "Clear Marks: " + count(ui.highlights(win, ed)) + " highlighted"
+        z = ui.set(G.findwin, "replace", "checked", true)
         z = ui.write(G.findwin, "with", "sum")
-        z = ui.invoke(G.findwin, "fw_replace_all", "press")
-        print "Replace All: " + ui.read(G.findwin, "fw_note", "text")
+        z = ui.write(G.findwin, "op", studio_find.op_label("next"))
+        z = ui.caret_to(win, ed, 1, 1)
+        z = ui.invoke(G.findwin, "fw_down", "press")
+        z = ui.invoke(G.findwin, "fw_down", "press")
+        print "Replace ticked, Down twice (find, then replace and move on): " + replace(ui.read(win, ed, "text"), chr(10), " / ")
+        z = ui.invoke(win, ed, "undo")
+        G.app = qt_sync_buffer(G.app)
+        z = ui.write(G.findwin, "op", studio_find.op_label("all"))
+        z = ui.invoke(G.findwin, "fw_down", "press")
+        print "Do All, Replace ticked: " + ui.read(G.findwin, "fw_note", "text")
         print "  the editor: " + replace(ui.read(win, ed, "text"), chr(10), " / ")
         z = ui.invoke(win, ed, "undo")
         G.app = qt_sync_buffer(G.app)
@@ -3765,35 +3797,46 @@ program main(args)
         z = ui.write(G.findwin, "what", "(\\w+) = (\\w+) \\+ (\\w+)")
         z = ui.write(G.findwin, "with", "$1 = $3 + $2")
         z = ui.set(G.findwin, "whole_word", "checked", false)
-        z = ui.invoke(G.findwin, "fw_replace_all", "press")
+        z = ui.invoke(G.findwin, "fw_down", "press")
         print "Regular expression, $1 = $3 + $2: " + replace(ui.read(win, ed, "text"), chr(10), " / ")
         z = ui.invoke(win, ed, "undo")
         G.app = qt_sync_buffer(G.app)
+        z = ui.set(G.findwin, "replace", "checked", false)
         z = ui.write(G.findwin, "mode", studio_find.mode_label("normal"))
         z = ui.write(G.findwin, "what", "total")
+        z = ui.write(G.findwin, "apply_to", studio_find.scope_label("folder"))
+        print "Apply to Files in a folder: the folder fields shown: " + string(ui.read(G.findwin, "fw_files_box", "visible"))
         z = ui.write(G.findwin, "folder", args[2])
         z = ui.write(G.findwin, "filters", "*.bas")
-        z = ui.invoke(G.findwin, "fw_files", "press")
-        print "Find in Files: " + ui.read(G.findwin, "fw_note", "text") + " -- " + ui.read(win, "find_title", "text")
+        z = ui.invoke(G.findwin, "fw_down", "press")
+        print "Do All in a folder: " + ui.read(G.findwin, "fw_note", "text") + " -- " + ui.read(win, "find_title", "text")
         n = count(studio_shell_qt.find_subject(G.app))
         i = 0
         while i < n
             print "    " + ui.cell(win, studio_shell_qt.part_finds(), i, "label")
             i = i + 1
         end while
+        z = ui.write(G.findwin, "op", studio_find.op_label("count"))
+        z = ui.invoke(G.findwin, "fw_down", "press")
+        print "Do Count in a folder: " + ui.read(G.findwin, "fw_note", "text") + ", the pane kept: " + string(count(studio_shell_qt.find_subject(G.app)) = n)
+        z = ui.write(G.findwin, "op", studio_find.op_label("mark"))
+        z = ui.invoke(G.findwin, "fw_down", "press")
+        print "Do Mark in a folder: " + ui.read(G.findwin, "fw_note", "text")
         z = ui.select(win, studio_shell_qt.part_finds(), n - 1)
         doc = studio_docs.active_doc(G.app.dm)
         ed2 = studio_shell_qt.part_editor(doc.id)
         print "a row clicked: " + studio_ui._leaf(doc.path) + " is active, selected [" + ui.selection(win, ed2).text + "] at line " + ui.selection(win, ed2).line
         z = ui.close(G.findwin)
+        took = ui.key(win, ed2, "Ctrl+H")
+        print "Ctrl+H: open " + string(qt_find_open()) + ", Replace ticked " + string(ui.read(G.findwin, "replace", "checked")) + ", Find what kept: [" + ui.read(G.findwin, "what", "text") + "]"
+        took = ui.key(win, ed2, "Ctrl+F")
+        print "Ctrl+F: Replace ticked " + string(ui.read(G.findwin, "replace", "checked"))
+        z = ui.close(G.findwin)
         z = ui.caret_to(win, ed2, 1, 1)
         G.app = qt_sync_caret(G.app)
         z = ui.invoke(win, "run_btn", "press")
         went = qt_tables_wait()
-        print "Run Section from that tab: " + went + " -> <" + trim(ui.read(win, "target_body", "text")) + ">"
-        took = ui.key(win, ed2, "Ctrl+H")
-        print "Ctrl+H opens it again: " + string(qt_find_open()) + ", Find what kept: [" + ui.read(G.findwin, "what", "text") + "]"
-        z = ui.close(G.findwin)
+        print "Run Section from that tab: " + went
         z = ui.close(win)
         return nothing
     end if

@@ -754,59 +754,73 @@ function find_window_name()
     return "findwin"
 end function
 
-function find_form_subject()
-    return "fopts"
-end function
-
 function find_window()
     u = studio_style.unit()
     return { kind: "window", name: studio_shell_qt.find_window_name(),
              options: { title: "gBASIC Studio — find and replace",
-                        width: 620, height: 640 },
+                        width: 640, height: 460 },
              items: [ box("column", { margin: u * 2, spacing: u }, [
-                 { kind: "container", word: "form", direction: "edit",
-                   subject: studio_shell_qt.find_form_subject(), items: [
-                     part("field", "what", { label: "Find what" }),
-                     part("field", "with", { label: "Replace with",
-                          tip: "In Regular expression mode, $1 or \\1 is a group, ${name} a named one, $0 the whole match; \\n \\t a line end and a tab." }),
-                     part("choice", "mode", { label: "Search mode",
-                          tip: "Normal: as typed. Extended: \\n \\r \\t \\0 \\xNN \\uNNNN. Regular expression: PCRE2, ^ and $ at every line." }),
+                 ' THE TWO TEXT BOXES LINE UP: a `cells` grid, where a field's
+                 ' label takes a cell of its own and the Replace box sits in
+                 ' that same column, so both boxes start at one x and run to
+                 ' one width. Search mode's label is in the column too.
+                 studio_shell_qt._grid([
+                     [ part("field", "what", { label: "Find what" }) ],
+                     [ part("check", "replace", { label: "Replace with",
+                            tip: "Up and Down replace as well as find: Next replaces the match shown and moves on, All replaces every one." }),
+                       part("field", "with",
+                            { tip: "In Regular expression mode, $1 or \\1 is a group, ${name} a named one, $0 the whole match; \\n \\t a line end and a tab." }) ],
+                     ' THE CHOICES. Drop-downs until gBASIC has a radio group
+                     ' (asked 2026-12-01); then each becomes a row of radios,
+                     ' the value staying the item's text.
+                     [ part("choice", "mode", { label: "Search mode",
+                            tip: "Normal: as typed. Extended: \\n \\r \\t \\0 \\xNN \\uNNNN. Regular expression: PCRE2, ^ and $ at every line." }) ] ]),
+                 box("row", { margin: 0, spacing: u }, [
+                     part("button", "fw_up", { label: "▲ Up" }),
+                     part("button", "fw_down", { label: "▼ Down" }),
+                     bare("stretch") ]),
+                 studio_shell_qt._grid([
+                     [ part("choice", "op", { label: "Do",
+                            tip: "Next: the next match (Up: the previous). All: every match, listed in Search results -- or replaced, with Replace ticked. Count: how many. Mark: highlight them in the editor." }) ],
+                     [ part("choice", "apply_to", { label: "Apply to",
+                            tip: "Where All and Count look. Next and Mark are always about the current file." }) ] ]),
+                 box("row", { margin: 0, spacing: u }, [
                      part("check", "match_case", { label: "Match case" }),
                      part("check", "whole_word", { label: "Match whole word only" }),
                      part("check", "wrap", { label: "Wrap around" }),
-                     part("check", "backward", { label: "Backward direction" }),
-                     part("check", "in_selection", { label: "In selection (Count, Mark All, Replace All, Find All)" }),
+                     bare("stretch") ]),
+                 box("row", { margin: 0, spacing: u }, [
+                     part("check", "in_selection", { label: "In selection" }),
                      part("check", "dot_newline", { label: ". matches newline (Regular expression)" }),
-                     part("field", "folder", { label: "Folder",
-                          tip: "Where Find in Files looks: a path (~ and relative work), or empty for the active project." }),
-                     part("field", "filters", { label: "Filters",
-                          tip: "Names to search, separated by spaces or ;  -- *.bas *.md, and !test_* to leave some out. Empty is every file." }),
-                     part("check", "subfolders", { label: "In all sub-folders" }),
-                     part("check", "hidden", { label: "In hidden folders and files" }) ] },
-                 box("row", { margin: 0, spacing: u }, [
-                     part("button", "fw_next", { label: "Find Next" }),
-                     part("button", "fw_count", { label: "Count" }),
-                     part("button", "fw_mark", { label: "Mark All" }),
-                     part("button", "fw_unmark", { label: "Clear Marks" }),
                      bare("stretch") ]),
-                 box("row", { margin: 0, spacing: u }, [
-                     part("button", "fw_all_doc", { label: "Find All in Current Document" }),
-                     part("button", "fw_all_open", { label: "Find All in All Opened Documents" }),
-                     bare("stretch") ]),
-                 box("row", { margin: 0, spacing: u }, [
-                     part("button", "fw_replace", { label: "Replace" }),
-                     part("button", "fw_replace_all", { label: "Replace All" }),
-                     part("button", "fw_replace_open", { label: "Replace All in All Opened Documents" }),
-                     bare("stretch") ]),
-                 box("row", { margin: 0, spacing: u }, [
-                     part("button", "fw_files", { label: "Find in Files" }),
-                     part("button", "fw_replace_files", { label: "Replace in Files" }),
-                     bare("stretch") ]),
+                 ' FILES IN A FOLDER only: shown when Apply to says so, so the
+                 ' window is shorter the rest of the time.
+                 named("column", "fw_files_box", [
+                     studio_shell_qt._grid([
+                         [ part("field", "folder", { label: "Folder",
+                                tip: "Where to look: a path (~ and relative work), or empty for the active project." }) ],
+                         [ part("field", "filters", { label: "Filters",
+                                tip: "Names to search, separated by spaces or ;  -- *.bas *.md, and !test_* to leave some out. Empty is every file." }) ] ]),
+                     box("row", { margin: 0, spacing: u }, [
+                         part("check", "subfolders", { label: "In all sub-folders" }),
+                         part("check", "hidden", { label: "In hidden folders and files" }),
+                         bare("stretch") ]) ]),
                  part("text", "fw_note", { label: "" }),
                  bare("stretch"),
                  box("row", { margin: 0, spacing: u }, [
                      bare("stretch"),
+                     part("button", "fw_unmark", { label: "Clear Marks" }),
                      part("button", "fw_close", { label: "Close" }) ]) ]) ] }
+end function
+
+' A `cells` grid of rows, each a list of parts; a field's or choice's label
+' takes a cell of its own, which is what lines a column up.
+function _grid(rows)
+    items = []
+    for each r in rows
+        items = append(items, { kind: "container", word: "row", items: r })
+    end for
+    return { kind: "container", word: "cells", options: { spacing: studio_style.unit() }, items: items }
 end function
 
 ' THE SEARCH RESULTS PANE: a heading saying what was searched and a table of

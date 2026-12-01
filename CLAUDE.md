@@ -1416,6 +1416,20 @@ Marks, Find All in the document or every open one, Replace, Replace All,
 Replace All in every open document, Find in Files and Replace in Files, with
 a folder, filters (`*.bas *.md !test_*`), sub-folders and hidden.
 
+- **THE WINDOW IS ONE PRESS (Matthew's redesign, same day).** Eleven
+  buttons became: "Do" (Next / All / Count / Mark), "Apply to" (Current file
+  / All open files / Files in a folder), a Replace check beside "Replace
+  with", and ▲ Up / ▼ Down to run it (Enter in Find what is Down).
+  `studio_ui.find_do` maps the three onto the functions that already did
+  each thing and answers one shape; Next and Mark are always the current
+  file (Notepad++'s rule), Count ignores Replace, All with Replace is
+  Replace All / in open files / Replace in Files (still armed). Ctrl+F
+  unticks Replace, Ctrl+H ticks it, Ctrl+Shift+F chooses Files in a folder,
+  whose fields show only then. F3/Shift+F3 are always a plain Next. The two
+  text boxes line up because they are one `cells` grid (`ui.at` reads both in
+  column 1). Search mode and Do are DROP-DOWNS until gBASIC's radio group
+  lands (asked 2026-12-01); a `form` needs a subject to bind, so the parts
+  are read one by one (`qt_find_opts`) and the layout is `cells` grids.
 - **One engine, one matcher**: `studio_find` compiles every mode to a PCRE2
   regex (Normal is `\Q...\E`, whole word is a lookaround pair rather than
   `\b`), so positions are always `match_all`'s codepoints, and come back as

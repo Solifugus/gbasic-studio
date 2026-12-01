@@ -73,6 +73,15 @@ The ASKING table block is built and NOT used, for the reason below.
   an export a window at a time. With the id, the editor's table can fetch as
   it scrolls, which is the last part of the user's table design.
 
+## Asked 2026-12-01 -- a radio group (a `choice` drawn as radios)
+
+- **Exclusive radio buttons**: a `choice` drawn as a row of radios, with the
+  same list (`ui.options`), the same value (the item's text), the same
+  `changed` event and the same form binding. For the Find window's Search
+  mode and operation (Matthew's redesign). *Meanwhile:* both are ordinary
+  drop-downs, switched to radios when the part lands -- one option in
+  `studio_shell_qt.find_window`.
+
 ## Queued -- a window shortcut over an editor's own key (2026-12-01)
 
 - **Shift+Enter cannot be a shortcut while a `source` has focus**: Qt's text

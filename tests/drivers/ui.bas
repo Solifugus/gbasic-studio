@@ -1904,6 +1904,33 @@ program main(args)
     print "  more.bas on disk: " + replace(replace(raw, "\r", "\\r"), "\n", "\\n")
     op = studio_ui.open_find_row(app, 99)
     print "  a row that is not there: " + op.action
+
+    banner("the window's one press: Do x Apply to x Replace, through find_do")
+    r = studio_ui.activate_row(app, studio_ui.nav_rows(app), row_index(studio_ui.nav_rows(app), "file", "calc.bas"))
+    app = r.app
+    od = studio_find.default_options()
+    od.what = "sum"
+    for each sc in studio_find.scopes()
+      for each opn in studio_find.ops()
+        od.op = opn
+        od.apply_to = sc
+        od.folder = projdir
+        d = studio_ui.find_do(app, od, { line: 1, column: 1 }, false, "")
+        print "  " + opn + " / " + sc + ": " + studio_ui.action_notice(d.action, d.detail) + "  results=" + d.results
+      end for
+    end for
+    od.replace = true
+    od.with = "acc"
+    od.op = "all"
+    od.apply_to = "folder"
+    d = studio_ui.find_do(app, od, nothing, false, "")
+    print "  all / folder, Replace: " + studio_ui.action_notice(d.action, d.detail)
+    d2 = studio_ui.find_do(d.app, od, nothing, false, d.armed)
+    app = d2.app
+    print "  pressed again: " + studio_ui.action_notice(d2.action, d2.detail) + ", tabs changed: " + count(d2.docs)
+    od.op = "count"
+    d = studio_ui.find_do(app, od, nothing, false, "")
+    print "  count / folder with Replace ticked counts, changes nothing: " + studio_ui.action_notice(d.action, d.detail)
   end if
 
   if mode = "steps" then

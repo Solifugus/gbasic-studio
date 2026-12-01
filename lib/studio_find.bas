@@ -36,7 +36,44 @@ library studio_find
         return { what: "", with: "", mode: "normal", match_case: false,
                  whole_word: false, wrap: true, backward: false,
                  in_selection: false, dot_newline: false,
+                 op: "next", apply_to: "file", replace: false,
                  folder: "", filters: "", subfolders: true, hidden: false }
+    end function
+
+    ' What a press DOES (the window's "Do"), and where (its "Apply to") --
+    ' Matthew's redesign, 2026-12-01: one Up and one Down button run the
+    ' chosen operation, so the window holds two choices instead of eleven
+    ' buttons. With Replace ticked, Next replaces the match shown and moves
+    ' on, and All replaces every one; Count and Mark ignore it.
+    function ops()
+        return ["next", "all", "count", "mark"]
+    end function
+
+    function op_label(op)
+        if op = "all" then
+            return "All"
+        end if
+        if op = "count" then
+            return "Count"
+        end if
+        if op = "mark" then
+            return "Mark"
+        end if
+        return "Next"
+    end function
+
+    function scopes()
+        return ["file", "open", "folder"]
+    end function
+
+    function scope_label(sc)
+        if sc = "open" then
+            return "All open files"
+        end if
+        if sc = "folder" then
+            return "Files in a folder"
+        end if
+        return "Current file"
     end function
 
     function modes()

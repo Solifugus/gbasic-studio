@@ -38,3 +38,19 @@
   util.bas in its tab: function sum_of(a)\n  return sum(a)\nend function\n
   more.bas on disk: x = sum_of([1])\r\n
   a row that is not there: none
+== the window's one press: Do x Apply to x Replace, through find_do ==
+  next / file: found at 1:1  results=false
+  all / file: 4 in Search results  results=true
+  count / file: count: 4 matches  results=false
+  mark / file: marked 4 matches  results=false
+  next / open: found at 1:1  results=false
+  all / open: 6 in Search results  results=true
+  count / open: count: 6 matches  results=false
+  mark / open: Mark marks the current file -- choose Current file in Apply to  results=false
+  next / folder: found at 1:1  results=false
+  all / folder: 7 in Search results  results=true
+  count / folder: count: 7 matches  results=false
+  mark / folder: Mark marks the current file -- choose Current file in Apply to  results=false
+  all / folder, Replace: Replace in Files would replace 7 in 3 files -- press it again to do it
+  pressed again: replaced 7 in 3 files; open files were changed in their tabs, unsaved, tabs changed: 2
+  count / folder with Replace ticked counts, changes nothing: count: 0 matches

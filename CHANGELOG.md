@@ -25,9 +25,10 @@ The release is cut when that gBASIC is published.
 
 - Find and Replace with Notepad++'s options: Normal, Extended and Regular
   expression modes, whole word, match case, wrap, backward, in selection;
-  Count, Mark All, Find All, Replace All (one Ctrl+Z each), across open
-  documents too, and Find / Replace in Files with filters. Results in a
-  Search results pane; Ctrl+F, Ctrl+H, Ctrl+Shift+F, F3, Shift+F3.
+  one Up and one Down button running Next, All, Count or Mark over the
+  current file, every open file or a folder (with filters), Replace as one
+  box (every replace one Ctrl+Z). Results in a Search results pane; Ctrl+F,
+  Ctrl+H, Ctrl+Shift+F, F3, Shift+F3.
 
 ### Running code
 
