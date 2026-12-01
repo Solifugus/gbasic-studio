@@ -103,7 +103,7 @@ directory with `GBASIC_PATH=lib`.
 ## Tests
 
 ```sh
-tests/run_studio.sh            # 234 cases, headless; honours GBASIC / GBASIC_STDLIB
+tests/run_studio.sh            # 235 cases, headless; honours GBASIC / GBASIC_STDLIB
 tests/run_studio_agent.sh      # 30 cases, headless AND offline (scripted transport)
 ```
 
@@ -331,6 +331,10 @@ lib/studio_kernel.bas   a LIVE session: one `gbasic --kernel` child per
 lib/studio_find.bas     Find and Replace's engine: Notepad++'s three modes
                         compiled to one PCRE2 regex, matches as caret
                         ranges, replacements, Find in Files' walk. Toolkit-free
+lib/studio_data.bas     a LARGE data file read a window at a time: its shape
+                        guessed, an index built in timer-sized steps, what
+                        will not parse found on the way, and edits as an
+                        overlay saved through a stream. Toolkit-free
 lib/studio_paths.bas    a path from the OS in Studio's one inside form (`/`),
                         and "is this absolute" for drives and shares -- the
                         boundary on Windows. Toolkit-free
@@ -1386,6 +1390,43 @@ reads the table back. **Not done: rows fetched as you scroll.** An asking
 table block's callback is told (row, column) and not WHICH block asks, so the
 editor sends the held sample (about 50 rows) and the title is the way to the
 whole table; the block id in `ask` is a queued gBASIC ask.
+
+#### The data view: large data files (2026-12-01, engine first)
+
+Matthew's design: a view for large DATA files -- delimited first, then
+fixed-width and XML -- for finding what will not parse, in files his work
+has at 193 MB. Read-write: "sometimes we do need to make edits in place".
+`lib/studio_data.bas` is the engine; the window comes next.
+
+- **Never held whole.** One pass notes the byte offset of every 256th line
+  and a line is read with `read_at` from its block (8 blocks cached), the
+  `from_export_file` shape. Measured on a generated 207 MB, 3.5-million-line
+  file: 8.2 s in 1 MB steps of at most ~57 ms, 37 MB, so the pass runs on
+  the window's timer and rows near the top show at once.
+- **The pass finds the problems**: a field count other than the expected
+  one (quoted delimiters counted properly), an unbalanced quote, bytes that
+  are not UTF-8 (with the offset), a CR INSIDE a line (a CRLF file's line
+  ends are not problems), a blank line, no line end at the end. A 1 MB block
+  with no quote, no interior CR and valid UTF-8 needs only the delimiter
+  count per line, done inline: a function call per line had doubled the pass
+  (8.7 s -> 15.9 s, measured), so only a failing line pays for `_check`.
+  Kept to 10,000, then counted.
+- **The shape is guessed, then said**: the delimiter (tab, comma, pipe,
+  semicolon) that splits the first 64 KB most consistently, and a header
+  when line 1 has no number and a column below does. `set_shape` overrides
+  both and re-indexes.
+- **Edits are an overlay** (`set_line`, `with_field`, `revert_line`), and
+  `save` streams the original through to `<file>.gbstudio-save` with them
+  swapped in, then `atomic_replace`s it: three fixed rows of a 193 MB file
+  cost three rows of memory, a crash leaves the original whole, and CRLF and
+  a missing last line end are kept.
+- **The sample is generated** (`tests/drivers/datagen.bas ROWS PATH`):
+  deterministic, with a surplus field, a missing one, an unbalanced quote, a
+  Windows-1252 byte, an interior CR, a blank line and a truncated last line
+  at known rows. Matthew's work files stay at work. `data_engine` runs it at
+  10,000 rows, including the same answer in 4 KB steps as in one.
+- `open_data` and `line_text`, not `open` and `line`: names a builtin could
+  take, which would shadow at every load.
 
 #### The Run menu and its keys (2026-12-01)
 

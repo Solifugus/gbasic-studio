@@ -1,0 +1,58 @@
+== what kind of file: guessed from its first 64 KB ==
+  tab, header true, 8 fields: id | order_date | customer | sku | qty | price | region | note
+== indexed: the planted rows, and nothing else ==
+  10001 lines, ends with a line end: false
+  line 1001 fields: 9 fields, expected 8
+  line 2001 fields: 7 fields, expected 8
+  line 3001 quote: an unbalanced "
+  line 4001 encoding: bytes that are not UTF-8, from byte 20
+  line 5001 cr: a carriage return inside the line
+  line 6001 blank: a blank line
+  line 10001 fields: 3 fields, expected 8
+  line 10001 no-line-end: the file's last line has no line end
+== the same answer in 4 KB steps, lines split across every step ==
+  138 steps; lines equal true, offsets equal true, problems equal true
+  progress at the end: {"lines":10001,"percent":100,"done":true}
+== a line, read from its block; its byte offset reads it back ==
+  line 1 at byte 0: id | order_date | customer | sku | qty | price | region | note  (read back true)
+  line 2 at byte 49: 1 | 2026-11-02 | customer 1001 | SKU-10001 | 2 | 1.37 | south | ok  (read back true)
+  line 257 at byte 14057: 256 | 2026-11-05 | customer 1256 | SKU-10256 | 5 | 5.72 | north | ok  (read back true)
+  line 1001 at byte 55263: 1000 | 2026-11-21 | customer 1000 | SKU-11000 | 2 | 11.00 | north | ok | surplus  (read back true)
+  line 4001 at byte 224489: (not UTF-8 from byte 20)  (read back true)
+  line 9999 at byte 562726: 9998 | 2026-11-03 | customer 1498 | SKU-10998 | 9 | 10.26 | east | ok  (read back true)
+  line 10001 at byte 562838: 10000 | 2026-11-05 | customer 1000  (read back true)
+  past the end: false true
+== which field a cursor column is in ==
+  column 1 -> field 0 (id)
+  column 2 -> field 0 (id)
+  column 3 -> field 1 (order_date)
+  column 15 -> field 2 (customer)
+  column 40 -> field 5 (price)
+  column 99 -> field 7 (note)
+== quoted fields, as a delimited file spells them ==
+  ["a","b,c","say \"hi\"","d"]
+  ["a","unclosed,b"]
+  1,"has, comma",3
+  1	x		far
+== other shapes ==
+  comma.csv: comma, header true, columns name | qty | price
+  pipe.txt: pipe, header true, columns a | b | c
+  semi.csv: semicolon, header true, columns x | y
+  words.txt: none (one column), header false, columns Column 1
+  noheader.tsv: tab, header false, columns Column 1 | Column 2 | Column 3
+  said to have a header after all: 1 | 2 | 3
+== a CRLF file: line ends are not problems, a CR inside one is ==
+  crlf true, 5 lines
+  line 3 cr: a carriage return inside the line
+  line 4 blank: a blank line
+  line 2 has no CR: [1,2]
+== edits are an overlay; Save streams them in and keeps the line ends ==
+  line 3 shown as edited: [3,4.5] true, 1 edit
+  data-saved 1; on disk: a,b\r\n1,2\r\n3,4.5\r\n\r\n6,7\r\n
+  line 4 blank: a blank line
+  a file with no last line end keeps none: a\tb\n1\t20
+  nothing to save: data-nothing-to-save
+== the big file's edits: one row fixed, everything else as it was ==
+  lines 10001; line 2001 now 2000 | 2026-11-13 | customer 1000 | SKU-12000 | 3 | 21.00 | north | ok
+  problems left at lines [1001,3001,4001,5001,6001,10001,10001]
+  every other line unchanged: true

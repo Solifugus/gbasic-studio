@@ -894,6 +894,26 @@ else
     cat "$stdout_file"; fail "sections_fixtures (Studio's derivation differs from the shared oracle)"
 fi
 
+# THE DATA VIEW'S ENGINE (lib/studio_data.bas): a 10,000-row tab-delimited
+# file made by datagen.bas with its breakage at known rows -- every one found
+# and nothing else, the same answer in 4 KB steps as in one, lines and byte
+# offsets read back, quoted fields, other delimiters, a CRLF file, and edits
+# saved through a stream with the line ends kept. (Measured by hand on a
+# 207 MB, 3.5-million-line file from the same generator: 8.2 s to index in
+# 1 MB steps, 37 MB of memory.)
+dd="$tmproot/data"; rm -rf "$dd"; mkdir -p "$dd"
+: >"$stdout_file"
+if timeout 60 "$GBASIC" tests/drivers/datagen.bas 10000 "$dd/sample.tsv" >"$stdout_file" 2>&1 \
+   && timeout 120 "$GBASIC" tests/drivers/data.bas "$dd/sample.tsv" "$dd" >"$stdout_file" 2>&1; then
+    if diff -u tests/studio/data_engine.out "$stdout_file"; then
+        printf 'PASS data_engine\n'
+    else
+        fail "data_engine (output diff)"
+    fi
+else
+    cat "$stdout_file"; fail "data_engine (nonzero exit)"
+fi
+
 SQLD=tests/drivers/sql.bas
 for m in scan edges verbs gen catalog; do
     : >"$stdout_file"
