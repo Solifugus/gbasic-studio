@@ -73,6 +73,16 @@ The ASKING table block is built and NOT used, for the reason below.
   an export a window at a time. With the id, the editor's table can fetch as
   it scrolls, which is the last part of the user's table design.
 
+## Asked 2026-12-01 -- editor change events that carry the edit
+
+- **What changed, not just that it did**: on a `source`/`memo` `changed`, the
+  edit's range and text (`{ line, column, line2, column2, removed, inserted }`,
+  positions before the edit; a list of them between deliveries). Measured:
+  one whole-text read is 0.14 s at 50 MB, and Studio does one per change.
+  Matthew's working files reach 193 MB. *Meanwhile:* Studio reads the whole
+  text once per `changed` (no longer every tick), with a safety-net read
+  every ~5 s.
+
 ## Asked 2026-12-01 -- a box inside a `cells` cell (a defect, then an ask)
 
 - **A container in a `cells` row is accepted and silently not drawn**

@@ -26,6 +26,10 @@
 -- Run, and the CARET is what picks the section --
 -- typing into a clean file, and the poller leaves it typed --
   editor over four ticks: [x] [x] [x] [x]
+  twenty idle ticks read the editor 0 times
+  a change raised the editor's changed: true
+  the next tick read it: 1 read, the model holds [xy]
+  and the safety net, 80 idle ticks later: 2 reads
   title: * main.bas — gBASIC Studio — workspace
   caret at line 1 — strip says: section: sec-2 function one
   caret at line 6 — strip says: section: sec-3 function two

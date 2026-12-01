@@ -481,6 +481,14 @@ end function
 ' event is about the active document; `qt.block_event` does not say which.
 ' A CLICK IN THE MARGIN: a step break, added or taken out
 ' (`studio_ui.toggle_step_break`).
+' An editor's text changed: a keystroke, a paste, an undo, or Studio's own
+' write echoing back. Only a flag -- this fires per keystroke, and the read it
+' asks for happens once, on the next tick.
+function on_qt_editor_changed()
+    G.buffer_dirty = true
+    return nothing
+end function
+
 function on_qt_editor_gutter()
     if G.redrawing then
         return nothing
@@ -2960,6 +2968,12 @@ program main(args)
           ' itself by returning `active`; a `timer.every` keeps ticking, so the
           ' flag is what stops the poller doing work between runs.
           polling: false,
+          ' THE BUFFER SYNC IS EVENT-DRIVEN (2026-12-01): an editor's `changed`
+          ' raises this flag, and the poller reads the text only then -- an
+          ' idle window costs nothing at any file size. `sync_tick` counts
+          ' ticks to the safety-net read; `buffer_reads` counts reads, for the
+          ' tier that asserts an idle window does none.
+          buffer_dirty: true, sync_tick: 0, buffer_reads: 0,
           ' The MCP session's plan while `./studio mcp` serves -- see
           ' `qt_mcp_line`; `nothing` in every other mode.
           mcp: nothing }
@@ -3010,7 +3024,8 @@ program main(args)
     ' editors open at launch carry them as well as every one built later.
     G.app["qt_blocks_ok"] = qt_blocks_probe()
     G.app["qt_editor_handlers"] = [ { event: "wheel", handler: on_qt_editor_wheel },
-                                    { event: "gutter", handler: on_qt_editor_gutter } ]
+                                    { event: "gutter", handler: on_qt_editor_gutter },
+                                    { event: "changed", handler: on_qt_editor_changed } ]
     if G.app.qt_blocks_ok then
         G.app["qt_editor_handlers"] = append(G.app.qt_editor_handlers, { event: "block", handler: on_qt_editor_block })
     end if
@@ -4531,6 +4546,7 @@ program main(args)
             rdoc0 = studio_docs.active_doc(G.app.dm)
             took = ui.scroll(win, studio_shell_qt.part_editor(rdoc0.id), 1, "ctrl")
             print "  Ctrl+wheel on the editor ui.open built: claimed=" + string(took) + ", " + studio_ui.zoom_label(studio_ui.editor_zoom(G.app))
+            print "  ... and a change raises its changed: " + string(qt_changed_reaches(studio_shell_qt.part_editor(rdoc0.id)))
             z = ui.invoke(win, qt_item("text-reset"), "press")
         end if
 
@@ -4589,6 +4605,7 @@ program main(args)
             ' arrive with it -- the refresh connects what it builds.
             took = ui.scroll(win, ed2, 1, "ctrl")
             print "  ... Ctrl+wheel reaches it: claimed=" + string(took) + ", " + studio_ui.zoom_label(studio_ui.editor_zoom(G.app))
+            print "  ... a change raises its changed: " + string(qt_changed_reaches(ed2))
             z = ui.invoke(win, qt_item("text-reset"), "press")
             print "  ... its margin:    " + string(ui.gutter(win, ed2).line_numbers)
             print "  ... its language:  " + ui.highlighting(win, ed2).language
@@ -4708,6 +4725,28 @@ program main(args)
             k = k + 1
         end while
         print "  editor over four ticks: " + join(seen, " ")
+        ' THE SYNC IS EVENT-DRIVEN: idle ticks read nothing; a typed change
+        ' raises the editor's `changed`, and the next tick reads it once.
+        z = qt_sync_when_changed(G.app)
+        G.buffer_dirty = false
+        G.sync_tick = 0
+        before_reads = G.buffer_reads
+        k = 0
+        while k < 20
+            G.app = qt_sync_when_changed(G.app)
+            k = k + 1
+        end while
+        print "  twenty idle ticks read the editor " + string(G.buffer_reads - before_reads) + " times"
+        z = ui.write(win, red, "xy")
+        print "  a change raised the editor's changed: " + string(G.buffer_dirty)
+        G.app = qt_sync_when_changed(G.app)
+        print "  the next tick read it: " + string(G.buffer_reads - before_reads) + " read, the model holds [" + studio_docs.active_doc(G.app.dm).content + "]"
+        k = 0
+        while k < qt_sync_net_ticks()
+            G.app = qt_sync_when_changed(G.app)
+            k = k + 1
+        end while
+        print "  and the safety net, " + qt_sync_net_ticks() + " idle ticks later: " + string(G.buffer_reads - before_reads) + " reads"
         print "  title: " + studio_qt_scrub(ui.read(win, studio_shell_qt.window_name(), "title"), G.app)
         ' Two sections, so "which one" is a question with a wrong answer.
         G.app.dm = studio_docs.edit(G.app.dm, rdoc.id,
@@ -5042,14 +5081,10 @@ program main(args)
                         z = qt_redraw()
                     end if
                 end if
-                ' THE BUFFER SYNC, and it is a poll because a per-editor
-                ' `textChanged` handler cannot be connected: gBASIC's reconcile
-                ' builds a new child's widget through the same door `qt.open`
-                ' uses and does NOT connect its handlers -- measured, and
-                ' reported upstream. So the active editor's text is read and
-                ' folded back through the one function the GTK buffer handler
-                ' calls. The cost is a sync lag of one tick, not correctness.
-                G.app = qt_sync_buffer(G.app)
+                ' THE BUFFER SYNC, on the editor's `changed` and not every
+                ' tick: reading the whole text sixteen times a second cost
+                ' 2.3 s a second at 50 MB (measured), a frozen window.
+                G.app = qt_sync_when_changed(G.app)
                 ' AND THE CARET, which the panes are keyed to. Polled for the
                 ' same reason the buffer is, and cheap: a read and two integer
                 ' comparisons when it has not moved.
@@ -5246,12 +5281,47 @@ function qt_sync_caret(app)
     return app
 end function
 
+' Whether an editor's `changed` reaches Studio: a character typed and taken
+' back, with no tick between, so the model never sees it. An editor built by
+' a path that did not connect its handlers would answer false, and its edits
+' would wait for the safety net.
+function qt_changed_reaches(part)
+    t = ui.read(G.win, part, "text")
+    G.buffer_dirty = false
+    z = ui.write(G.win, part, t + "x")
+    got = G.buffer_dirty
+    z = ui.write(G.win, part, t)
+    G.buffer_dirty = false
+    return got
+end function
+
+' The poller's sync: read the editor only when its `changed` said it moved --
+' or, as a SAFETY NET, every `qt_sync_net_ticks()` ticks whatever the flag
+' says. A missed event would otherwise leave the model behind the editor until
+' the next keystroke, and Save writes the model; the net bounds that at a few
+' seconds for a cost of one read in eighty ticks (about 3% at 50 MB, where
+' the old poll was 230%).
+function qt_sync_when_changed(app)
+    G.sync_tick = G.sync_tick + 1
+    if not G.buffer_dirty and G.sync_tick < qt_sync_net_ticks() then
+        return app
+    end if
+    G.buffer_dirty = false
+    G.sync_tick = 0
+    return qt_sync_buffer(app)
+end function
+
+function qt_sync_net_ticks()
+    return 80
+end function
+
 function qt_sync_buffer(app)
     doc = studio_docs.active_doc(app.dm)
     if doc = nothing then
         return app
     end if
     part = studio_shell_qt.part_editor(doc.id)
+    G.buffer_reads = G.buffer_reads + 1
     have = ui.read(G.win, part, "text")
     if have = doc.content then
         return app

@@ -735,7 +735,19 @@ were written as the port went; "under GTK" in them is history.
   (`chosen`), nothing opens. Measured red both ways: wiring `chosen` to the
   open handler dies at the arrow key, and with no `activated` handler a click
   only selects. Those are the two events gBASIC kept apart at Studio's ask.
-- **THE BUFFER SYNC IS A POLL.** It was built when a per-editor `textChanged`
+- **THE BUFFER SYNC IS EVENT-DRIVEN NOW (2026-12-01).** Measured first:
+  reading an editor's whole text costs 0.002 s at 1 MB, 0.027 s at 10 MB
+  and 0.14 s at 50 MB, so the sixteen-a-second poll below spent 2.3 s of
+  every second at 50 MB -- a frozen window -- for a user whose working files
+  reach 193 MB. Each editor now carries a `changed` handler (injected like
+  the wheel's) that only raises `G.buffer_dirty`; the poller reads on the
+  flag (`qt_sync_when_changed`), plus a SAFETY-NET read every 80 ticks (~5
+  s, ~3% at 50 MB), because a missed event would leave the model -- which
+  Save writes -- behind the editor. `qtview_press` asserts twenty idle ticks
+  read nothing; `qtview_reopen` that `changed` arrives from editors built
+  all three ways. Still a whole-text read per CHANGE: gBASIC is asked for
+  edit events carrying the range (docs/gbasic_asks.md).
+- **(History) THE BUFFER SYNC WAS A POLL.** It was built when a per-editor `textChanged`
   could NOT be connected — the reconcile built a new child's widget without
   connecting its handler records. gBASIC fixed that (3d3f7d9; Ctrl+wheel uses
   it), so the poll is now a choice that could be revisited. The ACTIVE editor's

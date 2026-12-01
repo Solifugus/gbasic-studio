@@ -25,6 +25,7 @@
   every toolbar icon arrived: true
   after the rebuild, the editor still holds its text: true
   ... Ctrl+wheel reaches it: claimed=true, 115%
+  ... a change raises its changed: true
   ... its margin:    true
   ... its language:  gBASIC
 -- and Follow the desktop puts it all back --
@@ -46,6 +47,7 @@
   rows:     6
   files dock floating: true
   Ctrl+wheel on the editor ui.open built: claimed=true, 115%
+  ... and a change raises its changed: true
 -- with main.bas open --
   action:   open
   tabs:     ["main.bas"]
@@ -63,6 +65,7 @@
   every toolbar icon arrived: true
   after the rebuild, the editor still holds its text: true
   ... Ctrl+wheel reaches it: claimed=true, 115%
+  ... a change raises its changed: true
   ... its margin:    true
   ... its language:  gBASIC
 -- and Follow the desktop puts it all back --
