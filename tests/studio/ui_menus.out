@@ -27,6 +27,16 @@ Search (search)
   find-prev     Find Previous
   --
   clear-marks   Clear Marks
+Run (run)
+  run-section   Run Section
+  run-advance   Run Section and Go to the Next
+  run-all       Run All
+  --
+  stop          Stop
+  force-stop    Force Stop
+  --
+  live          Live
+  restart-live  Restart Session
 Lesson (lesson)
   check-lesson  Check Lesson
   export-studentExport Student Edition
@@ -44,7 +54,7 @@ Settings (settings)
   --
   restore-sessionReopen last session on start
 == every item has a label and a hint, and no two share a label ==
-items=30 problems=0
+items=37 problems=0
 == an item nobody declared ==
   unknown -> no-such-item
   hint    -> []

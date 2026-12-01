@@ -39,7 +39,8 @@ writes into a project of yours unless you ask it to.
 1. **Project ▸ Open Samples.** Eight short programs, each starting with a
    *Try this* list: sections, tables, errors, records, branches, overlays, a
    `.sql` notebook, and a teaching lesson. They are your own copy -- break them.
-2. **Put the cursor in a section and press Run Section.** Studio replays what
+2. **Put the cursor in a section and press Run Section** (Ctrl+Enter;
+   Ctrl+Shift+Enter runs it and moves to the next). Studio replays what
    is above it, then runs it: the console shows what each part printed, the
    Errors pane points at your own line, and the result appears under the
    section.

@@ -2883,6 +2883,13 @@ library studio_ui
         out = append(out, { id: "search", label: "Search",
                             items: ["find", "replace", "find-in-files", "-",
                                     "find-next", "find-prev", "-", "clear-marks"] })
+        ' RUN, which the strip's buttons do too -- a menu is where their KEYS
+        ' live (a QAction carries a shortcut; a button does not), and where
+        ' Live and Restart Session have words beside them.
+        out = append(out, { id: "run", label: "Run",
+                            items: ["run-section", "run-advance", "run-all", "-",
+                                    "stop", "force-stop", "-",
+                                    "live", "restart-live"] })
         out = append(out, { id: "lesson", label: "Lesson",
                             items: ["check-lesson", "export-student"] })
         ' STU-18. Only what the application actually READS is here.
@@ -2960,6 +2967,27 @@ library studio_ui
         end if
         if action = "find" then
             return "Find…"
+        end if
+        if action = "run-section" then
+            return "Run Section"
+        end if
+        if action = "run-advance" then
+            return "Run Section and Go to the Next"
+        end if
+        if action = "run-all" then
+            return "Run All"
+        end if
+        if action = "stop" then
+            return "Stop"
+        end if
+        if action = "force-stop" then
+            return "Force Stop"
+        end if
+        if action = "live" then
+            return "Live"
+        end if
+        if action = "restart-live" then
+            return "Restart Session"
         end if
         if action = "replace" then
             return "Replace…"
@@ -3062,6 +3090,9 @@ library studio_ui
         if action = "show-prose" then
             return true
         end if
+        if action = "live" then
+            return true
+        end if
         return false
     end function
 
@@ -3084,6 +3115,9 @@ library studio_ui
         end if
         if action = "show-prose" then
             return studio_ui.shows_prose(app)
+        end if
+        if action = "live" then
+            return studio_ui.live_now(app)
         end if
         return false
     end function
@@ -3149,6 +3183,27 @@ library studio_ui
         end if
         if action = "close-tab" then
             return "Close the active document's tab. Unsaved text is discarded, so press it twice — the first press arms it."
+        end if
+        if action = "run-section" then
+            return "Run the section the caret is in -- by replay, everything above it first, or alone when the file is Live."
+        end if
+        if action = "run-advance" then
+            return "Run the section the caret is in, and put the caret at the start of the next one, as a notebook's Shift+Enter does."
+        end if
+        if action = "run-all" then
+            return "Run every statement of a .sql file, in order, on one connection."
+        end if
+        if action = "stop" then
+            return "Ask the running section to stop. A live session keeps its variables."
+        end if
+        if action = "force-stop" then
+            return "Stop it without asking. A live session ends, and its variables with it."
+        end if
+        if action = "live" then
+            return "Run this file's sections alone, in a session kept between runs, instead of replaying everything above each one."
+        end if
+        if action = "restart-live" then
+            return "Throw the live session away and start clean: nothing has run in it."
         end if
         if action = "find" then
             return "Open Find and Replace, with the selected text to find. Normal, Extended (\\n, \\t, \\x41) or Regular expression."
@@ -4877,6 +4932,41 @@ library studio_ui
         end if
         active = studio_session.is_active(sess)
         return { app: app, action: act, detail: detail, active: active }
+    end function
+
+    ' Run, then move on: the caret goes to the first line of the next section
+    ' in the file, as a notebook's Shift+Enter moves to the next cell. Only
+    ' when the run started; a refusal leaves the caret where the reason is.
+    ' Answers run_section's record plus `caret`, 1-based, or nothing at the
+    ' last section.
+    function run_and_advance(app, line0, column0)
+        r = studio_ui.run_section(app, line0, column0)
+        r.caret = nothing
+        if not r.active then
+            return r
+        end if
+        app = r.app
+        ex = app.exec
+        here = studio_sections.section_by_id(ex.secs, ex.sid)
+        if here = nothing then
+            return r
+        end if
+        best = nothing
+        for each sec in ex.secs.sections
+            if sec.start_line > here.end_line then
+                if best = nothing then
+                    best = sec
+                else
+                    if sec.start_line < best.start_line then
+                        best = sec
+                    end if
+                end if
+            end if
+        end for
+        if best != nothing then
+            r.caret = { line: best.start_line, column: best.start_column }
+        end if
+        return r
     end function
 
     ' Run one SQL cell.

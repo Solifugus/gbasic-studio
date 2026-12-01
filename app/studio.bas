@@ -2290,6 +2290,31 @@ function on_qt_live()
     return qt_took(studio_ui.toggle_live(G.app))
 end function
 
+' Run Section and Go to the Next (Shift+Enter): the run, then the caret put
+' where `run_and_advance` says, in the editor and the model both.
+function on_qt_run_advance()
+    at = qt_caret_now()
+    if at = nothing then
+        return qt_took(studio_ui.run_section(G.app, 0, 0))
+    end if
+    r = studio_ui.run_and_advance(G.app, at.line0, at.column0)
+    G.polling = r.active
+    z = qt_console_forward()
+    z = qt_took(r)
+    if r.caret != nothing then
+        doc = studio_docs.active_doc(G.app.dm)
+        z = ui.caret_to(G.win, studio_shell_qt.part_editor(doc.id), r.caret.line, r.caret.column)
+        G.app = qt_sync_caret(G.app)
+    end if
+    return nothing
+end function
+
+' The Run menu's Live: a checkable item, which Qt ticks on the press; the
+' redraw then sets it from the model, so an echo cannot loop.
+function on_qt_live_item()
+    return qt_took(studio_ui.toggle_live(G.app))
+end function
+
 function on_qt_restart_live()
     return qt_took(studio_ui.restart_live(G.app))
 end function
@@ -2715,6 +2740,13 @@ function qt_wire(win)
     win = qt_on(win, qt_item("delete"), "pressed", on_qt_delete)
     win = qt_on(win, qt_item("reload"), "pressed", on_qt_reload)
     win = qt_on(win, qt_item("close-tab"), "pressed", on_qt_close_tab)
+    win = qt_on(win, qt_item("run-section"), "pressed", on_qt_run)
+    win = qt_on(win, qt_item("run-advance"), "pressed", on_qt_run_advance)
+    win = qt_on(win, qt_item("run-all"), "pressed", on_qt_run_all)
+    win = qt_on(win, qt_item("stop"), "pressed", on_qt_stop)
+    win = qt_on(win, qt_item("force-stop"), "pressed", on_qt_force_stop)
+    win = qt_on(win, qt_item("live"), "pressed", on_qt_live_item)
+    win = qt_on(win, qt_item("restart-live"), "pressed", on_qt_restart_live)
     win = qt_on(win, qt_item("find"), "pressed", on_qt_find)
     win = qt_on(win, qt_item("replace"), "pressed", on_qt_replace)
     win = qt_on(win, qt_item("find-in-files"), "pressed", on_qt_find_in_files)
@@ -3768,6 +3800,44 @@ program main(args)
         doc = studio_docs.active_doc(G.app.dm)
         ed = studio_shell_qt.part_editor(doc.id)
         print "a gBASIC file offers Live: " + string(ui.read(win, "live_chk", "visible")) + ", ticked: " + string(ui.read(win, "live_chk", "checked")) + ", Restart shown: " + string(ui.read(win, "restart_btn", "visible"))
+        ' THE KEYS, pressed INSIDE the editor, which must not keep them:
+        ' Ctrl+Enter runs the section, Shift+Enter runs it and moves to the
+        ' next -- and neither may put a line into the text.
+        before_text = ui.read(win, ed, "text")
+        z = ui.caret_to(win, ed, 1, 1)
+        G.app = qt_sync_caret(G.app)
+        G.last_action = "(nothing)"
+        took = ui.key(win, ed, "Ctrl+Return")
+        same = ui.read(win, ed, "text") = before_text
+        went = qt_tables_wait()
+        z = qt_redraw()
+        print "Ctrl+Enter in the editor: took=" + string(took) + ", " + went + " -> <" + trim(ui.read(win, "target_body", "text")) + ">, the text unchanged: " + string(same)
+        ' The text is read RIGHT AFTER the key: a redraw writes the model's
+        ' text back over the editor, which would hide a line the key put in.
+        z = ui.caret_to(win, ed, 1, 1)
+        G.app = qt_sync_caret(G.app)
+        G.last_action = "(nothing)"
+        took = ui.key(win, ed, "Ctrl+Shift+Return")
+        same = ui.read(win, ed, "text") = before_text
+        c = ui.caret(win, ed)
+        went = qt_tables_wait()
+        print "Ctrl+Shift+Enter: took=" + string(took) + ", " + went + ", the caret moved to line " + string(c.line) + ", the text unchanged: " + string(same)
+        ' SHIFT+ENTER, the notebook key, is the EDITOR's: Qt's text editor
+        ' takes it (a line break) before any shortcut sees it, measured --
+        ' so it is not bound, and asked of gBASIC (docs/gbasic_asks.md).
+        z = ui.caret_to(win, ed, 1, 1)
+        G.last_action = "(nothing)"
+        took = ui.key(win, ed, "Shift+Return")
+        print "Shift+Enter is the editor's own: the text gained a line: " + string(ui.read(win, ed, "text") != before_text) + ", no run: " + G.last_action
+        z = ui.write(win, ed, before_text)
+        G.app = qt_sync_buffer(G.app)
+        took = ui.key(win, ed, "Ctrl+Enter")
+        went = qt_tables_wait()
+        print "Ctrl+Enter on the keypad: took=" + string(took) + ", " + went
+        z = ui.invoke(win, qt_item("live"), "press")
+        print "Run ▸ Live: " + G.last_action + ", the item checked: " + string(ui.read(win, qt_item("live"), "checked")) + ", the box ticked: " + string(ui.read(win, "live_chk", "checked"))
+        z = ui.invoke(win, qt_item("live"), "press")
+        print "Run ▸ Live again: " + G.last_action + ", the item checked: " + string(ui.read(win, qt_item("live"), "checked"))
         z = ui.invoke(win, "live_chk", "press")
         print "Live ticked: " + G.last_action + ", Restart shown: " + string(ui.read(win, "restart_btn", "visible"))
         print "  the strip: " + ui.read(win, "run_live", "text")

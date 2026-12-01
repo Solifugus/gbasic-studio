@@ -1,4 +1,10 @@
 a gBASIC file offers Live: true, ticked: false, Restart shown: false
+Ctrl+Enter in the editor: took=true, ran -> <setup ran>, the text unchanged: true
+Ctrl+Shift+Enter: took=true, ran, the caret moved to line 4, the text unchanged: true
+Shift+Enter is the editor's own: the text gained a line: true, no run: (nothing)
+Ctrl+Enter on the keypad: took=true, ran
+Run ▸ Live: live-on, the item checked: true, the box ticked: true
+Run ▸ Live again: live-off, the item checked: false
 Live ticked: live-on, Restart shown: true
   the strip: live: no session yet -- a run starts one
 Run Section on the setup: ran -> <setup ran>

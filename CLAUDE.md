@@ -1375,6 +1375,27 @@ table block's callback is told (row, column) and not WHICH block asks, so the
 editor sends the held sample (about 50 rows) and the title is the way to the
 whole table; the block id in `ask` is a queued gBASIC ask.
 
+#### The Run menu and its keys (2026-12-01)
+
+Run Section (**Ctrl+Enter**, main or keypad), Run Section and Go to the Next
+(**Ctrl+Shift+Enter**: `studio_ui.run_and_advance` puts the caret on the
+first line of the next section in the file, only when the run started), Run
+All, Stop, Force Stop, Live (checkable, set from the model on the redraw like
+the Settings marks) and Restart Session -- the strip's buttons, given keys
+and words. A QAction carries a shortcut; a button does not.
+
+- **SHIFT+ENTER IS THE EDITOR'S.** The user asked for the notebook pair,
+  Ctrl+Enter and Shift+Enter; Qt's text editor takes Shift+Return as a line
+  break before any shortcut sees it. Measured with `ui.key` inside the
+  editor: the text gains a line and no handler runs. The first tier missed it
+  -- it compared the text AFTER a redraw, which writes the model's text back
+  over the editor and hid the inserted line; `qtview_live` now reads right
+  after the key. Run-and-advance is Ctrl+Shift+Enter until gBASIC lets an
+  item's shortcut win over an editor's key (docs/gbasic_asks.md); the tier
+  asserts Shift+Enter is still the editor's, so the day it is not, it says.
+- Run Section and Run All bring the console forward (`qt_console_forward`),
+  since Search results may be in front of it.
+
 #### Find and Replace (2026-12-01)
 
 The user's ask: Notepad++'s options. Search ▸ Find… (Ctrl+F), Replace…

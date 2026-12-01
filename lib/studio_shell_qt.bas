@@ -977,6 +977,18 @@ function shortcut_for(action)
     if action = "close-tab" then
         return "Ctrl+W"
     end if
+    ' A notebook's keys: Ctrl+Enter runs the cell. Its Shift+Enter (run and
+    ' move on) is NOT available: Qt's text editor takes Shift+Return for a
+    ' line break before any shortcut sees it (measured in `qtview_live`), so
+    ' run-and-advance is Ctrl+Shift+Enter until gBASIC lets a window shortcut
+    ' win over an editor's key (asked). Return is the main key, Enter the
+    ' keypad's.
+    if action = "run-section" then
+        return ["Ctrl+Return", "Ctrl+Enter"]
+    end if
+    if action = "run-advance" then
+        return ["Ctrl+Shift+Return", "Ctrl+Shift+Enter"]
+    end if
     ' Notepad++'s keys, which are most editors' too.
     if action = "find" then
         return "Ctrl+F"

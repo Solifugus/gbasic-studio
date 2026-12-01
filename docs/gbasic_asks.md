@@ -73,6 +73,18 @@ The ASKING table block is built and NOT used, for the reason below.
   an export a window at a time. With the id, the editor's table can fetch as
   it scrolls, which is the last part of the user's table design.
 
+## Queued -- a window shortcut over an editor's own key (2026-12-01)
+
+- **Shift+Enter cannot be a shortcut while a `source` has focus**: Qt's text
+  editor takes Shift+Return as a line break before a QAction's shortcut is
+  looked at (measured with `ui.key`: the text gains a line, no handler
+  runs). Studio wanted it for "run this section and go to the next", the
+  notebook key the user asked for. A way for an item's `shortcut:` to win
+  over a key the editor would otherwise handle (Qt: accept the
+  ShortcutOverride for it) would let Studio bind it. *Meanwhile:*
+  Ctrl+Shift+Enter, which the editor leaves alone (Ctrl+Enter, plain Run
+  Section, works as it is).
+
 ## Queued -- which tabbed dock is in front (2026-12-01)
 
 - **`ui.dock` cannot say which of two TABBED docks is in front**: it answers
