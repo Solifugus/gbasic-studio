@@ -1,0 +1,11 @@
+{
+  "ok": false,
+  "diagnostics": [
+    {"severity":"error","message":"syntax error, unexpected `)`","start_offset":44,"end_offset":45,"start_line":4,"start_column":7,"end_line":4,"end_column":8}
+  ],
+  "sections": [],
+  "prose": [
+    {"start_line":1,"end_line":1,"text":"read by the parser"},
+    {"start_line":6,"end_line":7,"text":"below the error, found by scanning\nthe text, two lines"}
+  ]
+}

@@ -2,7 +2,12 @@
 
 Generated from **gBASIC Studio 9846586** (`lib/studio_sections.bas`'s
 `derive` is unchanged since 5923275), by
-`tests/drivers/sections_fixtures.bas write tests/sections_fixtures`.
+`tests/drivers/sections_fixtures.bas write tests/sections_fixtures`. Added
+2026-12-01, generated from the same code: `prose_after_the_error`, whose error
+stops the parser before the paragraph below it, so only the scan past the
+error finds that paragraph. It was missing from the first 13, which all still
+passed with the scan switched off; gBASIC's generated tier caught that. This
+fixture fails without the scan, measured in Studio's own derive.
 
 Each `NAME.bas` is a document. `NAME.expected.json` holds the sections Studio
 derives for it, in the fields agreed with gBASIC for `source_sections(text)`.

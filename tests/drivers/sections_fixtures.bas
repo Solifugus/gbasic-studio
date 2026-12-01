@@ -21,7 +21,7 @@ function fixture_names()
           "plain_comment_does_not_split", "step_breaks",
           "one_program_unwrapped", "two_programs_stay_whole",
           "gsql_declarations", "library_is_one",
-          "lesson_markers_are_raw", "unicode_offsets", "does_not_parse"]
+          "lesson_markers_are_raw", "unicode_offsets", "does_not_parse", "prose_after_the_error"]
 end function
 
 ' The prose runs with their text as written: each line trimmed of its

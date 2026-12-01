@@ -3679,7 +3679,8 @@ is the oracle both repositories test against: each `NAME.bas` with its
 (`tests/drivers/sections_fixtures.bas write`), its README stating the rule,
 the fields and the Studio commit. The `sections_fixtures` tier fails when
 Studio's derivation stops giving those answers (measured red with one answer
-changed); a deliberate change regenerates them and names the new commit.
+changed, and `prose_after_the_error` red with the scan past a parse error
+switched off); a deliberate change regenerates them and names the new commit.
 gBASIC copies them by hand. Once the builtin exists, Studio switches to it
 only after a tier shows the two agree, keeping its own derive as the fallback.
 
