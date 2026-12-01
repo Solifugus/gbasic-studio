@@ -81,6 +81,12 @@ The ASKING table block is built and NOT used, for the reason below.
   mode and operation (Matthew's redesign). *Meanwhile:* both are ordinary
   drop-downs, switched to radios when the part lands -- one option in
   `studio_shell_qt.find_window`.
+- **Built** in gBASIC db1a7e00 (2026-12-01, unpushed until its next gated
+  push): `radios: true` / `"across"` / `"down"` on a `choice`. The value
+  stays the item's text; readback `ui.read(win, part, "checked")` (the
+  checked item; one line means exactly one) and `"direction"`. Studio
+  switches when it is pushed, installed and Matthew says so: `radios: true`
+  on `mode`, `"down"` or `true` on `op`, and `qtview_find` reads `checked`.
 
 ## Queued -- a window shortcut over an editor's own key (2026-12-01)
 
