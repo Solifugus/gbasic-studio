@@ -1847,7 +1847,7 @@ library studio_ui
         ' A SQLite path is relative to the PROJECT, not to wherever Studio was
         ' launched from -- `data/app.db` in a committed file has to mean the
         ' same thing in everybody's clone.
-        if conn.driver = "sqlite" then
+        if conn.driver = "sqlite" or conn.driver = "gsql" then
             if has(conn, "path") then
                 conn.path = studio_ui._project_relative(proj_path, conn.path)
             else
@@ -1968,8 +1968,8 @@ library studio_ui
 
     ' What the run connects TO, credential-free, in the driver's own terms.
     function connection_where(conn)
-        if conn.driver = "sqlite" then
-            return "sqlite " + conn.path
+        if conn.driver = "sqlite" or conn.driver = "gsql" then
+            return conn.driver + " " + conn.path
         end if
         if conn.driver = "odbc" then
             return "odbc " + studio_sql.odbc_string(conn)
@@ -2018,6 +2018,9 @@ library studio_ui
             return true
         end if
         if d = "pg" then
+            return true
+        end if
+        if d = "gsql" then
             return true
         end if
         return d = "odbc"
@@ -2076,6 +2079,9 @@ library studio_ui
         end if
         if conn.driver = "sqlite" then
             return "sqlite"
+        end if
+        if conn.driver = "gsql" then
+            return "gsql"
         end if
         return ""
     end function

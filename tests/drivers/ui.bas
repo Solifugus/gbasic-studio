@@ -3381,6 +3381,73 @@ program main(args)
     print "  shows_schema=" + string(studio_ui.shows_schema(app))
   end if
 
+  ' G-SQL as a fourth driver: a `.sql` notebook runs against it, and the
+  ' schema browser reads it through gBASIC's catalog, which answers under
+  ' ODBC's names. The database is made EMPTY by a gBASIC program, as a
+  ' user's own would make it (a connection without `create` is refused), and
+  ' its tables by running SQL through Studio.
+  if mode = "schemagsql" then
+    pf{file} = projdir + "/.gstudio.json"
+    write(pf, "{\"schema_version\":1,\"id\":\"gsp-1-1\",\"databases\":{\"shop\":{\"driver\":\"gsql\",\"path\":\"data/shop.gsql\"}}}")
+    persist.ensure_dir(projdir + "/data")
+    mk{file} = projdir + "/make.bas"
+    write(mk, "load gsql\nprogram main(args)\n  db = gsql.connect(\"data/shop.gsql\", { create: true })\n  gsql.close(db)\nend program\n")
+    made = process.run({ command: env("GBASIC"), args: ["make.bas"], cwd: projdir, timeout: 30 })
+    print "made the empty database: " + string(made.success)
+    sf{file} = projdir + "/work.sql"
+    write(sf, "-- @database shop\n\nselect 1;\n")
+    setup{file} = projdir + "/setup.sql"
+    write(setup, "-- @database shop\n\ncreate table customer (id integer primary key, name string not null, city string);\n\ncreate table invoice (id integer primary key, customer integer references customer(id), total money);\n\ncreate view big as select id from invoice;\n\ninsert into customer (id, name) values (1, 'Acme');\n\nselect id, name from customer;\n")
+    rows = studio_ui.nav_rows(app)
+    r = studio_ui.activate_row(app, rows, row_index(rows, "file", "setup.sql"))
+    app = r.app
+    app.clock_fixed = 1000
+    print "connection: " + replace(studio_ui.connection_line(studio_ui.sql_connection(app, studio_docs.active_doc(app.dm))), projdir, "<project>")
+    print "engine: " + studio_ui.sql_engine(studio_ui.sql_connection(app, studio_docs.active_doc(app.dm)).conn)
+    app = runall(app)
+
+    banner("the tables, asked of the catalog")
+    r = studio_ui.activate_row(app, studio_ui.nav_rows(app), row_index(studio_ui.nav_rows(app), "file", "work.sql"))
+    app = r.app
+    t = studio_ui.schema_tables(app)
+    print "ok=" + string(t.ok) + " why=" + t.why
+    print "asked: " + t.source
+    for each tb in t.tables
+      print "  " + studio_schema.table_label(tb)
+    end for
+
+    banner("the columns of one, its key, and what may be null")
+    pick = nothing
+    for each tb in t.tables
+      if tb.name = "invoice" then
+        pick = tb
+      end if
+    end for
+    c = studio_ui.schema_columns(app, pick)
+    print "ok=" + string(c.ok) + " why=" + c.why
+    print "asked: " + c.source
+    for each col in c.columns
+      print "  " + col.position + ". " + studio_schema.column_label(col)
+    end for
+
+    banner("the program it ran")
+    doc = studio_docs.active_doc(app.dm)
+    ptext = read_file_text(app.paths.home + "/scratch/schema-" + doc.id + ".bas")
+    for each ln in split(ptext, "\n")
+      if ln != "" then
+        print "  " + replace(ln, projdir, "<project>")
+      end if
+    end for
+
+    banner("Insert writes every column, never select *")
+    ins = studio_ui.insert_schema_select(app, pick, c.columns)
+    app = ins.app
+    print "  " + ins.action + " " + ins.detail
+    for each ln in split(studio_docs.active_doc(app.dm).content, "\n")
+      print "  | " + ln
+    end for
+  end if
+
   if mode = "sqlrun" then
     pf{file} = projdir + "/.gstudio.json"
     write(pf, "{\"schema_version\":1,\"id\":\"gsp-1-1\",\"databases\":{\"app\":{\"driver\":\"sqlite\",\"path\":\"data/app.db\"}}}")

@@ -1649,6 +1649,18 @@ else
     printf 'SKIP ui_sqlrun (this gBASIC has no sqlite module)\n'
     printf 'SKIP ui_schema (this gBASIC has no sqlite module)\n'
 fi
+# G-SQL as a fourth driver: a `.sql` notebook against it, and the schema
+# browser through gBASIC's catalog (`db.tables()` and the rest, after 0.12.0).
+# Probed for the catalog itself, since G-SQL is a build switch and the catalog
+# is newer than G-SQL.
+gcat_probe="$tmproot/gsql_catalog_probe"
+rm -rf "$gcat_probe"; mkdir -p "$gcat_probe"
+printf 'load gsql\nprogram main(args)\n  db = gsql.connect("p.gsql", { create: true, linger: 0 })\n  print count(db.tables())\n  db.close()\nend program\n' > "$gcat_probe/p.bas"
+if [ "$(cd "$gcat_probe" && timeout 30 "$GBASIC" p.bas 2>/dev/null)" = "0" ]; then
+    run_ui schemagsql
+else
+    printf 'SKIP ui_schemagsql (this gBASIC has no G-SQL catalog)\n'
+fi
 
 # STU-15: the snippet builder. Needs no database and no probe -- a builder
 # WRITES the statement into the file and never runs it, which is the design

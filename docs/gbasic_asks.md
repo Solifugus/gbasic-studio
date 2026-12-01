@@ -43,7 +43,10 @@ order:
 2. **The G-SQL catalog**, in ODBC's spelling (`db.tables()`,
    `db.columns({ table })`, `db.primary_keys`, `db.foreign_keys`, unique keys
    and indexes), so Studio's schema browser can share its ODBC code; the
-   question shown is the call itself.
+   question shown is the call itself. **Built and used** (installed build,
+   2026-11-30): `gsql` is Studio's fourth driver; the schema browser asks
+   `db.tables()`, `db.columns({ table })` and `db.primary_keys({ table })`.
+   Foreign keys and indexes are not shown yet (no driver shows them).
 3. **SQL highlighted inside `sql ... end sql`.** (The block keywords landed in
    d8a6d840 and reach Studio's editor unchanged -- seen in a capture.)
 4. **`gbasic --kernel`**, in three usable increments: run with output framing

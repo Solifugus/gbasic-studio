@@ -64,7 +64,7 @@ writes into a project of yours unless you ask it to.
   turns it tall (each field a row, the records across) and its title opens
   the full grid.
 - **SQL.** A `.sql` file is a notebook of statements against SQLite,
-  PostgreSQL or any ODBC database named in the project, with a schema browser
+  PostgreSQL, G-SQL or any ODBC database named in the project, with a schema browser
   and statement builders that write the SQL into your file. gBASIC's own
   G-SQL (`database` and `sql` blocks) runs in ordinary `.bas` sections.
 - **Trying things.** A *branch* tries different values for a section without

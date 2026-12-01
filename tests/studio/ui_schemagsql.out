@@ -1,0 +1,36 @@
+made the empty database: true
+connection: shop — gsql <project>/data/shop.gsql — password: none needed
+engine: gsql
+-> Run All: action=running active=true
+   exec: run: finished [sec-5] — exit 0
+   status: finished sec-5
+== the tables, asked of the catalog ==
+ok=true why=
+asked: db.tables()
+  customer
+  invoice
+  big  (view)
+== the columns of one, its key, and what may be null ==
+ok=true why=
+asked: db.columns({ table: "invoice" })
+db.primary_keys({ table: "invoice" })
+  1. id  INTEGER  PK  not null
+  2. customer  INTEGER
+  3. total  MONEY
+== the program it ran ==
+  load gsql
+  program main(args)
+    db = gsql.connect("<project>/data/shop.gsql")
+    rows = db.primary_keys({ table: "invoice" })
+    gsql.close(db)
+    print encode(rows)
+  end program
+== Insert writes every column, never select * ==
+  inserted invoice
+  | select "id", "customer", "total"
+  | from "invoice";
+  | 
+  | -- @database shop
+  | 
+  | select 1;
+  | 

@@ -103,7 +103,7 @@ directory with `GBASIC_PATH=lib`.
 ## Tests
 
 ```sh
-tests/run_studio.sh            # 227 cases, headless; honours GBASIC / GBASIC_STDLIB
+tests/run_studio.sh            # 228 cases, headless; honours GBASIC / GBASIC_STDLIB
 tests/run_studio_agent.sh      # 30 cases, headless AND offline (scripted transport)
 ```
 
@@ -2714,6 +2714,20 @@ since a file that cannot mention GTK cannot load it for anyone.
   Under GTK the same list was a label that, given the wrong width rules,
   rendered ONE CHARACTER WIDE (`id / IN- / TE- / GER`) while its golden passed
   — the identical string either way. Look at it.
+- **G-SQL is the FOURTH driver (2026-11-30)**: `"driver": "gsql"` with a
+  project-relative `path`, like SQLite, and no credential. gBASIC built its
+  catalog in ODBC's spelling at Studio's ask, so the schema browser reads it
+  through the ODBC normalisers; the question shown is the method call
+  (`db.columns({ table: "invoice" })`), as a gBASIC program writes it. Three
+  measured differences: a table is matched as a NAME, so `{ table: "%" }`
+  answers NO tables and the list is asked with no option; there is no catalog
+  or schema; and its `NULLABLE` is true (a key column is 0), so it is shown,
+  where SQLite-through-ODBC's is not. A `.sql` notebook runs against it with
+  nothing new: the generator's module calls (`gsql.connect/query/exec/close`)
+  were already the right ones. A connection never CREATES the database -- a
+  missing one is refused, so a typo in `path` cannot make an empty database.
+  `ui_schemagsql` builds the tables by Run All, reads them back, and inserts a
+  `select`; probed for the catalog, which is newer than G-SQL.
 - **The PostgreSQL introspection is the one part with no test against a live
   server.** `ui_schema` covers sqlite natively and `ui_sqlodbc` covers the whole
   catalog path against a real driver — including `odbc.primary_keys` — but the

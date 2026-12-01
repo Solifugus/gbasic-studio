@@ -849,9 +849,10 @@ library studio_sql
     '
     ' SQLite is a FILE. There is nobody to authenticate to, and offering a
     ' credential slot for one would invite somebody to fill it in and then
-    ' wonder why it changed nothing.
+    ' wonder why it changed nothing. G-SQL is a file too, reached through the
+    ' owner process gBASIC starts for it, which asks no credential.
     function wants_password(driver)
-        if driver = "sqlite" then
+        if driver = "sqlite" or driver = "gsql" then
             return false
         end if
         return true
@@ -915,7 +916,7 @@ library studio_sql
     '       ~/.pgpass all connect with no password at all, and the field is
     '       omitted entirely rather than sent empty.
     function _target(conn, pw)
-        if conn.driver = "sqlite" then
+        if conn.driver = "sqlite" or conn.driver = "gsql" then
             return quote(conn.path)
         end if
         if conn.driver = "odbc" then

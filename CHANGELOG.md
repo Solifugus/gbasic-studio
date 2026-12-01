@@ -44,6 +44,8 @@ The release is cut when that gBASIC is published.
   browser, statement builders (whose text Ctrl+Z takes back out), and
   credentials kept out of every file.
 - gBASIC's G-SQL `database` and `sql` blocks, and shapes, in `.bas` sections.
+- G-SQL as a database a project names (`"driver": "gsql"`): `.sql` notebooks
+  run against it, and the schema browser reads its tables, columns and keys.
 
 ### Teaching and publishing
 

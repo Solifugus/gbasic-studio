@@ -3,13 +3,21 @@
 
 ' studio_schema — STU-17: what the database says about itself.
 '
-' Three engines, three implementations, and that is not an accident of
+' Four drivers, four implementations, and that is not an accident of
 ' scheduling: `information_schema` is a dialect matrix that PostgreSQL and SQL
 ' Server each spell differently and SQLite does not have at all. gBASIC's odbc
 ' module normalises four CATALOG calls across every database with a driver
 ' (`odbc.tables`, `odbc.columns`, `odbc.primary_keys`, `odbc.foreign_keys`) and
 ' says outright that "friendly names belong to the library above this". This is
 ' that library.
+'
+' G-SQL, gBASIC's own database, answers the same four questions under ODBC's
+' names (gBASIC 2026-11-30, `db.tables()` and the rest), BUILT that way so this
+' library could read it with its ODBC code. So `gsql` is the ODBC path with
+' three differences, each measured: a table name is matched as a NAME and not
+' as a pattern (`{ table: "%" }` answers no tables -- no option is how every
+' table is asked for), there is no catalog or schema, and its `NULLABLE` is
+' the truth (a key column is 0), so it is shown.
 '
 ' ---------------------------------------------------------------------------
 ' A SCHEMA READ IS A BLOCKING CHILD, NOT A RUN.
@@ -58,7 +66,7 @@ library studio_schema
     ' the same whatever is behind the driver -- which is the whole reason they
     ' exist. `engine` matters to the SQL builders and not to this.
     function drivers()
-        return ["sqlite", "pg", "odbc"]
+        return ["sqlite", "pg", "odbc", "gsql"]
     end function
 
     ' ---- what Studio is about to ask --------------------------------------
@@ -95,6 +103,12 @@ library studio_schema
             ' accepted everywhere, so it is what both calls use.
             return studio_schema._ask("catalog", "odbc.tables(db, { table: \"%\" })")
         end if
+        if d = "gsql" then
+            ' The method form, which is how a gBASIC program writes it and so
+            ' what the window shows. No `%`: G-SQL matches a name, not a
+            ' pattern, and `{ table: "%" }` asks for a table called `%`.
+            return studio_schema._ask("catalog", "db.tables()")
+        end if
         return { ok: false, kind: "", text: "",
                  why: "Studio cannot read a schema through the " + d + " driver" }
     end function
@@ -126,6 +140,12 @@ library studio_schema
         if d = "odbc" then
             return studio_schema._ask("catalog",
                 "odbc.columns(db, " + studio_schema._odbc_opts(t) + ")")
+        end if
+        if d = "gsql" then
+            ' A RECORD, which is what makes this the catalog: `db.columns`
+            ' given a string describes a query instead.
+            return studio_schema._ask("catalog",
+                "db.columns(" + studio_schema._odbc_opts(t) + ")")
         end if
         return { ok: false, kind: "", text: "",
                  why: "Studio cannot read a schema through the " + d + " driver" }
@@ -174,6 +194,10 @@ library studio_schema
             ' the database gave one.
             return studio_schema._ask("catalog",
                 "odbc.primary_keys(db, " + studio_schema._odbc_opts(t) + ")")
+        end if
+        if d = "gsql" then
+            return studio_schema._ask("catalog",
+                "db.primary_keys(" + studio_schema._odbc_opts(t) + ")")
         end if
         return { ok: false, kind: "", text: "", why: "" }
     end function
@@ -336,7 +360,7 @@ library studio_schema
                     studio_schema._f(r, "table_name"),
                     studio_schema._kind(studio_schema._f(r, "table_type"))))
             end if
-            if driver = "odbc" then
+            if driver = "odbc" or driver = "gsql" then
                 ' The column names are the DRIVER'S, and upstream is explicit
                 ' that this is deliberate: ODBC specifies them, so the raw
                 ' names ARE the portable interface. Note `TABLE_SCHEM`, with no
@@ -400,12 +424,12 @@ library studio_schema
                                     pk: false,
                                     position: studio_schema._num(r, "ordinal_position") })
             end if
-            if driver = "odbc" then
+            if driver = "odbc" or driver = "gsql" then
                 ' The NUMERIC `NULLABLE`, not `IS_NULLABLE`: psqlODBC returns
                 ' nothing for the string one where the other three answer
                 ' YES/NO, and all four populate the number.
                 nul = ""
-                if studio_schema._odbc_nullable_trusted(engine) then
+                if driver = "gsql" or studio_schema._odbc_nullable_trusted(engine) then
                     nul = studio_schema._yn(studio_schema._num(r, "NULLABLE") != 0)
                 end if
                 out = append(out, { name: studio_schema._f(r, "COLUMN_NAME"),
