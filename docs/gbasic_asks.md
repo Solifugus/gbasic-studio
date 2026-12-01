@@ -80,6 +80,11 @@ The ASKING table block is built and NOT used, for the reason below.
   answers the row only, and an ASKING table takes no `chosen` at all
   (refused at open), so Studio reads the selection each tick. *Meanwhile:*
   the column is named from the caret in the selected row's raw line.
+- **Built** in gBASIC 0ebbce30 (unpushed until its gated push):
+  `ui.current(win, table)` -> `{ row, column }`, `ui.select(win, table, row,
+  column)`, and `chosen` on a cell move -- on an ASKING table too, which had
+  no `chosen` before. Studio adopts it once installed and Matthew says so:
+  `chosen` replaces the per-tick read, the column named with `ui.heading`.
 
 ## Asked 2026-12-01 -- editor change events that carry the edit
 
@@ -90,9 +95,10 @@ The ASKING table block is built and NOT used, for the reason below.
   Matthew's working files reach 193 MB. *Meanwhile:* Studio reads the whole
   text once per `changed` (no longer every tick), with a safety-net read
   every ~5 s.
-- **Queued** by gBASIC (after a widget-set increment and the terminal's
-  no-stop rule): `removed` as text, several edits as an ordered list with an
-  overflow flag meaning "read the whole text".
+- **Next** in gBASIC (Matthew moved it ahead of the widgets): opt-in
+  `edits: true` on a part and `ui.edits(win, part)` -> `{ edits, lost }`.
+  Studio told them its model holds the text, so a lighter form carrying
+  `removed_length` without a second copy of the buffer would serve it fully.
 
 ## Asked 2026-12-01 -- a box inside a `cells` cell (a defect, then an ask)
 
