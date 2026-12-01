@@ -1,0 +1,11 @@
+== wide ==
+  {"columns":[{"name":"region","align":"left"},{"name":"units","align":"right"},{"name":"price","align":"right"}],"rows":[["North","50","9.5"],["South","8","10.5"],["East","",""]]}
+== tall ==
+  {"columns":["1","2","3"],"rows":[["North","South","East"],["50","8",""],["9.5","10.5",""]],"row_names":["region","units","price"],"row_align":["left","right","right"]}
+== the corner and the grip, as block events ==
+  corner -> table-tall: shown tall: each field is a row, the records run across -- the corner turns it back
+  corner -> table-wide: shown wide again: the fields across the top
+  title -> block-open-table: 
+  resize -> block-resized: 
+  the plan keeps it: tall [], heights {"res-sec-1-rows":360}
+  an unknown block's title opens nothing: no-table

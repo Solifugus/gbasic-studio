@@ -103,7 +103,7 @@ directory with `GBASIC_PATH=lib`.
 ## Tests
 
 ```sh
-tests/run_studio.sh            # 226 cases, headless; honours GBASIC / GBASIC_STDLIB
+tests/run_studio.sh            # 227 cases, headless; honours GBASIC / GBASIC_STDLIB
 tests/run_studio_agent.sh      # 30 cases, headless AND offline (scripted transport)
 ```
 
@@ -1350,6 +1350,24 @@ black-and-white figure. `qtview_inline` reads each tone back from Qt.
 the launcher probes for it in an offscreen child (a window that is not open
 answers before it looks at a block, so nothing cheaper can tell) and refuses
 an older one by name; pin the installed or a newer build.
+
+**Tables under a section** (the user's design, 2026-11-26; gBASIC 6328f0f6):
+a table block is `resizable`, numbers right-aligned (`numeric_columns`), rows
+numbered. `studio_ui.table_block_content(src, tall)` is the whole shape: WIDE
+is the fields across the top; TALL (the user's mcli view) transposes it, row
+numbers across and the field NAMES down the left as row labels
+(`row_names`, `row_align` per field). The block's events mean:
+**corner** toggles wide/tall (`toggle_tall`, kept per block in
+`app.inline_tall`), **title** pops the table out to the grid window
+(`open_block_table`: the fetched export if there is one, else the sample),
+**resize** keeps the height the grip left (`set_block_height`,
+`app.inline_heights`) -- all in memory, keyed `doc_id:block id`, and all in
+`inline_signature` so a change is sent. `ui_tableblock` decides it headlessly;
+`qtview_inline` presses corner, corner, grip and title on a real editor and
+reads the table back. **Not done: rows fetched as you scroll.** An asking
+table block's callback is told (row, column) and not WHICH block asks, so the
+editor sends the held sample (about 50 rows) and the title is the way to the
+whole table; the block id in `ask` is a queued gBASIC ask.
 
 #### Export as Markdown (proposal §4, stage 3)
 

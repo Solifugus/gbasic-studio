@@ -60,7 +60,9 @@ writes into a project of yours unless you ask it to.
   prose (Settings ▸ Show documentation comments as prose).
 - **Tables.** A run that leaves a list of records offers it as a table: a
   sample at once, or every row on request, read from disk a window at a time
-  so a million rows do not fill memory.
+  so a million rows do not fill memory. Under a section, a table's corner
+  turns it tall (each field a row, the records across) and its title opens
+  the full grid.
 - **SQL.** A `.sql` file is a notebook of statements against SQLite,
   PostgreSQL or any ODBC database named in the project, with a schema browser
   and statement builders that write the SQL into your file. gBASIC's own

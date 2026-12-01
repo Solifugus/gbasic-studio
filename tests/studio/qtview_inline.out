@@ -14,3 +14,9 @@ Settings > Show results under sections
   inline-on: res-sec-2@10 text output, res-sec-2-rows@10 table output, res-sec-4@16 text error, checked=true
 a theme change rebuilds the editor, and the blocks are sent to the new one
   theme-set: res-sec-2@10 text output, res-sec-2-rows@10 table output, res-sec-4@16 text error
+the table: columns ["id","name"] rows ["1","2"] align ["right","left"] row_align ["right","right"] height 240
+  the corner: table-tall -> columns ["1","2"] rows ["id","name"] align ["right","right"] row_align ["right","left"] height 240
+  and again: table-wide -> columns ["id","name"] rows ["1","2"] align ["right","left"] row_align ["right","right"] height 240
+  the grip dragged 120 down: table-resized, kept: {"res-sec-2-rows":360}
+  the title: table, the grid window open: true
+    rows: 2 rows

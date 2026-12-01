@@ -3512,6 +3512,16 @@ library studio_ui
         if action = "export-exists" then
             return leaf + " is already there and Studio did not write it — rename it to export"
         end if
+        ' ---- a table under a section
+        if action = "table-tall" then
+            return "shown tall: each field is a row, the records run across -- the corner turns it back"
+        end if
+        if action = "table-wide" then
+            return "shown wide again: the fields across the top"
+        end if
+        if action = "table-resized" then
+            return "the table keeps that height"
+        end if
         ' ---- step breaks
         if action = "break-added" then
             return "a step break above line " + detail + ": the statements above and below now run as separate sections"
@@ -5759,6 +5769,18 @@ library studio_ui
         if ev.action = "collapse" then
             return studio_ui.toggle_block(app, ev.id)
         end if
+        if ev.action = "corner" then
+            return studio_ui.toggle_tall(app, ev.id)
+        end if
+        ' The title pops the table out, and the grip's release asks the
+        ' adapter to read the height Qt now has -- both are the WINDOW's acts,
+        ' so this only names them.
+        if ev.action = "title" then
+            return { app: app, action: "block-open-table", detail: ev.id }
+        end if
+        if ev.action = "resize" then
+            return { app: app, action: "block-resized", detail: ev.id }
+        end if
         ' A click on PROSE is a request to edit it: the caret goes to the
         ' comment's first line, and the caret being in the run is what shows
         ' it as text. A click on a result is reading it.
@@ -5769,6 +5791,164 @@ library studio_ui
             end if
         end if
         return { app: app, action: "block-none", detail: ev.id }
+    end function
+
+    ' A table block's content (the user's design, 2026-11-26/30). WIDE: the
+    ' field names across the top, numbers right-aligned by the grid's own rule
+    ' (`numeric_columns`), the rows numbered down the left by gBASIC. TALL --
+    ' the corner toggles it -- is the transpose: the field names down the left,
+    ' each value beside its name, the records across the top by number; so
+    ' alignment goes by ROW, a field being one row. Studio transposes; gBASIC
+    ' only draws. The rows are the sample the run kept, at most a capture's
+    ' worth; the title pops the whole table out into the grid window.
+    function table_block_content(src, tall)
+        nums = studio_table.numeric_columns(src)
+        if not tall then
+            cols = []
+            i = 0
+            for each c in src.cols
+                a = "left"
+                if nums[i] then
+                    a = "right"
+                end if
+                cols = append(cols, { name: string(c), align: a })
+                i = i + 1
+            end for
+            ' Every row as wide as the heading, a missing field a blank.
+            rows = []
+            for each r in src.rows
+                row = r
+                while count(row) < count(cols)
+                    row = append(row, "")
+                end while
+                rows = append(rows, row)
+            end for
+            return { columns: cols, rows: rows }
+        end if
+        heads = []
+        i = 0
+        while i < count(src.rows)
+            heads = append(heads, string(i + 1))
+            i = i + 1
+        end while
+        rows = []
+        aligns = []
+        names = []
+        c = 0
+        for each name in src.cols
+            row = []
+            for each r in src.rows
+                if c < count(r) then
+                    row = append(row, r[c])
+                else
+                    row = append(row, "")
+                end if
+            end for
+            rows = append(rows, row)
+            names = append(names, string(name))
+            if nums[c] then
+                aligns = append(aligns, "right")
+            else
+                aligns = append(aligns, "left")
+            end if
+            c = c + 1
+        end for
+        return { columns: heads, rows: rows, row_names: names, row_align: aligns }
+    end function
+
+    function _inline_list(app, key)
+        v = app[key]
+        if is_unknown(v) then
+            return []
+        end if
+        return v
+    end function
+
+    ' The corner: wide <-> tall, per table, in memory like a fold.
+    function toggle_tall(app, id)
+        doc = studio_docs.active_doc(app.dm)
+        if doc = nothing then
+            return { app: app, action: "block-none", detail: id }
+        end if
+        k = studio_ui._fold_key(doc.id, id)
+        out = []
+        found = false
+        for each x in studio_ui._inline_list(app, "inline_tall")
+            if x = k then
+                found = true
+            else
+                out = append(out, x)
+            end if
+        end for
+        if not found then
+            out = append(out, k)
+        end if
+        app["inline_tall"] = out
+        if found then
+            return { app: app, action: "table-wide", detail: id }
+        end if
+        return { app: app, action: "table-tall", detail: id }
+    end function
+
+    ' The grip: the height the person dragged a table to, kept per table.
+    function set_block_height(app, id, height)
+        doc = studio_docs.active_doc(app.dm)
+        if doc = nothing then
+            return { app: app, action: "block-none", detail: id }
+        end if
+        hs = app["inline_heights"]
+        if is_unknown(hs) then
+            hs = {}
+        end if
+        hs[studio_ui._fold_key(doc.id, id)] = height
+        app["inline_heights"] = hs
+        return { app: app, action: "table-resized", detail: id + " " + string(height) }
+    end function
+
+    ' The title: the block's whole table in the grid window -- the export when
+    ' one matches this run's code, else the sample -- captioned as the Tables
+    ' pane's grid is.
+    function open_block_table(app, id)
+        none = { app: app, action: "no-table", detail: id, src: studio_table._empty_source(), caption: "" }
+        origin = app["inline_tables"]
+        if is_unknown(origin) then
+            return none
+        end if
+        o = origin[id]
+        if is_unknown(o) then
+            return none
+        end if
+        doc = studio_docs.active_doc(app.dm)
+        v = studio_ui.view_for(app)
+        app = v.app
+        if doc = nothing or v.store = nothing then
+            return none
+        end if
+        r = nothing
+        for each x in v.store.results
+            if x.result_id = o.result_id then
+                r = x
+            end if
+        end for
+        if r = nothing then
+            return none
+        end if
+        src = studio_table._empty_source()
+        ts = studio_ui.table_stamp(app, { result: r, store: v.store })
+        app = ts.app
+        src = studio_table.matching_export(app.paths.home, doc.path, o.name, ts.stamp)
+        if src.kind = "none" then
+            for each tv in studio_results.vars_of(app.paths.home, v.store, r)
+                if tv.name = o.name then
+                    src = studio_table.from_preview(tv)
+                end if
+            end for
+        end if
+        if src.kind = "none" then
+            return none
+        end if
+        cap = studio_table.caption(o.name, src)
+        return { app: app, action: "table", detail: cap, src: src, caption: cap }
     end function
 
     ' The cheap half: one entry per section that has something to show.
@@ -5847,13 +6027,31 @@ library studio_ui
                 end if
             end if
         end for
-        return { app: app, doc_id: doc.id, entries: entries, folded: folded }
+        ' Each table's own state, in this document: which are TALL, and the
+        ' heights the person dragged them to. In memory, like the folds.
+        tall = []
+        for each k in studio_ui._inline_list(app, "inline_tall")
+            if starts_with(k, doc.id + ":") then
+                tall = append(tall, mid(k, len(doc.id) + 1, len(k) - len(doc.id) - 1))
+            end if
+        end for
+        heights = {}
+        hs = app["inline_heights"]
+        if not is_unknown(hs) then
+            for each k in keys(hs)
+                if starts_with(k, doc.id + ":") then
+                    heights[mid(k, len(doc.id) + 1, len(k) - len(doc.id) - 1)] = hs[k]
+                end if
+            end for
+        end if
+        return { app: app, doc_id: doc.id, entries: entries, folded: folded, tall: tall, heights: heights }
     end function
 
     ' What a plan is compared by. The result id stands for its content, which
     ' never changes under one id.
     function inline_signature(plan)
-        return plan.doc_id + json_encode(plan.entries) + json_encode(plan.folded)
+        t = plan.doc_id + json_encode(plan.entries) + json_encode(plan.folded)
+        return t + json_encode(default(plan["tall"], [])) + json_encode(default(plan["heights"], {}))
     end function
 
     ' A run's one-line heading: which section, how it ended, when, and how it
@@ -5987,10 +6185,24 @@ library studio_ui
                         end if
                         if made then
                             tid = e.id + "-" + tv.name
-                            items = append(items, { id: tid, line: e.line, kind: "table", tone: "output",
-                                                    title: "Table -- " + studio_table.caption(tv.name, src) + studio_results._standing_note(e.standing),
-                                                    content: { columns: src.cols, rows: src.rows },
-                                                    collapsed: contains(plan.folded, tid) })
+                            ' Where this block's table came from, so its title can
+                            ' pop it out into the grid window (`open_block_table`).
+                            origin = app["inline_tables"]
+                            if is_unknown(origin) then
+                                origin = {}
+                            end if
+                            origin[tid] = { name: tv.name, result_id: r.result_id, sid: e.sid }
+                            app["inline_tables"] = origin
+                            item = { id: tid, line: e.line, kind: "table", tone: "output",
+                                     title: "Table -- " + studio_table.caption(tv.name, src) + studio_results._standing_note(e.standing),
+                                     content: studio_ui.table_block_content(src, contains(default(plan["tall"], []), tid)),
+                                     resizable: true,
+                                     collapsed: contains(plan.folded, tid) }
+                            h = default(plan["heights"], {})[tid]
+                            if not is_unknown(h) then
+                                item.max_height = h
+                            end if
+                            items = append(items, item)
                         end if
                     end for
                 end if

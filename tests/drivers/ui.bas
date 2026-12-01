@@ -1583,6 +1583,37 @@ program main(args)
     end for
   end if
 
+  if mode = "tableblock" then
+    ' A table under a section, WIDE and TALL (the user's design): the content
+    ' gBASIC is sent. Wide aligns by column; tall is the transpose and aligns
+    ' by row, a field being one row there. A short row (a record without a
+    ' field) is a blank, in both.
+    src = { kind: "preview", cols: ["region", "units", "price"],
+            rows: [["North", "50", "9.5"], ["South", "8", "10.5"], ["East"]],
+            n: 3, known: 3, sampled: false, cache: {}, decodes: 0, reads: 0,
+            path: "", stamp: "", offsets: [], size: 0, blocks: {}, order: [] }
+    banner("wide")
+    print "  " + json_encode(studio_ui.table_block_content(src, false))
+    banner("tall")
+    print "  " + json_encode(studio_ui.table_block_content(src, true))
+    banner("the corner and the grip, as block events")
+    nf{file} = projdir + "/t.bas"
+    write(nf, "x = 1\n")
+    rows = studio_ui.nav_rows(app)
+    r = studio_ui.activate_row(app, rows, row_index(rows, "file", "t.bas"))
+    app = r.app
+    for each a in ["corner", "corner", "title", "resize"]
+      r = studio_ui.block_event(app, { id: "res-sec-1-rows", action: a, target: "" })
+      app = r.app
+      print "  " + a + " -> " + r.action + ": " + studio_ui.action_notice(r.action, r.detail)
+    end for
+    r = studio_ui.set_block_height(app, "res-sec-1-rows", 360)
+    app = r.app
+    p = studio_ui.inline_plan(app)
+    print "  the plan keeps it: tall " + json_encode(p.tall) + ", heights " + json_encode(p.heights)
+    print "  an unknown block's title opens nothing: " + studio_ui.open_block_table(app, "res-nothing").action
+  end if
+
   if mode = "steps" then
     sf{file} = projdir + "/flow.bas"
     write(sf, "rows = [3, 1, 2]\nprint count(rows)\nfor each r in rows\n    print r\nnext\nprint \"done\"\n\nfunction twice(x)\n    return x * 2\nend function\n")
@@ -1954,7 +1985,11 @@ program main(args)
           print "    | " + cl
         end for
       else
-        print "    columns " + join(b.content.columns, ",") + ", " + count(b.content.rows) + " rows"
+        names = []
+        for each c in b.content.columns
+          names = append(names, c.name)
+        end for
+        print "    columns " + join(names, ",") + ", " + count(b.content.rows) + " rows"
       end if
     end for
 

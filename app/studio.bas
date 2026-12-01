@@ -511,6 +511,26 @@ function on_qt_editor_block()
     if r.action = "prose-edit" then
         return qt_prose_edit(r)
     end if
+    ' A table's TITLE: the whole table in the grid window.
+    if r.action = "block-open-table" then
+        t = studio_ui.open_block_table(G.app, r.detail)
+        G.app = t.app
+        if t.action = "table" then
+            G.table_index = 0 - 1
+            z = qt_open_grid(t.caption, t.src)
+        end if
+        return qt_took(t)
+    end if
+    ' The GRIP was let go: keep the height Qt now has, so the next send (and
+    ' a redraw) gives it back rather than the default.
+    if r.action = "block-resized" then
+        doc = studio_docs.active_doc(G.app.dm)
+        for each b in ui.blocks(G.win, studio_shell_qt.part_editor(doc.id))
+            if b.id = r.detail then
+                r = studio_ui.set_block_height(G.app, r.detail, b.max_height)
+            end if
+        end for
+    end if
     return qt_took(r)
 end function
 
@@ -944,6 +964,33 @@ end function
 ' Two spaces before every line, so a block reads as belonging to its heading.
 ' The blocks Qt holds in one editor, as "id@line kind" with the flags that
 ' are not the default. Every value is Qt's own readback.
+' One table block as Qt draws it: wide or tall (its row names), its column
+' headings, its alignment, and its height.
+function qt_table_block(win, ed, id)
+    for each b in ui.blocks(win, ed)
+        if b.id = id then
+            t = "columns " + json_encode(default(b["column_names"], []))
+            t = t + " rows " + json_encode(default(b["row_names"], []))
+            if has(b, "align") then
+                t = t + " align " + json_encode(b.align)
+            end if
+            if has(b, "row_align") then
+                t = t + " row_align " + json_encode(b.row_align)
+            end if
+            return t + " height " + string(b.max_height)
+        end if
+    end for
+    return "(no such block)"
+end function
+
+' Is a second window open? `ui.is_open` refuses `nothing`.
+function qt_np_open(w)
+    if is_nothing(w) then
+        return false
+    end if
+    return ui.is_open(w)
+end function
+
 function qt_inline_report(win, ed)
     out = []
     for each b in ui.blocks(win, ed)
@@ -3480,6 +3527,24 @@ program main(args)
         z = ui.invoke(win, qt_item(th), "press")
         ed = studio_shell_qt.part_editor(did)
         print "  " + G.last_action + ": " + qt_inline_report(win, ed)
+
+        ' THE TABLE UNDER A SECTION, pressed for real (the user's design): the
+        ' corner turns it TALL and back, the grip keeps a dragged height, and
+        ' the title pops the table out into the grid window.
+        tb = "res-sec-2-rows"
+        print "the table: " + qt_table_block(win, ed, tb)
+        z = ui.block_press(win, ed, tb, "corner")
+        print "  the corner: " + G.last_action + " -> " + qt_table_block(win, ed, tb)
+        z = ui.block_press(win, ed, tb, "corner")
+        print "  and again: " + G.last_action + " -> " + qt_table_block(win, ed, tb)
+        z = ui.block_press(win, ed, tb, "resize", "120")
+        print "  the grip dragged 120 down: " + G.last_action + ", kept: " + json_encode(studio_ui.inline_plan(G.app).heights)
+        z = ui.block_press(win, ed, tb, "title")
+        print "  the title: " + G.last_action + ", the grid window open: " + string(qt_np_open(G.tablewin))
+        if qt_np_open(G.tablewin) then
+            print "    " + ui.read(G.tablewin, "grid_caption", "text")
+            z = ui.close(G.tablewin)
+        end if
         return nothing
     end if
 

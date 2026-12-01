@@ -35,6 +35,9 @@ The release is cut when that gBASIC is published.
 - Tables offered from what a run leaves behind: a sample at once, or every row
   on request, read from disk in windows so large tables stay small in memory.
   Rows are shown in the order the program made them.
+- A table under its section: numbers right-aligned and rows numbered; its
+  corner turns it tall (each field a row) and back, its title opens the full
+  grid, and its height is yours to drag.
 - Branches (alternative values) and overlays (alternative code for a section),
   without editing the file.
 - `.sql` documents against SQLite, PostgreSQL and ODBC, with Run All, a schema

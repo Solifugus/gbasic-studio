@@ -51,42 +51,22 @@ order:
    and restart (a fresh process). Declarations replace; re-declaring a running
    server restarts it.
 
-## Built in gBASIC 2026-11-30, unpushed -- tables and blocks
+## Built in gBASIC 2026-11-30 (6328f0f6, installed) -- tables and blocks
 
-Waiting on gBASIC's next push and Matthew's word before Studio moves.
+All in use by Studio since the user installed that build: `tone:` (158f6a7),
+and a table block's column `align:`, row labels (`row_names`, `row_align`),
+the corner, the title-bar press and `resizable` (the table-block commit).
+The ASKING table block is built and NOT used, for the reason below.
 
-- `tone:` on a block: "output" | "error" | "note" | "plain"; a 3 px bar in the
-  theme's accent (output), a new optional theme field `error`, or the text
-  half-way to the base (note), over a tinted background; read back. Re-send
-  the blocks after a theme change.
-- A table block's column `align:` ("left" | "right" | "center").
-- A block's TITLE-bar press (action "title"); `resizable: true` (a grip;
-  action "resize"; the current max_height read back).
-- An ASKING table block: content `{ columns, count, ask }`, cells asked
-  (row, column) from 0, only what is shown.
-- The CORNER: Matthew chose (a), 2026-11-30 -- row numbers shown with Qt's own
-  corner button (action "corner"), plus Studio's ask that the row header take
-  LABELS, so the tall view puts the field names down the left.
+## Queued -- the one table ask left
 
-## Asked 2026-11-26, queued -- tables under a section
-
-From the user's table design (memory `table-display-design`). These are for
-the `ui.blocks` item of kind `table` (the result table UNDER A SECTION), not
-the `table` part, which has `table to ask` and `align:` already and which the
-grid window uses (clarified to gBASIC 2026-11-29). Studio did its
-own half: the export is read in windows (`studio_table.from_export_file`,
-`read_at`), and the grid has no sort.
-
-- **An asking table block**: content as a row count and a cell source, so the
-  editor's table never needs all its rows (the grid window's `table to ask`
-  does this already).
-- **`align:` per column in a table block**, so numbers sit right as they do in
-  the grid window.
-- **Two events on a table block**: the top-left CORNER, for the wide/tall
-  toggle Studio does by transposing; and the TITLE bar, to pop the table out
-  into the grid window.
-- **A user-resizable block**: six rows by default, dragged taller, the height
-  reported so Studio can keep it per table.
+- **The block id in an asking table block's `ask`.** The callback is told
+  (row, column) and nothing else, and a function value cannot close over
+  which block it serves, so with two tables open in the editor Studio cannot
+  tell which one asks. *Meanwhile:* the editor's table holds the run's sample
+  (about 50 rows), and its title pops it out to the grid window, which reads
+  an export a window at a time. With the id, the editor's table can fetch as
+  it scrolls, which is the last part of the user's table design.
 
 ## Landed upstream 2026-11-28/29 -- waiting for Matthew's word before Studio moves
 
