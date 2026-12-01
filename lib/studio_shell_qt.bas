@@ -470,9 +470,16 @@ function window_for(app)
     items = append(items, docks("left", [
         dock(studio_shell_qt.part_browser_dock(), "Files",
              [ studio_shell_qt._browser(app) ]) ]))
+    ' SEARCH RESULTS SHARE THE BOTTOM with the console, where Notepad++ and
+    ' most editors put them -- as a sixth tab on the right they widened that
+    ' whole dock by a tab's width and took it from the editor (measured, a
+    ' 385px pane became 487px). A search brings it forward, a run brings the
+    ' console back.
     items = append(items, docks("bottom", [
         dock(studio_shell_qt.part_console_dock(), "Console",
-             [ studio_shell_qt._console(app) ]) ]))
+             [ studio_shell_qt._console(app) ]),
+        dock(studio_shell_qt.part_find_dock(), "Search results",
+             [ studio_shell_qt._find_body() ]) ]))
     items = append(items, docks("right", studio_shell_qt._side_docks(app)))
     items = append(items, status_bar([
         part("text", studio_shell_qt.part_status(),
@@ -737,6 +744,109 @@ end function
 ' which walks eight widgets and maps a drop-down index back to a licence id
 ' through `_index_of`, becomes one verb. The options record was always the
 ' thing being edited; now it is also the thing the window is bound to.
+' ---- Find and Replace ------------------------------------------------------
+'
+' ONE window with Notepad++'s options, a `form to edit` bound to the options
+' record (`studio_ui.find_form`), so one `ui.subject` read is the whole of the
+' widget-to-value step. Ordinary and not modal, like New Project: the editor
+' stays usable beside it, which is how Find Next is used.
+function find_window_name()
+    return "findwin"
+end function
+
+function find_form_subject()
+    return "fopts"
+end function
+
+function find_window()
+    u = studio_style.unit()
+    return { kind: "window", name: studio_shell_qt.find_window_name(),
+             options: { title: "gBASIC Studio — find and replace",
+                        width: 620, height: 640 },
+             items: [ box("column", { margin: u * 2, spacing: u }, [
+                 { kind: "container", word: "form", direction: "edit",
+                   subject: studio_shell_qt.find_form_subject(), items: [
+                     part("field", "what", { label: "Find what" }),
+                     part("field", "with", { label: "Replace with",
+                          tip: "In Regular expression mode, $1 or \\1 is a group, ${name} a named one, $0 the whole match; \\n \\t a line end and a tab." }),
+                     part("choice", "mode", { label: "Search mode",
+                          tip: "Normal: as typed. Extended: \\n \\r \\t \\0 \\xNN \\uNNNN. Regular expression: PCRE2, ^ and $ at every line." }),
+                     part("check", "match_case", { label: "Match case" }),
+                     part("check", "whole_word", { label: "Match whole word only" }),
+                     part("check", "wrap", { label: "Wrap around" }),
+                     part("check", "backward", { label: "Backward direction" }),
+                     part("check", "in_selection", { label: "In selection (Count, Mark All, Replace All, Find All)" }),
+                     part("check", "dot_newline", { label: ". matches newline (Regular expression)" }),
+                     part("field", "folder", { label: "Folder",
+                          tip: "Where Find in Files looks: a path (~ and relative work), or empty for the active project." }),
+                     part("field", "filters", { label: "Filters",
+                          tip: "Names to search, separated by spaces or ;  -- *.bas *.md, and !test_* to leave some out. Empty is every file." }),
+                     part("check", "subfolders", { label: "In all sub-folders" }),
+                     part("check", "hidden", { label: "In hidden folders and files" }) ] },
+                 box("row", { margin: 0, spacing: u }, [
+                     part("button", "fw_next", { label: "Find Next" }),
+                     part("button", "fw_count", { label: "Count" }),
+                     part("button", "fw_mark", { label: "Mark All" }),
+                     part("button", "fw_unmark", { label: "Clear Marks" }),
+                     bare("stretch") ]),
+                 box("row", { margin: 0, spacing: u }, [
+                     part("button", "fw_all_doc", { label: "Find All in Current Document" }),
+                     part("button", "fw_all_open", { label: "Find All in All Opened Documents" }),
+                     bare("stretch") ]),
+                 box("row", { margin: 0, spacing: u }, [
+                     part("button", "fw_replace", { label: "Replace" }),
+                     part("button", "fw_replace_all", { label: "Replace All" }),
+                     part("button", "fw_replace_open", { label: "Replace All in All Opened Documents" }),
+                     bare("stretch") ]),
+                 box("row", { margin: 0, spacing: u }, [
+                     part("button", "fw_files", { label: "Find in Files" }),
+                     part("button", "fw_replace_files", { label: "Replace in Files" }),
+                     bare("stretch") ]),
+                 part("text", "fw_note", { label: "" }),
+                 bare("stretch"),
+                 box("row", { margin: 0, spacing: u }, [
+                     bare("stretch"),
+                     part("button", "fw_close", { label: "Close" }) ]) ]) ] }
+end function
+
+' THE SEARCH RESULTS PANE: a heading saying what was searched and a table of
+' hits, a row clicked to open its file at the match.
+function finds_subject()
+    return "finds"
+end function
+
+function part_finds()
+    return "find_list"
+end function
+
+function part_find_dock()
+    return "dock_find"
+end function
+
+function _find_body()
+    return box("column", { margin: 0, spacing: studio_style.unit() }, [
+        part("text", "find_title", { label: "" }),
+        show_table(studio_shell_qt.part_finds(),
+                   studio_shell_qt.finds_subject(),
+                   [ column_of("label", "Match") ]) ])
+end function
+
+function find_subject(app)
+    res = studio_ui.find_results(app)
+    out = []
+    for each row in res.rows
+        out = append(out, { label: studio_ui.find_row_label(res, row) })
+    end for
+    if count(out) = 0 then
+        if res.title = "" then
+            out = append(out, { label: "(no search yet -- Search ▸ Find… and Find All, or Find in Files)" })
+        else
+            out = append(out, { label: "(nothing found)" })
+        end if
+    end if
+    return out
+end function
+
 function new_project_window(opts, license_ids)
     u = studio_style.unit()
     return { kind: "window", name: studio_shell_qt.new_project_name(),
@@ -866,6 +976,22 @@ function shortcut_for(action)
     end if
     if action = "close-tab" then
         return "Ctrl+W"
+    end if
+    ' Notepad++'s keys, which are most editors' too.
+    if action = "find" then
+        return "Ctrl+F"
+    end if
+    if action = "replace" then
+        return "Ctrl+H"
+    end if
+    if action = "find-in-files" then
+        return "Ctrl+Shift+F"
+    end if
+    if action = "find-next" then
+        return "F3"
+    end if
+    if action = "find-prev" then
+        return "Shift+F3"
     end if
     ' Word's key for its ¶, and a SHIFTED one -- so both spellings, for the
     ' reason zoom-in has two: on a US layout Ctrl+Shift+8 is delivered as

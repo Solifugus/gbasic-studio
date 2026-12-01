@@ -86,6 +86,9 @@ writes into a project of yours unless you ask it to.
   over MCP -- in a visible window you can watch.
 - **Figures.** `gbasic-studio shoot <script> <dir>` draws book figures from a
   script, the same every time.
+- **Find and Replace** as in Notepad++: Normal, Extended (`\n`, `\t`, `\x41`)
+  and Regular expression, whole word, in selection, Mark All, Find All, and
+  Find / Replace in Files. Every replace comes back out with Ctrl+Z.
 - **Your look.** Follow the desktop, or Studio's dark theme; editor text size
   with Ctrl+wheel; invisible characters with one press (¶).
 - **Git, quietly.** Inside a repository Studio shows its status and can

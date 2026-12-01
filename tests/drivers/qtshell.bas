@@ -354,6 +354,7 @@ program main(args)
     nav = studio_ui.nav_rows(app)
     branches = qt_branch_subject(app)
     tables = studio_shell_qt.table_subject(studio_ui.table_rows(app).rows)
+    finds = studio_shell_qt.find_subject(app)
     print "  open:  " + string(ui.open(win))
 
     print "== what the window says about itself =="
@@ -446,6 +447,7 @@ program main(args)
     nav = studio_ui.nav_rows(app)
     branches = qt_branch_subject(app)
     tables = studio_shell_qt.table_subject(studio_ui.table_rows(app).rows)
+    finds = studio_shell_qt.find_subject(app)
     print "== one document, and something typed into it =="
     print "  open:  " + string(ui.open(win))
     print "  tabs:  " + string(ui.tabs(win, studio_shell_qt.part_tabs()))

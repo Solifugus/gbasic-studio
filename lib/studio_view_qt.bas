@@ -122,6 +122,12 @@ function render(win, app, notice)
 
     app = studio_view_qt.render_run(win, app)
 
+    ' THE SEARCH RESULTS, on the full redraw only: they change when a search
+    ' is pressed, never while a program runs.
+    finds = studio_shell_qt.find_subject(app)
+    z = ui.refresh(win, studio_shell_qt.part_finds())
+    z = ui.set(win, "find_title", "text", studio_ui.find_results(app).title)
+
     ' GIT IS IN THE FULL REDRAW AND NEVER IN `render_run`. Reading status
     ' spawns a process, and the poller runs sixteen times a second -- forking
     ' `git status` at that rate is a worse version of the mistake the two-entry

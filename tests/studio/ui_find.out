@@ -1,0 +1,40 @@
+== Find Next from the top, and on, and round the end ==
+  found  found at 1:1
+  found  found at 3:3
+  found  found at 3:11
+  found  found at 5:7
+  find-wrapped  found at 1:1 -- went round the end of the document
+  backward: found at 5:7 -- went round the end of the document
+  no wrap, from the end: can't find "total"
+== Count and Mark All, and In selection ==
+  count: 4 matches
+  in line 3 selected: count: 3 matches
+  marked 4 matches: [{"line":1,"column":1,"line2":1,"column2":6},{"line":3,"column":3,"line2":3,"column2":8},{"line":3,"column":11,"line2":3,"column2":16},{"line":5,"column":7,"line2":5,"column2":12}]
+== Replace: the first press finds, the second replaces and moves on ==
+  found select {"line":1,"column":1,"line2":1,"column2":6}
+  find-replaced edits [{"line":1,"column":1,"line2":1,"column2":6,"text":"sum"}] then select {"line":3,"column":3,"line2":3,"column2":8}
+  the model: sum = 0 / for each n in [1, 2, 3] /   total = total + n / end for / print total / 
+== Replace All, as one edit, in the model too ==
+  replaced 3 -- Ctrl+Z takes it back: 3 ranges
+  the model: sum = 0 / for each n in [1, 2, 3] /   sum = sum + n / end for / print sum / 
+  regex n -> k: sum = 0 / for each k in [1, 2, 3] /   sum = sum + k / end for / print sum / 
+  that regular expression does not compile -- regex: missing closing parenthesis, at character 4 of the pattern
+== Find All: the open documents, then Find in Files ==
+  4 in Search results -- Search "sum" (4 hits in 1 file)
+    calc.bas:1:1  sum = 0
+    calc.bas:3:3  sum = sum + k
+    calc.bas:3:9  sum = sum + k
+    calc.bas:5:7  print sum
+  Search "total" (2 hits in 2 files)
+    lib/more.bas:1:5  x = total_of([1])
+    lib/util.bas:1:10  function total_of(a)
+  no filter: Search "total" (3 hits in 3 files)
+== a row opens its file, the match selected ==
+  util.bas:1 select {"line":1,"column":10,"line2":1,"column2":15}, now active: util.bas
+== Replace in Files arms, then writes: the open file in its tab, the closed one on disk, its CRLF kept ==
+  Replace in Files would replace 2 in 2 files -- press it again to do it
+  find-replaced-files 2 in 2; open docs changed in their tabs: 1
+  util.bas on disk, untouched: function total_of(a)\r\n  return sum(a)\r\nend function\r\n
+  util.bas in its tab: function sum_of(a)\n  return sum(a)\nend function\n
+  more.bas on disk: x = sum_of([1])\r\n
+  a row that is not there: none

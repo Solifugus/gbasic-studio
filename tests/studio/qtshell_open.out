@@ -14,9 +14,10 @@
     1 [  README.md]
     1 [  main.bas]
 == the menus are the toolkit's own now ==
-  bar:     ["Project","File","Lesson","Settings"]
+  bar:     ["Project","File","Search","Lesson","Settings"]
   Project: ["New Project…","Open Folder","Open Samples",unknown,"Add Project File","Close Project"]
   File: ["New File","New Folder",unknown,"Rename Selected","Delete Selected",unknown,"Reload Changed Files","Close Tab",unknown,"Export as Markdown","Export as Measured Program"]
+  Search: ["Find…","Replace…","Find in Files…",unknown,"Find Next","Find Previous",unknown,"Clear Marks"]
   Lesson: ["Check Lesson","Export Student Edition"]
   Settings: ["Follow the desktop","Dark",unknown,"Bigger editor text","Smaller editor text","Reset editor text size",unknown,"Show invisible characters","Show results under sections","Show documentation comments as prose",unknown,"Reopen last session on start"]
   a separator has no caption, where an empty label would have one
@@ -30,7 +31,7 @@
   mi_text_reset: Ctrl+0
 == the furniture, asked of the WINDOW rather than of the record ==
   files:   left, tabbed with 0
-  console: bottom, tabbed with 0
+  console: bottom, tabbed with 1
   branch:  right, tabbed with 4
   results: right, tabbed with 4
   tables:  right, tabbed with 4

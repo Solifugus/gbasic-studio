@@ -1,0 +1,22 @@
+Search results share the console's dock area: bottom, tabbed with 1
+Ctrl+F in the editor: took=true, the window open: true, Find what holds the selection: [total]
+  search mode showing: Normal
+Find Next: found at 1:1, selected {"line":1,"column":1,"line2":1,"column2":6,"text":"total"}
+F3: found 3:3, selected [total] at 3
+Shift+F3: 1:1
+Count: count: 4 matches
+Mark All: marked 4 matches, 4 highlighted
+Clear Marks: 0 highlighted
+Replace All: replaced 4 -- Ctrl+Z takes it back
+  the editor: sum = 0 / for each n in [1, 2, 3] /   sum = sum + n / end for / print sum / 
+Ctrl+Z (the editor's undo): total = 0 / for each n in [1, 2, 3] /   total = total + n / end for / print total / 
+Regular expression, $1 = $3 + $2: total = 0 / for each n in [1, 2, 3] /   total = n + total / end for / print total / 
+Find in Files: 5 in Search results -- Search "total" (5 hits in 2 files)
+    calc.bas:1:1  total = 0
+    calc.bas:3:3  total = total + n
+    calc.bas:3:11  total = total + n
+    calc.bas:5:7  print total
+    src/util.bas:1:10  function total_of(a)
+a row clicked: util.bas is active, selected [total] at line 1
+Run Section from that tab: ran -> <(none)>
+Ctrl+H opens it again: true, Find what kept: [total]

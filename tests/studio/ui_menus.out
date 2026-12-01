@@ -18,6 +18,15 @@ File (file)
   --
   export-md     Export as Markdown
   export-measuredExport as Measured Program
+Search (search)
+  find          Find…
+  replace       Replace…
+  find-in-files Find in Files…
+  --
+  find-next     Find Next
+  find-prev     Find Previous
+  --
+  clear-marks   Clear Marks
 Lesson (lesson)
   check-lesson  Check Lesson
   export-studentExport Student Edition
@@ -35,7 +44,7 @@ Settings (settings)
   --
   restore-sessionReopen last session on start
 == every item has a label and a hint, and no two share a label ==
-items=24 problems=0
+items=30 problems=0
 == an item nobody declared ==
   unknown -> no-such-item
   hint    -> []

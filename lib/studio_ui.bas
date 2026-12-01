@@ -44,6 +44,7 @@ library studio_ui
     load studio_sections
     load studio_session
     load studio_kernel
+    load studio_find
     load studio_results
     load studio_projects
     load studio_projfile
@@ -2876,6 +2877,12 @@ library studio_ui
                                     "rename", "delete", "-",
                                     "reload", "close-tab", "-",
                                     "export-md", "export-measured"] })
+        ' Notepad++'s Search menu: Find and Replace open the one window (Ctrl+H
+        ' with the caret in "Replace with"), F3 and Shift+F3 search again with
+        ' the last options and no window at all.
+        out = append(out, { id: "search", label: "Search",
+                            items: ["find", "replace", "find-in-files", "-",
+                                    "find-next", "find-prev", "-", "clear-marks"] })
         out = append(out, { id: "lesson", label: "Lesson",
                             items: ["check-lesson", "export-student"] })
         ' STU-18. Only what the application actually READS is here.
@@ -2950,6 +2957,24 @@ library studio_ui
         end if
         if action = "close-tab" then
             return "Close Tab"
+        end if
+        if action = "find" then
+            return "Find…"
+        end if
+        if action = "replace" then
+            return "Replace…"
+        end if
+        if action = "find-in-files" then
+            return "Find in Files…"
+        end if
+        if action = "find-next" then
+            return "Find Next"
+        end if
+        if action = "find-prev" then
+            return "Find Previous"
+        end if
+        if action = "clear-marks" then
+            return "Clear Marks"
         end if
         if action = "theme-system" then
             return "Follow the desktop"
@@ -3124,6 +3149,24 @@ library studio_ui
         end if
         if action = "close-tab" then
             return "Close the active document's tab. Unsaved text is discarded, so press it twice — the first press arms it."
+        end if
+        if action = "find" then
+            return "Open Find and Replace, with the selected text to find. Normal, Extended (\\n, \\t, \\x41) or Regular expression."
+        end if
+        if action = "replace" then
+            return "Open Find and Replace with the caret in Replace with. Every replace is one step Ctrl+Z takes back."
+        end if
+        if action = "find-in-files" then
+            return "Open Find and Replace at the folder: search every file under it (the project when it is empty), with filters like *.bas !test_*."
+        end if
+        if action = "find-next" then
+            return "Find the next match of the last search, without the window."
+        end if
+        if action = "find-prev" then
+            return "Find the previous match of the last search, without the window."
+        end if
+        if action = "clear-marks" then
+            return "Take away the highlights Mark All put on the editor."
         end if
         ' All three say what the setting REACHES, because it is less than the
         ' word "theme" suggests: Studio's own chrome is drawn in GTK's named
@@ -3535,6 +3578,58 @@ library studio_ui
         end if
         if action = "export-exists" then
             return leaf + " is already there and Studio did not write it — rename it to export"
+        end if
+        ' ---- Find and Replace
+        if action = "find-empty" then
+            return "type something to find"
+        end if
+        if action = "find-bad-regex" then
+            return "that regular expression does not compile -- " + detail
+        end if
+        if action = "find-none" then
+            return "can't find \"" + detail + "\""
+        end if
+        if action = "found" then
+            return "found at " + detail
+        end if
+        if action = "find-wrapped" then
+            return "found at " + detail + " -- went round the end of the document"
+        end if
+        if action = "find-count" then
+            return "count: " + detail + " match" + studio_ui._plural_es(detail)
+        end if
+        if action = "find-marked" then
+            return "marked " + detail + " match" + studio_ui._plural_es(detail)
+        end if
+        if action = "find-unmarked" then
+            return "marks cleared"
+        end if
+        if action = "find-replaced" then
+            return "replaced " + detail + " -- Ctrl+Z takes it back"
+        end if
+        if action = "find-replaced-open" then
+            return "replaced " + detail + " open documents -- each one's Ctrl+Z takes it back; save to keep it"
+        end if
+        if action = "find-all" then
+            return detail + " in Search results"
+        end if
+        if action = "find-all-capped" then
+            return detail + " in Search results -- the search stopped at " + studio_find.file_cap() + " files; narrow the folder or the filters"
+        end if
+        if action = "find-no-folder" then
+            return "say which folder to search, or open a project"
+        end if
+        if action = "find-folder-missing" then
+            return detail + " is not there"
+        end if
+        if action = "find-armed-files" then
+            return "Replace in Files would replace " + detail + " files -- press it again to do it"
+        end if
+        if action = "find-replaced-files" then
+            return "replaced " + detail + " files; open files were changed in their tabs, unsaved"
+        end if
+        if action = "find-opened" then
+            return detail
         end if
         ' ---- live mode
         if action = "live-on" then
@@ -5082,6 +5177,494 @@ library studio_ui
         end if
         app.exec = ex
         return { app: app, action: "forced", detail: ex.sid, active: studio_session.is_active(ex.session) }
+    end function
+
+    ' ---- Find and Replace ---------------------------------------------------
+    '
+    ' What each press in the Find window MEANS (the engine is `studio_find`).
+    ' The editor's selection comes in as 1-based caret positions -- what
+    ' `ui.selection` and `ui.caret` answer -- and goes out the same way, so the
+    ' adapter selects (`ui.select_text`), replaces as ONE undoable step
+    ' (`ui.replace_text`) and highlights (`ui.highlight_text`) with no
+    ' arithmetic of its own. The model is edited in step, as a step break's
+    ' insert is: the redraw then finds the editor already holding the model's
+    ' text and writes nothing, which is what keeps Ctrl+Z working.
+
+    ' The options last used, or Notepad++'s defaults. Kept on the app, in
+    ' memory: a search is about this sitting.
+    function find_options(app)
+        o = app["find_opts"]
+        if is_unknown(o) then
+            return studio_find.default_options()
+        end if
+        return o
+    end function
+
+    function set_find_options(app, o)
+        app.find_opts = o
+        return app
+    end function
+
+    ' The options as the window's form holds them: the same record, with the
+    ' mode as the words the drop-down SHOWS rather than its id, since a
+    ' `choice` holds the text it displays.
+    function find_form(o)
+        f = o
+        f.mode = studio_find.mode_label(o.mode)
+        return f
+    end function
+
+    function find_from_form(f)
+        o = studio_find.default_options()
+        for each k in keys(o)
+            if has(f, k) then
+                o[k] = f[k]
+            end if
+        end for
+        for each m in studio_find.modes()
+            if studio_find.mode_label(m) = f.mode then
+                o.mode = m
+            end if
+        end for
+        return o
+    end function
+
+    ' A selection { line, column, line2, column2 } (or a caret, line2/column2
+    ' absent) as codepoint offsets { start, end } in `text`.
+    function _sel_offsets(text, sel)
+        starts = studio_find.line_starts(text)
+        if sel = nothing then
+            return { start: 0, end: 0 }
+        end if
+        a = studio_ui._off(starts, sel.line, sel.column)
+        b = a
+        if has(sel, "line2") then
+            b = studio_ui._off(starts, sel.line2, sel.column2)
+        end if
+        if b < a then
+            t = a
+            a = b
+            b = t
+        end if
+        return { start: a, end: b }
+    end function
+
+    function _off(starts, line, column)
+        li = line - 1
+        if li < 0 then
+            li = 0
+        end if
+        if li >= count(starts) then
+            li = count(starts) - 1
+        end if
+        return starts[li] + column - 1
+    end function
+
+    function _plural_es(n)
+        if n = "1" then
+            return ""
+        end if
+        return "es"
+    end function
+
+    function _range(m)
+        return { line: m.line, column: m.column, line2: m.line2, column2: m.column2 }
+    end function
+
+    ' The active document and the compiled search, or a refusal by name.
+    function _find_setup(app, o)
+        doc = studio_docs.active_doc(app.dm)
+        if doc = nothing then
+            return { ok: false, why: "none", detail: "" }
+        end if
+        c = studio_find.compile(o)
+        if not c.ok then
+            return { ok: false, why: c.why, detail: c.detail }
+        end if
+        return { ok: true, doc: doc, re: c.re, why: "", detail: "" }
+    end function
+
+    function _find_refused(app, f)
+        return { app: app, action: f.why, detail: f.detail, select: nothing,
+                 edits: [], highlight: nothing }
+    end function
+
+    ' `within` for In selection: the selection itself, or the whole text when
+    ' the box is off or nothing is selected (Notepad++ greys the box out then;
+    ' here it simply means the whole document).
+    function _within(o, text, sel)
+        if not o.in_selection then
+            return nothing
+        end if
+        w = studio_ui._sel_offsets(text, sel)
+        if w.start = w["end"] then
+            return nothing
+        end if
+        return w
+    end function
+
+    ' Find Next (or previous, with `backward`). Answers `select`, the range to
+    ' show, or a refusal: `find-none` when there is no match, `find-wrapped`
+    ' when it went round the end to find one.
+    function find_next(app, o, sel)
+        app = studio_ui.set_find_options(app, o)
+        f = studio_ui._find_setup(app, o)
+        if not f.ok then
+            return studio_ui._find_refused(app, f)
+        end if
+        all = studio_find.matches(f.doc.content, f.re, nothing)
+        here = studio_ui._sel_offsets(f.doc.content, sel)
+        n = studio_find.next_match(all, here, o.backward, o.wrap)
+        if not n.found then
+            return { app: app, action: "find-none", detail: o.what, select: nothing,
+                     edits: [], highlight: nothing }
+        end if
+        act = "found"
+        if n.wrapped then
+            act = "find-wrapped"
+        end if
+        return { app: app, action: act, detail: n.match.line + ":" + n.match.column,
+                 select: studio_ui._range(n.match), edits: [], highlight: nothing }
+    end function
+
+    ' Count, in the document or the selection.
+    function find_count(app, o, sel)
+        app = studio_ui.set_find_options(app, o)
+        f = studio_ui._find_setup(app, o)
+        if not f.ok then
+            return studio_ui._find_refused(app, f)
+        end if
+        all = studio_find.matches(f.doc.content, f.re, studio_ui._within(o, f.doc.content, sel))
+        return { app: app, action: "find-count", detail: string(count(all)), select: nothing,
+                 edits: [], highlight: nothing }
+    end function
+
+    ' Mark All: every match highlighted, nothing selected or changed.
+    function mark_all(app, o, sel)
+        app = studio_ui.set_find_options(app, o)
+        f = studio_ui._find_setup(app, o)
+        if not f.ok then
+            return studio_ui._find_refused(app, f)
+        end if
+        all = studio_find.matches(f.doc.content, f.re, studio_ui._within(o, f.doc.content, sel))
+        ranges = []
+        for each m in all
+            ranges = append(ranges, studio_ui._range(m))
+        end for
+        return { app: app, action: "find-marked", detail: string(count(all)), select: nothing,
+                 edits: [], highlight: ranges }
+    end function
+
+    function clear_marks(app)
+        return { app: app, action: "find-unmarked", detail: "", select: nothing,
+                 edits: [], highlight: [] }
+    end function
+
+    ' Replace: when the selection IS a match, replace it and go on to the next;
+    ' otherwise find the next one first, as Notepad++ does -- a Replace that
+    ' changed text nobody had been shown would be a guess.
+    function replace_one(app, o, sel)
+        app = studio_ui.set_find_options(app, o)
+        f = studio_ui._find_setup(app, o)
+        if not f.ok then
+            return studio_ui._find_refused(app, f)
+        end if
+        text = f.doc.content
+        here = studio_ui._sel_offsets(text, sel)
+        all = studio_find.matches(text, f.re, nothing)
+        hit = nothing
+        for each m in all
+            if m.start = here.start and m.start + m.length = here["end"] then
+                hit = m
+            end if
+        end for
+        if hit = nothing then
+            return studio_ui.find_next(app, o, sel)
+        end if
+        r = studio_find.expand(o, hit)
+        ed = { line: hit.line, column: hit.column, line2: hit.line2, column2: hit.column2, text: r }
+        after = mid(text, 0, hit.start) + r + mid(text, hit.start + hit.length, len(text) - hit.start - hit.length)
+        app = studio.edit_document(app, f.doc.id, after)
+        ' The next match, in the text as it is now, from just after what was
+        ' put in.
+        at = hit.start + len(r)
+        all2 = studio_find.matches(after, f.re, nothing)
+        n = studio_find.next_match(all2, { start: at, end: at }, o.backward, o.wrap)
+        nx = nothing
+        if n.found then
+            nx = studio_ui._range(n.match)
+        end if
+        return { app: app, action: "find-replaced", detail: "1", select: nx,
+                 edits: [ed], highlight: nothing }
+    end function
+
+    ' Replace All, in the document or the selection: ONE undoable edit.
+    function replace_all_doc(app, o, sel)
+        app = studio_ui.set_find_options(app, o)
+        f = studio_ui._find_setup(app, o)
+        if not f.ok then
+            return studio_ui._find_refused(app, f)
+        end if
+        r = studio_find.replace_all(f.doc.content, o, f.re, studio_ui._within(o, f.doc.content, sel))
+        if r.count > 0 then
+            app = studio.edit_document(app, f.doc.id, r.text)
+        end if
+        return { app: app, action: "find-replaced", detail: string(r.count), select: nothing,
+                 edits: r.edits, highlight: nothing }
+    end function
+
+    ' Replace All in All Opened Documents. `docs` answers, per document, the
+    ' edits its editor applies as one undoable step each.
+    function replace_all_open(app, o)
+        app = studio_ui.set_find_options(app, o)
+        c = studio_find.compile(o)
+        if not c.ok then
+            return { app: app, action: c.why, detail: c.detail, docs: [] }
+        end if
+        total = 0
+        files = 0
+        per = []
+        for each d in app.dm.docs
+            r = studio_find.replace_all(d.content, o, c.re, nothing)
+            if r.count > 0 then
+                app = studio.edit_document(app, d.id, r.text)
+                total = total + r.count
+                files = files + 1
+                per = append(per, { doc_id: d.id, edits: r.edits })
+            end if
+        end for
+        return { app: app, action: "find-replaced-open", detail: total + " in " + files, docs: per }
+    end function
+
+    ' ---- Find All: the Search results pane ----
+
+    ' The pane's rows: a heading per search, then a row a match. Kept on the
+    ' app; a new search replaces the last (Notepad++ stacks them; one is what
+    ' a pane this size can show).
+    function find_results(app)
+        r = app["find_results"]
+        if is_unknown(r) then
+            return { title: "", rows: [], base: "" }
+        end if
+        return r
+    end function
+
+    function _set_results(app, title, rows, base)
+        app.find_results = { title: title, rows: rows, base: base }
+        return app
+    end function
+
+    ' One row as the pane shows it: where, relative to the folder searched or
+    ' the active project, and the line.
+    function find_row_label(res, row)
+        p = row.path
+        if res.base != "" and left(p, len(res.base) + 1) = res.base + "/" then
+            p = mid(p, len(res.base) + 1, len(p) - len(res.base) - 1)
+        end if
+        return p + ":" + row.line + ":" + row.column + "  " + trim(row.text)
+    end function
+
+    function _summary(o, n, files)
+        f = "files"
+        if files = 1 then
+            f = "file"
+        end if
+        h = "hits"
+        if n = 1 then
+            h = "hit"
+        end if
+        return "Search \"" + o.what + "\" (" + n + " " + h + " in " + files + " " + f + ")"
+    end function
+
+    ' Find All in Current Document.
+    function find_all_doc(app, o, sel)
+        app = studio_ui.set_find_options(app, o)
+        f = studio_ui._find_setup(app, o)
+        if not f.ok then
+            return { app: app, action: f.why, detail: f.detail }
+        end if
+        all = studio_find.matches(f.doc.content, f.re, studio_ui._within(o, f.doc.content, sel))
+        rows = studio_find.hits_in(f.doc.path, f.doc.id, f.doc.content, all)
+        files = 0
+        if count(rows) > 0 then
+            files = 1
+        end if
+        app = studio_ui._set_results(app, studio_ui._summary(o, count(rows), files), rows,
+                                     studio_ui.active_project_path(app))
+        return { app: app, action: "find-all", detail: string(count(rows)) }
+    end function
+
+    ' Find All in All Opened Documents -- the buffers, unsaved text included.
+    function find_all_open(app, o)
+        app = studio_ui.set_find_options(app, o)
+        c = studio_find.compile(o)
+        if not c.ok then
+            return { app: app, action: c.why, detail: c.detail }
+        end if
+        rows = []
+        files = 0
+        for each d in app.dm.docs
+            all = studio_find.matches(d.content, c.re, nothing)
+            if count(all) > 0 then
+                files = files + 1
+                for each h in studio_find.hits_in(d.path, d.id, d.content, all)
+                    rows = append(rows, h)
+                end for
+            end if
+        end for
+        app = studio_ui._set_results(app, studio_ui._summary(o, count(rows), files), rows,
+                                     studio_ui.active_project_path(app))
+        return { app: app, action: "find-all", detail: string(count(rows)) }
+    end function
+
+    ' The folder Find in Files searches: as typed (~ and relative work, as in
+    ' Open Folder), else the active project.
+    function _find_folder(app, o)
+        if trim(o.folder) = "" then
+            return studio_ui.active_project_path(app)
+        end if
+        return studio_ui.expand_path(trim(o.folder), studio_ui.home_dir(), studio_ui.launch_dir())
+    end function
+
+    ' A file's text as Find in Files sees it: the OPEN buffer when the file is
+    ' open (that is what the person is looking at, saved or not), else disk.
+    function _search_text(app, path)
+        id = studio_docs.find_open(app.dm, path)
+        if id != "" then
+            d = studio_docs.doc_by_id(app.dm, id)
+            if d != nothing then
+                return { text: d.content, doc_id: id }
+            end if
+        end if
+        return { text: studio_find.file_text(path), doc_id: "" }
+    end function
+
+    ' Find in Files.
+    function find_in_files(app, o)
+        app = studio_ui.set_find_options(app, o)
+        c = studio_find.compile(o)
+        if not c.ok then
+            return { app: app, action: c.why, detail: c.detail }
+        end if
+        folder = studio_ui._find_folder(app, o)
+        if folder = "" then
+            return { app: app, action: "find-no-folder", detail: "" }
+        end if
+        fd{dir} = folder
+        if not exists(fd) then
+            return { app: app, action: "find-folder-missing", detail: folder }
+        end if
+        walk = studio_find.files_under(folder, o)
+        rows = []
+        files = 0
+        for each path in walk.files
+            st = studio_ui._search_text(app, path)
+            if st.text != nothing then
+                all = studio_find.matches(st.text, c.re, nothing)
+                if count(all) > 0 then
+                    files = files + 1
+                    for each h in studio_find.hits_in(path, st.doc_id, st.text, all)
+                        rows = append(rows, h)
+                    end for
+                end if
+            end if
+        end for
+        title = studio_ui._summary(o, count(rows), files)
+        if walk.capped then
+            title = title + " -- stopped after " + studio_find.file_cap() + " files"
+        end if
+        app = studio_ui._set_results(app, title, rows, folder)
+        act = "find-all"
+        if walk.capped then
+            act = "find-all-capped"
+        end if
+        return { app: app, action: act, detail: string(count(rows)) }
+    end function
+
+    ' Replace in Files. It writes files that may not be open, so it ARMS first
+    ' -- the first press counts and says what it would change, the second,
+    ' with nothing about the search changed, does it -- the rule Delete and
+    ' Close already follow. An open file is replaced in its BUFFER (undoable,
+    ' and saved by the person, like any edit); a file open with unsaved edits
+    ' is changed there too, never written under them. Line ends are kept.
+    function replace_in_files(app, o, armed)
+        app = studio_ui.set_find_options(app, o)
+        c = studio_find.compile(o)
+        if not c.ok then
+            return { app: app, action: c.why, detail: c.detail, armed: "", docs: [] }
+        end if
+        folder = studio_ui._find_folder(app, o)
+        if folder = "" then
+            return { app: app, action: "find-no-folder", detail: "", armed: "", docs: [] }
+        end if
+        fd{dir} = folder
+        if not exists(fd) then
+            return { app: app, action: "find-folder-missing", detail: folder, armed: "", docs: [] }
+        end if
+        walk = studio_find.files_under(folder, o)
+        plan = []
+        total = 0
+        for each path in walk.files
+            st = studio_ui._search_text(app, path)
+            if st.text != nothing then
+                r = studio_find.replace_all(st.text, o, c.re, nothing)
+                if r.count > 0 then
+                    total = total + r.count
+                    plan = append(plan, { path: path, doc_id: st.doc_id, r: r })
+                end if
+            end if
+        end for
+        if count(plan) = 0 then
+            return { app: app, action: "find-none", detail: o.what, armed: "", docs: [] }
+        end if
+        key = string(studio_model.text_hash(json_encode(o) + folder + ":" + total + ":" + count(plan)))
+        if armed != key then
+            return { app: app, action: "find-armed-files", detail: total + " in " + count(plan),
+                     armed: key, docs: [] }
+        end if
+        per = []
+        written = 0
+        for each p in plan
+            if p.doc_id != "" then
+                app = studio.edit_document(app, p.doc_id, p.r.text)
+                per = append(per, { doc_id: p.doc_id, edits: p.r.edits })
+            else
+                f{file} = p.path
+                raw = read(f)
+                out = p.r.text
+                if contains(raw, "\r\n") then
+                    out = replace(out, "\n", "\r\n")
+                end if
+                persist.write_text_atomic(p.path, out)
+                written = written + 1
+            end if
+        end for
+        return { app: app, action: "find-replaced-files",
+                 detail: total + " in " + count(plan), armed: "", docs: per }
+    end function
+
+    ' A row of the pane, opened: the file (as a tab, if it is not one) and the
+    ' match selected. Answers `select` and the document it is in.
+    function open_find_row(app, index)
+        res = studio_ui.find_results(app)
+        if index < 0 or index >= count(res.rows) then
+            return { app: app, action: "none", detail: "", select: nothing, doc_id: "" }
+        end if
+        row = res.rows[index]
+        id = studio_docs.find_open(app.dm, row.path)
+        if id = "" then
+            ws = app.model.workspace
+            pid = ""
+            if ws != nothing then
+                pid = ws.active_project
+            end if
+            o = studio.open_file(app, pid, row.path)
+            app = o.app
+            id = o.id
+        end if
+        app.dm = studio_docs.set_active(app.dm, id)
+        return { app: app, action: "find-opened", detail: studio_ui._leaf(row.path) + ":" + row.line,
+                 select: studio_ui._range(row), doc_id: id }
     end function
 
     ' ---- live mode ----------------------------------------------------------

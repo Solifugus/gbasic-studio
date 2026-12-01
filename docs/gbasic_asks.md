@@ -73,6 +73,14 @@ The ASKING table block is built and NOT used, for the reason below.
   an export a window at a time. With the id, the editor's table can fetch as
   it scrolls, which is the last part of the user's table design.
 
+## Queued -- which tabbed dock is in front (2026-12-01)
+
+- **`ui.dock` cannot say which of two TABBED docks is in front**: it answers
+  `visible: true` for both (measured on the console and Search results).
+  Studio raises Search results after a Find All and the console on Run, and
+  no tier can assert either. A `current` (or a `visible` that is false for a
+  tab behind another) would let it.
+
 ## Landed upstream 2026-11-28/29 -- waiting for Matthew's word before Studio moves
 
 Seen on gBASIC HEAD 29272d32, NOT yet adopted (the rule: Matthew says a piece

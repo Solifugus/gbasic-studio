@@ -23,6 +23,12 @@ The release is cut when that gBASIC is published.
   figures. Editor text size, and a one-press toggle for invisible characters.
 - Line endings and paths are kept as they are on disk, on Linux and Windows.
 
+- Find and Replace with Notepad++'s options: Normal, Extended and Regular
+  expression modes, whole word, match case, wrap, backward, in selection;
+  Count, Mark All, Find All, Replace All (one Ctrl+Z each), across open
+  documents too, and Find / Replace in Files with filters. Results in a
+  Search results pane; Ctrl+F, Ctrl+H, Ctrl+Shift+F, F3, Shift+F3.
+
 ### Running code
 
 - Sections: run the one the cursor is in; Studio replays what it depends on,

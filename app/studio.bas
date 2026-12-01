@@ -839,6 +839,259 @@ function qt_snip_shown()
     return out
 end function
 
+' ---- Find and Replace -------------------------------------------------------
+'
+' Every press is one `studio_ui` call over the options the form holds and the
+' editor's selection; what comes back is applied here and nowhere else:
+' `edits` through `ui.replace_text` (one undoable step), `select` through
+' `ui.select_text`, `highlight` through `ui.highlight_text`. The model was
+' edited in step, so the redraw after finds the editor already holding it.
+
+function qt_find_open()
+    if G.findwin = nothing then
+        return false
+    end if
+    return ui.is_open(G.findwin)
+end function
+
+' The options: off the form while the window is open, else the last used.
+function qt_find_opts()
+    if qt_find_open() then
+        return studio_ui.find_from_form(ui.subject(G.findwin, studio_shell_qt.find_form_subject()))
+    end if
+    return studio_ui.find_options(G.app)
+end function
+
+function qt_find_editor()
+    doc = studio_docs.active_doc(G.app.dm)
+    if doc = nothing then
+        return ""
+    end if
+    return studio_shell_qt.part_editor(doc.id)
+end function
+
+' The editor's selection, or its caret, as 1-based caret positions.
+function qt_find_sel()
+    ed = qt_find_editor()
+    if ed = "" then
+        return nothing
+    end if
+    s = ui.selection(G.win, ed)
+    if not is_unknown(s) then
+        return { line: s.line, column: s.column, line2: s.line2, column2: s.column2 }
+    end if
+    c = ui.caret(G.win, ed)
+    return { line: c.line, column: c.column }
+end function
+
+' Put what a press answered into the editor, the note and the status line.
+function qt_find_apply(r)
+    ed = qt_find_editor()
+    if ed != "" then
+        if count(r.edits) > 0 then
+            z = ui.replace_text(G.win, ed, r.edits)
+        end if
+        if r.highlight != nothing then
+            z = ui.highlight_text(G.win, ed, r.highlight)
+        end if
+    end if
+    z = qt_find_note(r)
+    z = qt_took(r)
+    if ed != "" and r.select != nothing then
+        z = ui.select_text(G.win, ed, r.select.line, r.select.column, r.select.line2, r.select.column2)
+        G.app = qt_sync_caret(G.app)
+    end if
+    return nothing
+end function
+
+' Edits for several documents at once (Replace All in All Opened Documents,
+' Replace in Files): each editor that is in a tab gets its own undoable step.
+function qt_find_apply_docs(r)
+    shown = []
+    for each t in studio_ui.tab_rows(G.app)
+        shown = append(shown, t.doc_id)
+    end for
+    for each d in r.docs
+        if contains(shown, d.doc_id) then
+            z = ui.replace_text(G.win, studio_shell_qt.part_editor(d.doc_id), d.edits)
+        end if
+    end for
+    z = qt_find_note(r)
+    return qt_took(r)
+end function
+
+' A Find All's rows are in the pane, so the pane comes forward.
+function qt_find_results(r)
+    z = qt_find_note(r)
+    z = qt_took(r)
+    return ui.invoke(G.win, studio_shell_qt.part_find_dock(), "raise")
+end function
+
+function qt_find_note(r)
+    if qt_find_open() then
+        z = ui.set(G.findwin, "fw_note", "text", studio_ui.action_notice(r.action, r.detail))
+    end if
+    return nothing
+end function
+
+' Open the window -- or bring the open one forward -- with the selected text
+' to find when it is one line, as Notepad++ does, and the caret in `focus`.
+function qt_find_show(focus)
+    o = studio_ui.find_options(G.app)
+    ed = qt_find_editor()
+    if ed != "" then
+        s = ui.selection(G.win, ed)
+        if not is_unknown(s) then
+            if s.line = s.line2 and s.text != "" then
+                o.what = s.text
+            end if
+        end if
+    end if
+    if not qt_find_open() then
+        ' THE SUBJECT IS BOUND OUT OF THIS FRAME, by the name the record
+        ' declares, as New Project's is.
+        fopts = studio_ui.find_form(o)
+        w = studio_shell_qt.find_window()
+        w = qt_on(w, "fw_next", "pressed", on_qt_fw_next)
+        w = qt_on(w, "fw_count", "pressed", on_qt_fw_count)
+        w = qt_on(w, "fw_mark", "pressed", on_qt_fw_mark)
+        w = qt_on(w, "fw_unmark", "pressed", on_qt_clear_marks)
+        w = qt_on(w, "fw_all_doc", "pressed", on_qt_fw_all_doc)
+        w = qt_on(w, "fw_all_open", "pressed", on_qt_fw_all_open)
+        w = qt_on(w, "fw_replace", "pressed", on_qt_fw_replace)
+        w = qt_on(w, "fw_replace_all", "pressed", on_qt_fw_replace_all)
+        w = qt_on(w, "fw_replace_open", "pressed", on_qt_fw_replace_open)
+        w = qt_on(w, "fw_files", "pressed", on_qt_fw_files)
+        w = qt_on(w, "fw_replace_files", "pressed", on_qt_fw_replace_files)
+        w = qt_on(w, "fw_close", "pressed", on_qt_fw_close)
+        G.findwin = w
+        z = ui.open(G.findwin)
+        labels = []
+        for each m in studio_find.modes()
+            labels = append(labels, studio_find.mode_label(m))
+        end for
+        z = ui.options(G.findwin, "mode", labels)
+        z = ui.write(G.findwin, "mode", studio_find.mode_label(o.mode))
+    else
+        z = ui.write(G.findwin, "what", o.what)
+    end if
+    G.find_armed = ""
+    z = ui.invoke(G.findwin, focus, "focus")
+    return nothing
+end function
+
+function on_qt_find()
+    return qt_find_show("what")
+end function
+
+function on_qt_replace()
+    return qt_find_show("with")
+end function
+
+function on_qt_find_in_files()
+    return qt_find_show("folder")
+end function
+
+' F3 and Shift+F3: the last search again, no window needed -- and the window
+' when there has been no search, since there is nothing to repeat.
+function qt_find_again(backward)
+    o = qt_find_opts()
+    if o.what = "" then
+        return qt_find_show("what")
+    end if
+    o.backward = backward
+    r = studio_ui.find_next(G.app, o, qt_find_sel())
+    return qt_find_apply(r)
+end function
+
+function on_qt_find_next()
+    return qt_find_again(false)
+end function
+
+function on_qt_find_prev()
+    return qt_find_again(true)
+end function
+
+function on_qt_clear_marks()
+    return qt_find_apply(studio_ui.clear_marks(G.app))
+end function
+
+function on_qt_fw_next()
+    return qt_find_apply(studio_ui.find_next(G.app, qt_find_opts(), qt_find_sel()))
+end function
+
+function on_qt_fw_count()
+    return qt_find_apply(studio_ui.find_count(G.app, qt_find_opts(), qt_find_sel()))
+end function
+
+function on_qt_fw_mark()
+    return qt_find_apply(studio_ui.mark_all(G.app, qt_find_opts(), qt_find_sel()))
+end function
+
+function on_qt_fw_replace()
+    return qt_find_apply(studio_ui.replace_one(G.app, qt_find_opts(), qt_find_sel()))
+end function
+
+function on_qt_fw_replace_all()
+    return qt_find_apply(studio_ui.replace_all_doc(G.app, qt_find_opts(), qt_find_sel()))
+end function
+
+function on_qt_fw_replace_open()
+    return qt_find_apply_docs(studio_ui.replace_all_open(G.app, qt_find_opts()))
+end function
+
+function on_qt_fw_all_doc()
+    r = studio_ui.find_all_doc(G.app, qt_find_opts(), qt_find_sel())
+    return qt_find_results(r)
+end function
+
+function on_qt_fw_all_open()
+    r = studio_ui.find_all_open(G.app, qt_find_opts())
+    return qt_find_results(r)
+end function
+
+function on_qt_fw_files()
+    r = studio_ui.find_in_files(G.app, qt_find_opts())
+    return qt_find_results(r)
+end function
+
+' Armed by the first press, done by the second -- with nothing about the
+' search changed between them, which the key `replace_in_files` mints checks.
+function on_qt_fw_replace_files()
+    r = studio_ui.replace_in_files(G.app, qt_find_opts(), G.find_armed)
+    G.find_armed = r.armed
+    return qt_find_apply_docs(r)
+end function
+
+function on_qt_fw_close()
+    return ui.close(G.findwin)
+end function
+
+' A row of the Search results pane: its file opened, the match selected. The
+' selection is let go afterwards, as the Tables pane's is, so the same row
+' can be clicked again.
+function on_qt_find_row()
+    if G.redrawing then
+        return nothing
+    end if
+    idx = ui.selected(G.win, studio_shell_qt.part_finds())
+    if is_unknown(idx) then
+        return nothing
+    end if
+    r = studio_ui.open_find_row(G.app, idx)
+    z = qt_took(r)
+    if r.select != nothing then
+        ed = studio_shell_qt.part_editor(r.doc_id)
+        z = ui.select_text(G.win, ed, r.select.line, r.select.column, r.select.line2, r.select.column2)
+        z = ui.invoke(G.win, ed, "focus")
+        G.app = qt_sync_caret(G.app)
+    end if
+    G.redrawing = true
+    z = ui.select(G.win, studio_shell_qt.part_finds(), unknown)
+    G.redrawing = false
+    return nothing
+end function
+
 ' ---- STU-17: Schema… --------------------------------------------------------
 '
 ' A BLOCKING catalog read with a timeout, refused by name before a window
@@ -1999,12 +2252,19 @@ function on_qt_run()
     end if
     r = studio_ui.run_section(G.app, at.line0, at.column0)
     G.polling = r.active
+    z = qt_console_forward()
     return qt_took(r)
+end function
+
+' A run's output is in the console, which may be behind Search results.
+function qt_console_forward()
+    return ui.invoke(G.win, studio_shell_qt.part_console_dock(), "raise")
 end function
 
 function on_qt_run_all()
     r = studio_ui.run_all(G.app)
     G.polling = r.active
+    z = qt_console_forward()
     return qt_took(r)
 end function
 
@@ -2439,6 +2699,13 @@ function qt_wire(win)
     win = qt_on(win, qt_item("delete"), "pressed", on_qt_delete)
     win = qt_on(win, qt_item("reload"), "pressed", on_qt_reload)
     win = qt_on(win, qt_item("close-tab"), "pressed", on_qt_close_tab)
+    win = qt_on(win, qt_item("find"), "pressed", on_qt_find)
+    win = qt_on(win, qt_item("replace"), "pressed", on_qt_replace)
+    win = qt_on(win, qt_item("find-in-files"), "pressed", on_qt_find_in_files)
+    win = qt_on(win, qt_item("find-next"), "pressed", on_qt_find_next)
+    win = qt_on(win, qt_item("find-prev"), "pressed", on_qt_find_prev)
+    win = qt_on(win, qt_item("clear-marks"), "pressed", on_qt_clear_marks)
+    win = qt_on(win, studio_shell_qt.part_finds(), "chosen", on_qt_find_row)
     win = qt_on(win, qt_item("theme-system"), "pressed", on_qt_theme_system)
     win = qt_on(win, qt_item("theme-dark"), "pressed", on_qt_theme_dark)
     win = qt_on(win, qt_item("text-bigger"), "pressed", on_qt_text_bigger)
@@ -2493,6 +2760,7 @@ program main(args)
     load studio_session
     load studio_sql
     load studio_schema
+    load studio_find
     load studio_branches
     load studio_overlays
     load studio_drafts
@@ -2567,6 +2835,7 @@ program main(args)
           snipwin: nothing, snip_rows: [],
           ' The schema window, its tables, and the picked table's columns.
           schemawin: nothing, schema_tables: [], schema_columns: [],
+          findwin: nothing, find_armed: "",
           ' Wheel turn not yet spent as a zoom step -- see `on_qt_editor_wheel`.
           wheel_acc: 0,
           ' Ticks left before the console's first-layout height cap comes off
@@ -2675,6 +2944,7 @@ program main(args)
     end for
     ' And the Tables pane's, for the same reason.
     tables = studio_shell_qt.table_subject(studio_ui.table_rows(G.app).rows)
+    finds = studio_shell_qt.find_subject(G.app)
     ' THEMED BEFORE IT OPENS. `qt.theme` needs no display and is remembered
     ' until there is a QApplication to put it on, which is upstream's stated
     ' reason for that design: refusing until a window existed would make the
@@ -3355,6 +3625,83 @@ program main(args)
         print "  sections: " + qt_section_list()
         z = ui.gutter_press(win, ed, 5)
         print "margin pressed inside the loop: " + G.last_action + " -- " + ui.read(win, studio_shell_qt.part_status(), "text")
+        z = ui.close(win)
+        return nothing
+    end if
+
+    if mode = "find" then
+        ' FIND AND REPLACE, pressed for real: the keys from inside the editor
+        ' (the editor must not eat them), the window's buttons, the editor's
+        ' own undo after a Replace All, and the Search results pane. What
+        ' each press MEANS is `ui_find`'s.
+        rows = studio_ui.nav_rows(G.app)
+        ro = studio_ui.activate_row(G.app, rows, studio_qt_row_index(rows, "file", "calc.bas"))
+        G.app = ro.app
+        z = qt_redraw()
+        doc = studio_docs.active_doc(G.app.dm)
+        ed = studio_shell_qt.part_editor(doc.id)
+        ' WHICH of two tabbed docks is in front cannot be read back: `ui.dock`
+        ' answers `visible: true` for both (measured). So the raises that bring
+        ' the pane and the console forward are made and not asserted here.
+        print "Search results share the console's dock area: " + ui.dock(win, studio_shell_qt.part_find_dock()).area + ", tabbed with " + ui.dock(win, studio_shell_qt.part_find_dock()).tabbed_with
+        z = ui.select_text(win, ed, 1, 1, 1, 6)
+        took = ui.key(win, ed, "Ctrl+F")
+        print "Ctrl+F in the editor: took=" + string(took) + ", the window open: " + string(qt_find_open()) + ", Find what holds the selection: [" + ui.read(G.findwin, "what", "text") + "]"
+        print "  search mode showing: " + ui.read(G.findwin, "mode", "text")
+        z = ui.set(G.findwin, "whole_word", "checked", true)
+        z = ui.caret_to(win, ed, 1, 1)
+        z = ui.invoke(G.findwin, "fw_next", "press")
+        print "Find Next: " + ui.read(G.findwin, "fw_note", "text") + ", selected " + json_encode(ui.selection(win, ed))
+        took = ui.key(win, ed, "F3")
+        print "F3: " + G.last_action + " " + G.last_detail + ", selected [" + ui.selection(win, ed).text + "] at " + ui.selection(win, ed).line
+        took = ui.key(win, ed, "Shift+F3")
+        print "Shift+F3: " + G.last_detail
+        z = ui.invoke(G.findwin, "fw_count", "press")
+        print "Count: " + ui.read(G.findwin, "fw_note", "text")
+        z = ui.invoke(G.findwin, "fw_mark", "press")
+        print "Mark All: " + ui.read(G.findwin, "fw_note", "text") + ", " + count(ui.highlights(win, ed)) + " highlighted"
+        z = ui.invoke(G.findwin, "fw_unmark", "press")
+        print "Clear Marks: " + count(ui.highlights(win, ed)) + " highlighted"
+        z = ui.write(G.findwin, "with", "sum")
+        z = ui.invoke(G.findwin, "fw_replace_all", "press")
+        print "Replace All: " + ui.read(G.findwin, "fw_note", "text")
+        print "  the editor: " + replace(ui.read(win, ed, "text"), chr(10), " / ")
+        z = ui.invoke(win, ed, "undo")
+        G.app = qt_sync_buffer(G.app)
+        print "Ctrl+Z (the editor's undo): " + replace(ui.read(win, ed, "text"), chr(10), " / ")
+        z = ui.write(G.findwin, "mode", studio_find.mode_label("regex"))
+        z = ui.write(G.findwin, "what", "(\\w+) = (\\w+) \\+ (\\w+)")
+        z = ui.write(G.findwin, "with", "$1 = $3 + $2")
+        z = ui.set(G.findwin, "whole_word", "checked", false)
+        z = ui.invoke(G.findwin, "fw_replace_all", "press")
+        print "Regular expression, $1 = $3 + $2: " + replace(ui.read(win, ed, "text"), chr(10), " / ")
+        z = ui.invoke(win, ed, "undo")
+        G.app = qt_sync_buffer(G.app)
+        z = ui.write(G.findwin, "mode", studio_find.mode_label("normal"))
+        z = ui.write(G.findwin, "what", "total")
+        z = ui.write(G.findwin, "folder", args[2])
+        z = ui.write(G.findwin, "filters", "*.bas")
+        z = ui.invoke(G.findwin, "fw_files", "press")
+        print "Find in Files: " + ui.read(G.findwin, "fw_note", "text") + " -- " + ui.read(win, "find_title", "text")
+        n = count(studio_shell_qt.find_subject(G.app))
+        i = 0
+        while i < n
+            print "    " + ui.cell(win, studio_shell_qt.part_finds(), i, "label")
+            i = i + 1
+        end while
+        z = ui.select(win, studio_shell_qt.part_finds(), n - 1)
+        doc = studio_docs.active_doc(G.app.dm)
+        ed2 = studio_shell_qt.part_editor(doc.id)
+        print "a row clicked: " + studio_ui._leaf(doc.path) + " is active, selected [" + ui.selection(win, ed2).text + "] at line " + ui.selection(win, ed2).line
+        z = ui.close(G.findwin)
+        z = ui.caret_to(win, ed2, 1, 1)
+        G.app = qt_sync_caret(G.app)
+        z = ui.invoke(win, "run_btn", "press")
+        went = qt_tables_wait()
+        print "Run Section from that tab: " + went + " -> <" + trim(ui.read(win, "target_body", "text")) + ">"
+        took = ui.key(win, ed2, "Ctrl+H")
+        print "Ctrl+H opens it again: " + string(qt_find_open()) + ", Find what kept: [" + ui.read(G.findwin, "what", "text") + "]"
+        z = ui.close(G.findwin)
         z = ui.close(win)
         return nothing
     end if

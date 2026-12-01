@@ -103,7 +103,7 @@ directory with `GBASIC_PATH=lib`.
 ## Tests
 
 ```sh
-tests/run_studio.sh            # 230 cases, headless; honours GBASIC / GBASIC_STDLIB
+tests/run_studio.sh            # 233 cases, headless; honours GBASIC / GBASIC_STDLIB
 tests/run_studio_agent.sh      # 30 cases, headless AND offline (scripted transport)
 ```
 
@@ -328,6 +328,9 @@ lib/studio_launch.bas   how Studio starts, as a plan for every platform;
 lib/studio_kernel.bas   a LIVE session: one `gbasic --kernel` child per
                         document, kept between runs, and the ledger of what
                         each section was when the session ran it. Toolkit-free
+lib/studio_find.bas     Find and Replace's engine: Notepad++'s three modes
+                        compiled to one PCRE2 regex, matches as caret
+                        ranges, replacements, Find in Files' walk. Toolkit-free
 lib/studio_paths.bas    a path from the OS in Studio's one inside form (`/`),
                         and "is this absolute" for drives and shares -- the
                         boundary on Windows. Toolkit-free
@@ -1371,6 +1374,50 @@ reads the table back. **Not done: rows fetched as you scroll.** An asking
 table block's callback is told (row, column) and not WHICH block asks, so the
 editor sends the held sample (about 50 rows) and the title is the way to the
 whole table; the block id in `ask` is a queued gBASIC ask.
+
+#### Find and Replace (2026-12-01)
+
+The user's ask: Notepad++'s options. Search ▸ Find… (Ctrl+F), Replace…
+(Ctrl+H), Find in Files… (Ctrl+Shift+F) open ONE ordinary window, a `form to
+edit` over the options record; F3 / Shift+F3 search again without it.
+Normal, Extended (`\n \r \t \0 \xNN \uNNNN \dNNN \oNNN`) and Regular
+expression (PCRE2, `^`/`$` per line, `. matches newline` a box), match case,
+whole word, wrap, backward, In selection; Find Next, Count, Mark All, Clear
+Marks, Find All in the document or every open one, Replace, Replace All,
+Replace All in every open document, Find in Files and Replace in Files, with
+a folder, filters (`*.bas *.md !test_*`), sub-folders and hidden.
+
+- **One engine, one matcher**: `studio_find` compiles every mode to a PCRE2
+  regex (Normal is `\Q...\E`, whole word is a lookaround pair rather than
+  `\b`), so positions are always `match_all`'s codepoints, and come back as
+  1-based caret ranges `ui.select_text`/`ui.replace_text`/`ui.highlight_text`
+  take as they are. `find_engine` asserts it; `ui_find` the presses;
+  `qtview_find` the window, including the keys pressed INSIDE the editor
+  (it does not eat Ctrl+F or F3).
+- **Every replace is ONE undoable step** (`ui.replace_text`), with the model
+  edited in step, as a step break's is; `qtview_find` undoes a Replace All
+  with the editor's own Ctrl+Z. Replace All in open documents gives each
+  editor in a tab its own step.
+- **Replace in Files ARMS** (the Delete rule): the first press says how many
+  in how many files, the second does it only if nothing about the search
+  changed (a hash of the options, folder and counts). An OPEN file is changed
+  in its tab, unsaved, never written under it; a closed one is written with
+  its line ends kept (`ui_find` checks a CRLF file).
+- **A buffer is LF**, so `\r\n` typed into Extended or Regular expression is
+  read as `\n`. A file with a NUL is binary and skipped; a walk stops at
+  20,000 files and says so; a file over 8 MB is skipped.
+- **Search results is a BOTTOM dock, tabbed with the console.** As a sixth
+  tab on the right it widened that dock by 102 px (the MCP capture measured
+  385 -> 487), taken from the editor. A Find All raises it, Run Section and
+  Run All raise the console. **Which tab is in front cannot be read back**:
+  `ui.dock` answers `visible: true` for both (measured), so the raises are
+  made and not asserted -- asked upstream.
+- A bad regular expression is answered with PCRE2's reason, never raised
+  (`on error` around `regex()` in `compile`, at the boundary where a person's
+  typing meets the engine).
+- **Not done:** Notepad++'s Mark tab options (bookmark lines, purge),
+  `\u`/`\U` case conversion in a replacement, several searches stacked in
+  the pane (one at a time), a Find window per document.
 
 #### Live mode: a section run alone in a kept session (2026-11-30)
 

@@ -454,6 +454,7 @@ program main(args)
   load studio_paths
   load studio_ui
   load studio_kernel
+  load studio_find
   load studio_table
   load studio_overlays
   load studio_drafts
@@ -1768,6 +1769,141 @@ program main(args)
     cl = studio_ui.close_doc(app, id, id)
     app = cl.app
     print "  " + cl.action + "; the session alive: " + string(studio_kernel.alive(studio_ui.kernel_of(app, id))) + ", still marked live: " + string(studio_ui.is_live(app, id))
+  end if
+
+  ' FIND AND REPLACE: what each press in the Find window means. The engine
+  ' has its own tier (find_engine); this is the document, the selection, the
+  ' model kept in step, the results pane and Find in Files.
+  if mode = "find" then
+    ff{file} = projdir + "/calc.bas"
+    write(ff, "total = 0\nfor each n in [1, 2, 3]\n  total = total + n\nend for\nprint total\n")
+    persist.ensure_dir(projdir + "/lib")
+    lb{file} = projdir + "/lib/util.bas"
+    write(lb, "function total_of(a)\r\n  return sum(a)\r\nend function\r\n")
+    mb{file} = projdir + "/lib/more.bas"
+    write(mb, "x = total_of([1])\r\n")
+    nb{file} = projdir + "/notes.txt"
+    write(nb, "total is not code\n")
+    rows = studio_ui.nav_rows(app)
+    r = studio_ui.activate_row(app, rows, row_index(rows, "file", "calc.bas"))
+    app = r.app
+    id = studio_docs.active_doc(app.dm).id
+
+    o = studio_find.default_options()
+    o.what = "total"
+    o.whole_word = true
+    banner("Find Next from the top, and on, and round the end")
+    sel = { line: 1, column: 1 }
+    i = 0
+    while i < 5
+      f = studio_ui.find_next(app, o, sel)
+      app = f.app
+      print "  " + f.action + "  " + studio_ui.action_notice(f.action, f.detail)
+      sel = f.select
+      i = i + 1
+    end while
+    o.backward = true
+    f = studio_ui.find_next(app, o, sel)
+    print "  backward: " + studio_ui.action_notice(f.action, f.detail)
+    o.backward = false
+    o.wrap = false
+    f = studio_ui.find_next(app, o, { line: 5, column: 12 })
+    print "  no wrap, from the end: " + studio_ui.action_notice(f.action, f.detail)
+    o.wrap = true
+
+    banner("Count and Mark All, and In selection")
+    f = studio_ui.find_count(app, o, nothing)
+    print "  " + studio_ui.action_notice(f.action, f.detail)
+    o.in_selection = true
+    f = studio_ui.find_count(app, o, { line: 3, column: 1, line2: 3, column2: 99 })
+    print "  in line 3 selected: " + studio_ui.action_notice(f.action, f.detail)
+    o.in_selection = false
+    f = studio_ui.mark_all(app, o, nothing)
+    print "  " + studio_ui.action_notice(f.action, f.detail) + ": " + json_encode(f.highlight)
+
+    banner("Replace: the first press finds, the second replaces and moves on")
+    o.with = "sum"
+    f = studio_ui.replace_one(app, o, { line: 1, column: 1 })
+    app = f.app
+    print "  " + f.action + " select " + json_encode(f.select)
+    f = studio_ui.replace_one(app, o, f.select)
+    app = f.app
+    print "  " + f.action + " edits " + json_encode(f.edits) + " then select " + json_encode(f.select)
+    print "  the model: " + replace(studio_docs.active_doc(app.dm).content, "\n", " / ")
+
+    banner("Replace All, as one edit, in the model too")
+    f = studio_ui.replace_all_doc(app, o, nothing)
+    app = f.app
+    print "  " + studio_ui.action_notice(f.action, f.detail) + ": " + count(f.edits) + " ranges"
+    print "  the model: " + replace(studio_docs.active_doc(app.dm).content, "\n", " / ")
+    o2 = studio_find.default_options()
+    o2.what = "(?<!\\w)n(?!\\w)"
+    o2.mode = "regex"
+    o2.with = "k"
+    f = studio_ui.replace_all_doc(app, o2, nothing)
+    app = f.app
+    print "  regex n -> k: " + replace(studio_docs.active_doc(app.dm).content, "\n", " / ")
+    o3 = studio_find.default_options()
+    o3.what = "(ab"
+    o3.mode = "regex"
+    f = studio_ui.find_next(app, o3, nothing)
+    print "  " + studio_ui.action_notice(f.action, f.detail)
+
+    banner("Find All: the open documents, then Find in Files")
+    o4 = studio_find.default_options()
+    o4.what = "sum"
+    f = studio_ui.find_all_open(app, o4)
+    app = f.app
+    res = studio_ui.find_results(app)
+    print "  " + studio_ui.action_notice(f.action, f.detail) + " -- " + res.title
+    for each row in res.rows
+      print "    " + studio_ui.find_row_label(res, row)
+    end for
+    o4.what = "total"
+    o4.folder = projdir
+    o4.filters = "*.bas"
+    f = studio_ui.find_in_files(app, o4)
+    app = f.app
+    res = studio_ui.find_results(app)
+    print "  " + res.title
+    for each row in res.rows
+      print "    " + studio_ui.find_row_label(res, row)
+    end for
+    o4.filters = ""
+    f = studio_ui.find_in_files(app, o4)
+    app = f.app
+    print "  no filter: " + studio_ui.find_results(app).title
+
+    banner("a row opens its file, the match selected")
+    o4.filters = "*.bas"
+    f = studio_ui.find_in_files(app, o4)
+    app = f.app
+    res = studio_ui.find_results(app)
+    last = count(res.rows) - 1
+    op = studio_ui.open_find_row(app, last)
+    app = op.app
+    print "  " + studio_ui.action_notice(op.action, op.detail) + " select " + json_encode(op.select) + ", now active: " + studio_ui._leaf(studio_docs.active_doc(app.dm).path)
+
+    banner("Replace in Files arms, then writes: the open file in its tab, the closed one on disk, its CRLF kept")
+    r = studio_ui.activate_row(app, studio_ui.nav_rows(app), row_index(studio_ui.nav_rows(app), "file", "calc.bas"))
+    app = r.app
+    o5 = studio_find.default_options()
+    o5.what = "total_of"
+    o5.with = "sum_of"
+    o5.folder = projdir
+    rf = studio_ui.replace_in_files(app, o5, "")
+    app = rf.app
+    print "  " + studio_ui.action_notice(rf.action, rf.detail)
+    rf2 = studio_ui.replace_in_files(app, o5, rf.armed)
+    app = rf2.app
+    print "  " + rf2.action + " " + rf2.detail + "; open docs changed in their tabs: " + count(rf2.docs)
+    raw = read(lb)
+    print "  util.bas on disk, untouched: " + replace(replace(raw, "\r", "\\r"), "\n", "\\n")
+    print "  util.bas in its tab: " + replace(studio_docs.doc_by_id(app.dm, studio_docs.find_open(app.dm, projdir + "/lib/util.bas")).content, "\n", "\\n")
+    raw = read(mb)
+    print "  more.bas on disk: " + replace(replace(raw, "\r", "\\r"), "\n", "\\n")
+    op = studio_ui.open_find_row(app, 99)
+    print "  a row that is not there: " + op.action
   end if
 
   if mode = "steps" then

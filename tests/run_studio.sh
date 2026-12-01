@@ -871,6 +871,18 @@ fi
 # STU-14: the SQL statement scanner. It is the foundation the `.sql` document
 # type sits on -- split wrongly and every cell boundary, result and stable id is
 # filed against the wrong text -- and it needs no fixture at all.
+# Find and Replace's engine (lib/studio_find.bas): every mode and option over
+# fixed text, no window and no fixture.
+: >"$stdout_file"
+if ! timeout 60 "$GBASIC" tests/drivers/find.bas >"$stdout_file" 2>&1; then
+    cat "$stdout_file"; fail "find_engine (nonzero exit)"
+fi
+if diff -u tests/studio/find_engine.out "$stdout_file"; then
+    printf 'PASS find_engine\n'
+else
+    fail "find_engine (output diff)"
+fi
+
 SQLD=tests/drivers/sql.bas
 for m in scan edges verbs gen catalog; do
     : >"$stdout_file"
@@ -887,7 +899,7 @@ done
 for m in sqlconn rows open expand project bounds tabs edit save newproj refresh \
          newfile newfolder adopt exit \
          names rename delete closetab notice \
-         run runstop runerr runrefuse badsyntax filetypes projfile projpin newproj2 panes context menus settings projtabs anchors cursor drafts branch table overlay overlay_conflict inline measured lesson portable steps builders tableblock live; do
+         run runstop runerr runrefuse badsyntax filetypes projfile projpin newproj2 panes context menus settings projtabs anchors cursor drafts branch table overlay overlay_conflict inline measured lesson portable steps builders tableblock live find; do
     run_ui "$m"
 done
 
@@ -1214,6 +1226,15 @@ fi
     rm -rf "$qh" "$qp"; mkdir -p "$qh"; mkproj_ui "$qp"
     printf 'x = 20\nprint "setup ran"\n'"''"' the work\nprint x + 22\n' > "$qp/flow.bas"
     qt_mode_tier qtview_live live "$qh" "$qp" "Live ticked, a section run alone, Restart, Live unticked"
+
+    # FIND AND REPLACE in the window: the keys from inside the editor, the
+    # buttons, the editor's undo after Replace All, Find in Files and the
+    # Search results pane.
+    qh="$tmproot/qtview_find"; qp="$tmproot/qtview_find_proj"
+    rm -rf "$qh" "$qp"; mkdir -p "$qh"; mkproj_ui "$qp"
+    printf 'total = 0\nfor each n in [1, 2, 3]\n  total = total + n\nend for\nprint total\n' > "$qp/calc.bas"
+    printf 'function total_of(a)\n  return sum(a)\nend function\n' > "$qp/src/util.bas"
+    qt_mode_tier qtview_find find "$qh" "$qp" "Ctrl+F, Find Next, F3, Mark All, Replace All and its undo, Find in Files"
 
     # STUDIO ON A SMALLER BACKEND (gBASIC 0.12.0's capability groups): Qt
     # with the four groups Studio guards withheld, which is what a second
