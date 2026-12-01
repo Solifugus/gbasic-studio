@@ -17,11 +17,14 @@ db.primary_keys({ table: "invoice" })
   1. id  INTEGER  PK  not null
   2. customer  INTEGER
   3. total  MONEY
+  customer 1. id  INTEGER  PK  not null
+  customer 2. name  TEXT  not null
+  customer 3. city  TEXT  default 'Rome'
 == the program it ran ==
   load gsql
   program main(args)
     db = gsql.connect("<project>/data/shop.gsql")
-    rows = db.primary_keys({ table: "invoice" })
+    rows = db.primary_keys({ table: "customer" })
     gsql.close(db)
     print encode(rows)
   end program

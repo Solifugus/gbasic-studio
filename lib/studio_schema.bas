@@ -132,7 +132,7 @@ library studio_schema
             ' PostgreSQL's placeholder; sqlite's is `?` and odbc's is `?`, and
             ' none of the three is reachable from a pragma.
             return studio_schema._ask("sql",
-                "select column_name, data_type, is_nullable, ordinal_position" +
+                "select column_name, data_type, is_nullable, ordinal_position, column_default" +
                 " from information_schema.columns" +
                 " where table_schema = $1 and table_name = $2" +
                 " order by ordinal_position")
@@ -414,6 +414,7 @@ library studio_schema
                 out = append(out, { name: studio_schema._f(r, "name"),
                                     type: studio_schema._f(r, "type"),
                                     nullable: studio_schema._yn(studio_schema._num(r, "notnull") = 0),
+                                    default: studio_schema._f(r, "dflt_value"),
                                     pk: studio_schema._num(r, "pk") != 0,
                                     position: studio_schema._num(r, "cid") + 1 })
             end if
@@ -421,6 +422,7 @@ library studio_schema
                 out = append(out, { name: studio_schema._f(r, "column_name"),
                                     type: studio_schema._f(r, "data_type"),
                                     nullable: lower(studio_schema._f(r, "is_nullable")),
+                                    default: studio_schema._f(r, "column_default"),
                                     pk: false,
                                     position: studio_schema._num(r, "ordinal_position") })
             end if
@@ -440,6 +442,11 @@ library studio_schema
                                     ' one worth showing.
                                     type: studio_schema._f(r, "TYPE_NAME"),
                                     nullable: nul,
+                                    ' The default's SQL as the database spells it
+                                    ' (`'Rome'`, `0`), or "" for none: an absent
+                                    ' COLUMN_DEF is `nothing`, and `_f` reads that
+                                    ' as "".
+                                    default: studio_schema._f(r, "COLUMN_DEF"),
                                     pk: false,
                                     position: studio_schema._num(r, "ORDINAL_POSITION") })
             end if
@@ -548,6 +555,13 @@ library studio_schema
         end if
         if c.nullable = "no" then
             out = out + "  not null"
+        end if
+        ' `NULL` is what several drivers report for a column with NO default
+        ' (SQLite through ODBC, measured), and `default NULL` is no default.
+        if studio_schema._nonempty(c, "default") then
+            if upper(c.default) != "NULL" then
+                out = out + "  default " + c.default
+            end if
         end if
         if c.nullable = "" then
             ' Said out loud. An unreported nullability rendered as nothing is

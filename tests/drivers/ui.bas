@@ -453,6 +453,7 @@ program main(args)
   load studio_lesson
   load studio_paths
   load studio_ui
+  load studio_kernel
   load studio_table
   load studio_overlays
   load studio_drafts
@@ -1758,6 +1759,15 @@ program main(args)
     print "  " + studio_ui.action_notice(t.action, t.detail)
     app = run_at(app, id, 10)
     print "  live line in replay: <" + studio_ui.live_line(app) + ">"
+
+    banner("closing a live tab ends its session")
+    t = studio_ui.toggle_live(app)
+    app = t.app
+    app = run_at(app, id, 2)
+    print "  before the close, a session: " + string(studio_kernel.alive(studio_ui.kernel_of(app, id)))
+    cl = studio_ui.close_doc(app, id, id)
+    app = cl.app
+    print "  " + cl.action + "; the session alive: " + string(studio_kernel.alive(studio_ui.kernel_of(app, id))) + ", still marked live: " + string(studio_ui.is_live(app, id))
   end if
 
   if mode = "steps" then
@@ -3473,7 +3483,7 @@ program main(args)
     ' Studio -- so what the schema read finds is what a run put there, and
     ' nothing was placed behind its back.
     setup{file} = projdir + "/setup.sql"
-    write(setup, "-- @database app\n\ncreate table customers (id integer primary key, name text not null, note text);\n\ncreate table orders (id integer primary key, customer_id integer, total real);\n\ncreate view big_orders as select * from orders where total > 100;\n")
+    write(setup, "-- @database app\n\ncreate table customers (id integer primary key, name text not null, note text default 'none');\n\ncreate table orders (id integer primary key, customer_id integer, total real);\n\ncreate view big_orders as select * from orders where total > 100;\n")
     rows = studio_ui.nav_rows(app)
     r = studio_ui.activate_row(app, rows, row_index(rows, "file", "setup.sql"))
     app = r.app
@@ -3543,7 +3553,7 @@ program main(args)
     sf{file} = projdir + "/work.sql"
     write(sf, "-- @database shop\n\nselect 1;\n")
     setup{file} = projdir + "/setup.sql"
-    write(setup, "-- @database shop\n\ncreate table customer (id integer primary key, name string not null, city string);\n\ncreate table invoice (id integer primary key, customer integer references customer(id), total money);\n\ncreate view big as select id from invoice;\n\ninsert into customer (id, name) values (1, 'Acme');\n\nselect id, name from customer;\n")
+    write(setup, "-- @database shop\n\ncreate table customer (id integer primary key, name string not null, city string default 'Rome');\n\ncreate table invoice (id integer primary key, customer integer references customer(id), total money);\n\ncreate view big as select id from invoice;\n\ninsert into customer (id, name) values (1, 'Acme');\n\nselect id, name from customer;\n")
     rows = studio_ui.nav_rows(app)
     r = studio_ui.activate_row(app, rows, row_index(rows, "file", "setup.sql"))
     app = r.app
@@ -3574,6 +3584,14 @@ program main(args)
     print "asked: " + c.source
     for each col in c.columns
       print "  " + col.position + ". " + studio_schema.column_label(col)
+    end for
+    for each tb in t.tables
+      if tb.name = "customer" then
+        cu = studio_ui.schema_columns(app, tb)
+        for each col in cu.columns
+          print "  customer " + col.position + ". " + studio_schema.column_label(col)
+        end for
+      end if
     end for
 
     banner("the program it ran")

@@ -1416,7 +1416,9 @@ unticking Live, Force Stop, or the window closing (`end_kernels`).
 - `ui_live` (headless) and `qtview_live` (the box, two runs, Restart,
   unticked). The interrupt's LINE is timing (which loop line it was on), so
   `ui_live` prints that diagnostic without it.
-- **Not done:** a closed tab's kernel runs until the window closes; output a
+- **Closing a live tab ends its session** (`close_doc`): reopening the file
+  mints a new document id, so a kept session could never be reached again.
+- **Not done:** output a
   server prints between runs (`id: null`) is read and dropped; `vars` is
   not used (the epilogue chunk answers more); the session's working
   directory is Studio's, as replay's child's is.
@@ -2780,6 +2782,11 @@ since a file that cannot mention GTK cannot load it for anyone.
   missing one is refused, so a typo in `path` cannot make an empty database.
   `ui_schemagsql` builds the tables by Run All, reads them back, and inserts a
   `select`; probed for the catalog, which is newer than G-SQL.
+- **A column's DEFAULT is shown** (`default 'Rome'`), from each driver's own
+  field: `dflt_value`, `column_default`, ODBC's and G-SQL's `COLUMN_DEF`. A
+  default of `NULL` is shown as none -- the SQLite ODBC driver reports
+  `NULL` for a column with no default, which the first version printed on
+  every column (`ui_sqlodbc`, caught on review and restored from git).
 - **The PostgreSQL introspection is the one part with no test against a live
   server.** `ui_schema` covers sqlite natively and `ui_sqlodbc` covers the whole
   catalog path against a real driver — including `odbc.primary_keys` — but the

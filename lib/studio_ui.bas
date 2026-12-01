@@ -1633,7 +1633,24 @@ library studio_ui
             end if
         end if
         c = studio.close_document(app, doc.id, "discard")
-        return { app: c.app, action: "closed", detail: doc.id, armed: "" }
+        app = c.app
+        ' A live document's session goes with its tab: the tab was the only
+        ' way to reach it, and reopening the file mints a new document id, so
+        ' the session could never be found again -- only kept running.
+        app = studio_ui._end_kernel(app, doc.id)
+        m = app["live_docs"]
+        if not is_unknown(m) then
+            if has(m, doc.id) then
+                nm = {}
+                for each key in keys(m)
+                    if key != doc.id then
+                        nm[key] = m[key]
+                    end if
+                end for
+                app.live_docs = nm
+            end if
+        end if
+        return { app: app, action: "closed", detail: doc.id, armed: "" }
     end function
 
     ' Select a row WITHOUT activating it.

@@ -12,7 +12,7 @@ ok=true why=
 asked: pragma table_info("customers")
   1. id  INTEGER  PK
   2. name  TEXT  not null
-  3. note  TEXT
+  3. note  TEXT  default 'none'
 == the program it ran is on disk, and carries no password ==
   load sqlite
   program main(args)

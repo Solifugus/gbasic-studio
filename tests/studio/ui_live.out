@@ -68,3 +68,10 @@
    replayed first: <setup ran
 >
   live line in replay: <>
+== closing a live tab ends its session ==
+-> Run at line 2: running sec-1
+   exec: run: finished [sec-1] — exit 0
+   output: <setup ran
+>
+  before the close, a session: true
+  closed; the session alive: false, still marked live: false

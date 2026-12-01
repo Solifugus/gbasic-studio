@@ -50,6 +50,7 @@ The release is cut when that gBASIC is published.
 - gBASIC's G-SQL `database` and `sql` blocks, and shapes, in `.bas` sections.
 - G-SQL as a database a project names (`"driver": "gsql"`): `.sql` notebooks
   run against it, and the schema browser reads its tables, columns and keys.
+- The schema browser shows each column's default.
 
 ### Teaching and publishing
 

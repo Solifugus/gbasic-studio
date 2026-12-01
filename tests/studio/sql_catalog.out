@@ -9,7 +9,7 @@
 -- pg tables --
    sql: select table_schema, table_name, table_type from information_schema.tables where table_schema not in ('pg_catalog', 'information_schema') order by table_schema, table_name
 -- pg columns --
-   sql: select column_name, data_type, is_nullable, ordinal_position from information_schema.columns where table_schema = $1 and table_name = $2 order by ordinal_position
+   sql: select column_name, data_type, is_nullable, ordinal_position, column_default from information_schema.columns where table_schema = $1 and table_name = $2 order by ordinal_position
    params: 2
 -- pg primary key --
    sql: select kcu.column_name from information_schema.table_constraints tc join information_schema.key_column_usage kcu on kcu.constraint_name = tc.constraint_name and kcu.table_schema = tc.table_schema where tc.constraint_type = 'PRIMARY KEY' and tc.table_schema = $1 and tc.table_name = $2 order by kcu.ordinal_position
