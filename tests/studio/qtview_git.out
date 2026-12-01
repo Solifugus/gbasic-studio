@@ -1,6 +1,6 @@
 a project that is NOT a repository:
   pane visible: false
-opening a repository as a second project, the way the header field does it
+opening a repository as a second project, with Open Folder…'s chooser
   action=adopted
   pane visible: true
 what the pane says:

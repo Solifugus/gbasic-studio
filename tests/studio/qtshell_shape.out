@@ -146,7 +146,7 @@ window studio
 == and every option in it ==
   /studio                                             height=800 title=gBASIC Studio — ws width=1200
   /studio/mi_new_project                              label=New Project… tip=Open the New Project window: name it, choose where it goes, and pick what to create.
-  /studio/mi_open_folder                              label=Open Folder tip=Open a folder you already have as a project. Type its path in the name field first; ~/ and relative paths work.
+  /studio/mi_open_folder                              label=Open Folder… tip=Choose a folder you already have and open it as a project. The chooser starts at a path typed in the name field, if there is one.
   /studio/mi_open_samples                             label=Open Samples tip=Open a project of small sample programs, each saying what to try. Your own copy, made the first time, so edit them freely.
   /studio/mi_project_file                             label=Add Project File tip=Write a .gstudio.json in this project: a stable id so its saved state survives the folder moving, plus a place to list what the browser should hide and pin which gBASIC it runs under. Studio never creates this on its own.
   /studio/mi_close_project                            label=Close Project tip=Take this project out of the workspace and close its tabs. The folder is untouched and Open Folder puts it back.
@@ -186,7 +186,7 @@ window studio
   /studio/tab_menu/tabm_tab_copy_path                 label=Copy file path
   /studio/toolbar/save                                icon=SP_DialogSaveButton label=Save tip=Write the active document to disk. Over a file that changed underneath, press twice — the first press arms it.
   /studio/toolbar/tb_reload                           icon=SP_BrowserReload label=Reload tip=Check every open document against the file on disk: re-read the ones you have not edited, and flag the ones you have as conflicts. Nothing you typed is discarded.
-  /studio/toolbar/tb_open_folder                      icon=SP_DialogOpenButton label=Open Folder tip=Open a folder you already have as a project. Type its path in the name field first; ~/ and relative paths work.
+  /studio/toolbar/tb_open_folder                      icon=SP_DialogOpenButton label=Open Folder tip=Choose a folder you already have and open it as a project. The chooser starts at a path typed in the name field, if there is one.
   /studio/toolbar/tb_new_file                         icon=SP_FileIcon label=New File tip=Create a file named by the header field — in the selected folder, the folder holding the selected file, or the project root.
   /studio/toolbar/tb_new_folder                       icon=SP_FileDialogNewFolder label=New Folder tip=Create a folder named by the header field — in the selected folder, the folder holding the selected file, or the project root.
   /studio/toolbar/tb_whitespace                       checkable=true label=¶ tip=Draw spaces, tabs and line ends in the editor, so trailing blanks and a tab among spaces can be seen. Ctrl+Shift+8, or the ¶ on the toolbar.

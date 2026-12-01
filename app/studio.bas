@@ -2368,10 +2368,26 @@ function qt_wire_newproj(win)
     return win
 end function
 
+' OPEN FOLDER ASKS, with Qt's folder chooser (gBASIC's `file_dialogs`),
+' starting where the name field points if it points at a folder. A dialog
+' was refused here once because no test could answer one; `ui.answer` can,
+' and `qtview_open` does. A backend with no file dialogs keeps the old
+' route: the path typed in the name field.
 function on_qt_open_folder()
-    r = studio_ui.adopt_folder(G.app, qt_typed_name())
+    path = qt_typed_name()
+    if studio_ui.ui_can(G.app, "file_dialogs") then
+        start = studio_ui.folder_start(G.app, qt_typed_name())
+        chosen = ui.choose_folder(G.win, { title: "Open Folder", folder: start })
+        if is_unknown(chosen) then
+            G.last_action = "folder-cancelled"
+            G.last_detail = ""
+            return qt_redraw()
+        end if
+        path = studio_paths.from_os(chosen)
+    end if
+    r = studio_ui.adopt_folder(G.app, path)
     if r.action = "adopted" then
-        qt_note("folder_opened", qt_typed_name(), r.detail)
+        qt_note("folder_opened", path, r.detail)
     end if
     return qt_took(r)
 end function
@@ -2735,6 +2751,36 @@ function qt_wire(win)
     return win
 end function
 
+' A tier's dialog answerer, called on a timer tick: whatever dialog is open
+' is answered with `G.answer` (a path), or cancelled when that is "".
+function qt_answer_dialog()
+    d = ui.dialog()
+    if is_unknown(d) then
+        return nothing
+    end if
+    G.dialog_seen = d
+    if G.answer = "" then
+        ok = ui.answer(false)
+    else
+        ok = ui.answer(G.answer)
+    end if
+    return nothing
+end function
+
+' What the last dialog the tier answered said it was, with the folder it
+' started in told RELATIVE to `base`, which is a temp directory.
+function qt_dialog_said(base)
+    d = G.dialog_seen
+    if d = nothing then
+        return "(no dialog was raised)"
+    end if
+    f = default(d["folder"], "")
+    if f = base then
+        f = "<the folder>"
+    end if
+    return d.kind + " \"" + d.title + "\" starting at " + f
+end function
+
 function qt_ctx(action)
     return studio_shell_qt.part_ctx(action)
 end function
@@ -2761,6 +2807,7 @@ program main(args)
     load studio_sql
     load studio_schema
     load studio_find
+    load studio_paths
     load studio_branches
     load studio_overlays
     load studio_drafts
@@ -2836,6 +2883,9 @@ program main(args)
           ' The schema window, its tables, and the picked table's columns.
           schemawin: nothing, schema_tables: [], schema_columns: [],
           findwin: nothing, find_armed: "",
+          ' A tier's answer for the next dialog (a path, or "" to cancel) and
+          ' what that dialog said it was -- `qtview_open` answers the chooser.
+          answer: "", dialog_seen: nothing,
           ' Wheel turn not yet spent as a zoom step -- see `on_qt_editor_wheel`.
           wheel_acc: 0,
           ' Ticks left before the console's first-layout height cap comes off
@@ -3792,16 +3842,32 @@ program main(args)
         ' the same folder twice ACTIVATES it rather than adding it again; it
         ' writes nothing into the folder; Project File writes the one file
         ' Studio ever puts there, only when asked, and refuses to overwrite it.
+        ' THE CHOOSER IS ANSWERED BY A TIMER, the way gBASIC's own chooser
+        ' test does it: a dialog raised outside a watcher body keeps gBASIC's
+        ' sources running, so a tick can see it (`ui.dialog`) and answer it
+        ' (`ui.answer`) -- with a path, or `false` to cancel. A press that
+        ' stopped reaching the chooser would hang here rather than pass.
+        answering = timer.every(0.05)
+        watch(timer.ticks)
+            while count(timer.ticks) > 0
+                ev = take_first(timer.ticks)
+                z = qt_answer_dialog()
+            end while
+        end watch
         print "-- a cold home --"
         print qt_indent(join(qt_nav_cells(win), chr(10)))
-        print "typing the folder path into the name field, then Open Folder"
+        print "Open Folder… with the folder's path typed: the chooser starts there, and is answered with it"
         z = ui.write(win, studio_shell_qt.part_name_field(), args[3])
+        G.answer = args[3]
         z = ui.invoke(win, qt_item("open-folder"), "press")
+        print "  the chooser: " + qt_dialog_said(args[3])
         print "  action=" + G.last_action + ", the field is now [" + ui.read(win, studio_shell_qt.part_name_field(), "text") + "]"
         print qt_indent(join(qt_nav_cells(win), chr(10)))
-        print "Open Folder again on the same path"
-        z = ui.write(win, studio_shell_qt.part_name_field(), args[3])
+        print "Open Folder… again, answered with the same folder"
+        z = ui.write(win, studio_shell_qt.part_name_field(), "")
+        G.dialog_seen = nothing
         z = ui.invoke(win, qt_item("open-folder"), "press")
+        print "  the chooser, with nothing typed, starts at the active project: " + qt_dialog_said(args[3])
         print "  action=" + G.last_action + " -- activated, not duplicated: " + string(count(qt_nav_cells(win))) + " rows"
         pf{file} = args[3] + "/.gstudio.json"
         print "  the folder holds a project file: " + string(exists(pf))
@@ -3812,10 +3878,14 @@ program main(args)
         print "Project File again"
         z = ui.invoke(win, qt_item("project-file"), "press")
         print "  action=" + G.last_action
-        print "Open Folder on a path that is not there"
+        print "Open Folder… cancelled"
         z = ui.write(win, studio_shell_qt.part_name_field(), args[3] + "/nowhere")
+        G.answer = ""
+        G.dialog_seen = nothing
         z = ui.invoke(win, qt_item("open-folder"), "press")
-        print "  action=" + G.last_action
+        print "  a typed path that is not a folder is no start; the chooser: " + qt_dialog_said(args[3])
+        print "  action=" + G.last_action + " -- " + studio_ui.action_notice(G.last_action, G.last_detail)
+        x = timer.cancel(answering)
 
         ' A LEFT CLICK ON A ROW, for real (`ui.click`, a press and a release
         ' where a mouse would land). Until it existed, single-click-opens was
@@ -4065,9 +4135,17 @@ program main(args)
         gd = studio_shell_qt.part_side_dock("git")
         print "a project that is NOT a repository:"
         print "  pane visible: " + string(ui.read(win, gd, "visible"))
-        print "opening a repository as a second project, the way the header field does it"
-        z = ui.write(win, studio_shell_qt.part_name_field(), args[3])
+        print "opening a repository as a second project, with Open Folder…'s chooser"
+        answering = timer.every(0.05)
+        watch(timer.ticks)
+            while count(timer.ticks) > 0
+                ev = take_first(timer.ticks)
+                z = qt_answer_dialog()
+            end while
+        end watch
+        G.answer = args[3]
         z = ui.invoke(win, qt_item("open-folder"), "press")
+        x = timer.cancel(answering)
         print "  action=" + G.last_action
         print "  pane visible: " + string(ui.read(win, gd, "visible"))
         print "what the pane says:"

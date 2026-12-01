@@ -16,7 +16,7 @@ The release is cut when that gBASIC is published.
   results, tables, branches, git and the assistant -- arranged as you leave
   them, and remembered.
 - Projects: New Project (with a licence, a README, git, all optional), Open
-  Folder, Open Samples. A project file (`.gstudio.json`) only when you ask.
+  Folder… (a folder chooser), Open Samples. A project file (`.gstudio.json`) only when you ask.
 - Unsaved work survives closing the window. A file changed on disk is
   reloaded, or flagged when you have edits of your own.
 - Themes: follow the desktop, or Studio's dark; a print theme for book

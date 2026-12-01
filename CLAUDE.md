@@ -2519,9 +2519,10 @@ since a file that cannot mention GTK cannot load it for anyone.
   the same functions behind them, the same refusals, the same arming — moved
   into menus whose names give them a scope and worded to name what they act on
   (`Rename Selected`, `Delete Selected`, `Close Tab`,
-  `Reload Changed Files`). ONE item ends in `…` — `New Project…`, the only one
-  that asks for anything, because it opens a window. `Open Folder` and
-  `Rename Selected` read the header field and act, so an ellipsis would promise
+  `Reload Changed Files`). An item ends in `…` when it ASKS for something --
+  `New Project…`, `Open Folder…` (a chooser, since 2026-12-01), and Search's
+  `Find…`, `Replace…`, `Find in Files…`. `Rename Selected` reads the header
+  field and acts, so an ellipsis would promise
   a prompt that never comes; the browser's context menu spells its own
   `Rename…` with one and is right to, because that item FILLS the field and
   focuses it rather than renaming. `studio_ui.menus` is the closed vocabulary,
@@ -3316,10 +3317,16 @@ none of them is about SQL.
   the only route to an existing project, and nothing in the window said so —
   which is how someone with a dozen projects concluded Studio could not open
   them. The placeholder is "name or path" and both it and Open Folder carry
-  tooltips. Still no file-chooser dialog, chosen when a dialog was an async
-  surface no test could press. gBASIC's Qt dialogs CAN now be answered by a
-  program (`qt.answer`), so that reason is worth re-testing before it is
-  repeated.
+  tooltips. **Open Folder… ASKS now (2026-12-01)**, with Qt's folder chooser
+  (`ui.choose_folder`), starting at a folder typed in the name field, else
+  the active project, else home (`studio_ui.folder_start`); a cancel opens
+  nothing (`folder-cancelled`). The dialog was refused for phases because no
+  test could press one; re-tested, `ui.answer` can: a chooser raised outside
+  a watcher body keeps gBASIC's timers running, so `qtview_open` and
+  `qtview_git` answer it from a tick (`qt_answer_dialog`, gBASIC's own
+  chooser-test pattern). Raised from a real menu press it is modal to the
+  whole program (the run poller pauses), which is what a chooser is. A
+  backend without `file_dialogs` keeps the typed-path route.
 - Anything that creates in the browser goes through `studio_ui.target_dir`, which
   is the *whole* of "where does it land" — selected directory, the directory
   holding the selected file, or the project root. Creating in a collapsed

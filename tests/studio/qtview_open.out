@@ -1,14 +1,16 @@
 -- a cold home --
   0 (no workspace open)
   0 New Project starts a fresh one
-  0 or type a folder path and press Open Folder
-typing the folder path into the name field, then Open Folder
+  0 or Open Folder… opens one you already have
+Open Folder… with the folder's path typed: the chooser starts there, and is answered with it
+  the chooser: chooser "Open Folder" starting at <the folder>
   action=adopted, the field is now []
   0 Workspace: workspace
   0 ● opened
   1 ▸ src
   1   thing.bas
-Open Folder again on the same path
+Open Folder… again, answered with the same folder
+  the chooser, with nothing typed, starts at the active project: chooser "Open Folder" starting at <the folder>
   action=activated -- activated, not duplicated: 4 rows
   the folder holds a project file: false
 Project File
@@ -20,8 +22,9 @@ Project File
   1   thing.bas
 Project File again
   action=exists
-Open Folder on a path that is not there
-  action=no-folder
+Open Folder… cancelled
+  a typed path that is not a folder is no start; the chooser: chooser "Open Folder" starting at <the folder>
+  action=folder-cancelled -- no folder chosen -- nothing opened
 a left click on the src folder row
   action=expand
   0 Workspace: workspace

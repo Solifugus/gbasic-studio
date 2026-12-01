@@ -293,7 +293,7 @@ library studio_ui
             ' named here, because neither is guessable from a row of buttons and
             ' a field labelled "name".
             rows = append(rows, studio_ui._row("info", "New Project starts a fresh one", 0, "", "", ""))
-            rows = append(rows, studio_ui._row("info", "or type a folder path and press Open Folder", 0, "", "", ""))
+            rows = append(rows, studio_ui._row("info", "or Open Folder… opens one you already have", 0, "", "", ""))
             return rows
         end if
         rows = append(rows, studio_ui._row("info", "Workspace: " + ws.name, 0, "", "", ""))
@@ -2929,7 +2929,7 @@ library studio_ui
             return "New Project…"
         end if
         if action = "open-folder" then
-            return "Open Folder"
+            return "Open Folder…"
         end if
         if action = "open-samples" then
             return "Open Samples"
@@ -3121,7 +3121,7 @@ library studio_ui
             return "Open the New Project window: name it, choose where it goes, and pick what to create."
         end if
         if action = "open-folder" then
-            return "Open a folder you already have as a project. Type its path in the name field first; ~/ and relative paths work."
+            return "Choose a folder you already have and open it as a project. The chooser starts at a path typed in the name field, if there is one."
         end if
         if action = "open-samples" then
             return "Open a project of small sample programs, each saying what to try. Your own copy, made the first time, so edit them freely."
@@ -3578,6 +3578,9 @@ library studio_ui
         end if
         if action = "export-exists" then
             return leaf + " is already there and Studio did not write it — rename it to export"
+        end if
+        if action = "folder-cancelled" then
+            return "no folder chosen -- nothing opened"
         end if
         ' ---- Find and Replace
         if action = "find-empty" then
@@ -4046,6 +4049,24 @@ library studio_ui
             return { app: a.app, action: "samples-opened", detail: dst }
         end if
         return a
+    end function
+
+    ' Where Open Folder's chooser starts: the folder typed in the name field
+    ' when it is one, else the active project, else home. A typed path that is
+    ' not a folder is not an error here -- it only fails to be a start.
+    function folder_start(app, typed)
+        if trim(typed) != "" then
+            p = studio_ui.expand_path(trim(typed), studio_ui.home_dir(), studio_ui.launch_dir())
+            d{dir} = p
+            if exists(d) then
+                return p
+            end if
+        end if
+        ap = studio_ui.active_project_path(app)
+        if ap != "" then
+            return ap
+        end if
+        return studio_ui.home_dir()
     end function
 
     function adopt_folder(app, raw)

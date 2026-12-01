@@ -1,7 +1,7 @@
 == the header menus ==
 Project (project)
   new-project   New Project…
-  open-folder   Open Folder
+  open-folder   Open Folder…
   open-samples  Open Samples
   --
   project-file  Add Project File

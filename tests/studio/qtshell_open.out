@@ -15,7 +15,7 @@
     1 [  main.bas]
 == the menus are the toolkit's own now ==
   bar:     ["Project","File","Search","Lesson","Settings"]
-  Project: ["New Project…","Open Folder","Open Samples",unknown,"Add Project File","Close Project"]
+  Project: ["New Project…","Open Folder…","Open Samples",unknown,"Add Project File","Close Project"]
   File: ["New File","New Folder",unknown,"Rename Selected","Delete Selected",unknown,"Reload Changed Files","Close Tab",unknown,"Export as Markdown","Export as Measured Program"]
   Search: ["Find…","Replace…","Find in Files…",unknown,"Find Next","Find Previous",unknown,"Clear Marks"]
   Lesson: ["Check Lesson","Export Student Edition"]

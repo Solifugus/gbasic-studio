@@ -43,8 +43,8 @@ writes into a project of yours unless you ask it to.
    is above it, then runs it: the console shows what each part printed, the
    Errors pane points at your own line, and the result appears under the
    section.
-3. **Project ▸ New Project** for your own work, or type a folder's path into
-   the name field and press **Open Folder**.
+3. **Project ▸ New Project** for your own work, or **Project ▸ Open Folder…**
+   to choose a folder you already have.
 
 ## What it does
 
