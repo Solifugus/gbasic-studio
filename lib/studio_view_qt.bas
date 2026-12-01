@@ -216,6 +216,16 @@ function render_run(win, app)
     z = ui.set(win, "run_all_btn", "visible", studio_ui.shows_run_all(app))
     z = ui.set(win, "snippet_btn", "visible", studio_ui.shows_snippets(app))
     z = ui.set(win, "schema_btn", "visible", studio_ui.shows_schema(app))
+    gb = studio_ui.shows_live(app)
+    on_now = studio_ui.live_now(app)
+    z = ui.set(win, "live_chk", "visible", gb)
+    if ui.read(win, "live_chk", "checked") != on_now then
+        z = ui.set(win, "live_chk", "checked", on_now)
+    end if
+    z = ui.set(win, "restart_btn", "visible", on_now)
+    ll = studio_ui.live_line(app)
+    z = ui.set(win, "run_live", "text", ll)
+    z = ui.set(win, "run_live", "visible", ll != "")
 
     z = ui.set(win, "prefix_body", "text", studio_ui.prefix_body(app))
     z = ui.set(win, "target_body", "text", studio_ui.target_body(app))

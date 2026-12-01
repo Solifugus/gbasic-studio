@@ -103,7 +103,7 @@ directory with `GBASIC_PATH=lib`.
 ## Tests
 
 ```sh
-tests/run_studio.sh            # 228 cases, headless; honours GBASIC / GBASIC_STDLIB
+tests/run_studio.sh            # 230 cases, headless; honours GBASIC / GBASIC_STDLIB
 tests/run_studio_agent.sh      # 30 cases, headless AND offline (scripted transport)
 ```
 
@@ -325,6 +325,9 @@ lib/studio_mcp.bas      `./studio mcp`, the protocol half: a request line
                         Toolkit-free; the `mcp` mode is the adapter
 lib/studio_launch.bas   how Studio starts, as a plan for every platform;
                         app/launch.bas carries it out. Toolkit-free
+lib/studio_kernel.bas   a LIVE session: one `gbasic --kernel` child per
+                        document, kept between runs, and the ledger of what
+                        each section was when the session ran it. Toolkit-free
 lib/studio_paths.bas    a path from the OS in Studio's one inside form (`/`),
                         and "is this absolute" for drives and shares -- the
                         boundary on Windows. Toolkit-free
@@ -1368,6 +1371,55 @@ reads the table back. **Not done: rows fetched as you scroll.** An asking
 table block's callback is told (row, column) and not WHICH block asks, so the
 editor sends the held sample (about 50 rows) and the title is the way to the
 whole table; the block id in `ask` is a queued gBASIC ask.
+
+#### Live mode: a section run alone in a kept session (2026-11-30)
+
+The user's design (docs/gbasic_asks_live_session.md), on gBASIC's
+`gbasic --kernel`: **replay** for applications (exact, reproducible), **live**
+for analysis (fast, stateful). The Live box on the run strip is per document,
+gBASIC only, and in MEMORY -- a session does not survive closing Studio, so
+neither does the choice, and a document opens in replay, the mode whose
+results reproduce. `studio_kernel` is the child: one per document in
+`app.kernels`, started by the first live run, ended by Restart Session,
+unticking Live, Force Stop, or the window closing (`end_kernels`).
+
+- **A live result is an ordinary session record.** `studio_session.run_live`
+  sends up to four chunks at once (the kernel queues them): changed
+  functions and shapes, a variable dump BEFORE, the section, a dump AFTER
+  (Studio's own epilogue, unchanged -- measured working as a chunk).
+  `tick_live` lays the replies into `out_raw`/`stderr_raw` as a replayed
+  first section's are, so `finalize`, the result store, the panes, inline
+  blocks and tables are the replay path's. The kernel reports DOCUMENT
+  lines, so there is no map; a diagnostic is re-encoded as the
+  `--json-diagnostics` line `parse_diagnostics` reads.
+- **Functions and shapes are kept current** by every live run (sent when
+  changed or never sent), as replay hoists them -- but ONLY where replay
+  could see them (`_live_visible`: above the target, or a top-level
+  declaration below it when a `program` block is above, `materialize_text`'s
+  own test). The first version sent every function, and a call to one
+  defined below, in a file with no program block, WORKED live and failed by
+  replay and in `gbasic` itself -- measured by switching Live off, the test's
+  last step. Live must not run what the file cannot. A `database`, `server`,
+  `window` or `sql` block runs only when its section is run: they open or
+  serve.
+- **The ledger answers Jupyter's hidden state**: `live_line` names sections
+  CHANGED since the session ran them and runnable sections ABOVE the caret it
+  never ran, and says Restart brings it back in line. Functions and shapes
+  are never named (they are kept current). The run count is the person's
+  runs, not chunks.
+- **Stop interrupts and KEEPS the scope** (`{op: "interrupt"}`; the
+  section's `done` and the after-dump still arrive). **Force Stop kills the
+  kernel** and the message says the variables are gone. A stopped live run
+  reads as signal 2, a forced one 9.
+- **Refused by name**: a branch or overlay (`live-branch`; both are built on
+  replay) and Fetch all rows (`live-fetch`, an export run).
+- `ui_live` (headless) and `qtview_live` (the box, two runs, Restart,
+  unticked). The interrupt's LINE is timing (which loop line it was on), so
+  `ui_live` prints that diagnostic without it.
+- **Not done:** a closed tab's kernel runs until the window closes; output a
+  server prints between runs (`id: null`) is read and dropped; `vars` is
+  not used (the epilogue chunk answers more); the session's working
+  directory is Studio's, as replay's child's is.
 
 #### Export as Markdown (proposal §4, stage 3)
 

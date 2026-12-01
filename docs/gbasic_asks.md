@@ -49,7 +49,8 @@ order:
    Foreign keys and indexes are not shown yet (no driver shows them).
 3. **SQL highlighted inside `sql ... end sql`.** (The block keywords landed in
    d8a6d840 and reach Studio's editor unchanged -- seen in a capture.)
-4. **`gbasic --kernel`**, in three usable increments: run with output framing
+4. **`gbasic --kernel`** -- **built and used** (installed build, 2026-11-30):
+   Studio's live mode, `lib/studio_kernel.bas`. In three usable increments: run with output framing
    and document lines; interrupt and the event loop between chunks; `vars`
    and restart (a fresh process). Declarations replace; re-declaring a running
    server restarts it.

@@ -1210,6 +1210,11 @@ function _console(app)
         ' FORCE STOP is SIGKILL after a grace period, for a child that ignores a
         ' polite stop -- `studio_ui.force_stop_run`, the GTK button's function.
         part("button", "force_btn", { label: "Force Stop" }),
+        ' LIVE: this document's sections run alone in a kept session instead
+        ' of by replay (`studio_kernel`); Restart Session throws that session
+        ' away. gBASIC documents only, and Restart only while live.
+        part("check", "live_chk", { label: "Live" }),
+        part("button", "restart_btn", { label: "Restart Session" }),
         part("button", "snippet_btn", { label: "Insert SQL…" }),
         part("button", "schema_btn", { label: "Schema…" }),
         ' NOT wrapped: a `text` part wraps by default, and in a row with a
@@ -1220,6 +1225,7 @@ function _console(app)
         bare("stretch") ])
     panes = [ strip,
               part("text", "run_state", { label: "" }),
+              part("text", "run_live", { label: "" }),
               part("text", "run_branch", { label: "" }),
               bare("separator"),
               part("text", "prefix_head",

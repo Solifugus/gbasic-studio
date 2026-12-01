@@ -43,6 +43,7 @@ library studio_ui
     load studio
     load studio_sections
     load studio_session
+    load studio_kernel
     load studio_results
     load studio_projects
     load studio_projfile
@@ -3518,6 +3519,28 @@ library studio_ui
         if action = "export-exists" then
             return leaf + " is already there and Studio did not write it — rename it to export"
         end if
+        ' ---- live mode
+        if action = "live-on" then
+            return "live: " + detail + " runs each section alone, in a session kept between runs -- Restart clears it"
+        end if
+        if action = "live-off" then
+            return "replay: " + detail + " runs each section after everything above it; the live session was ended"
+        end if
+        if action = "live-restarted" then
+            return "live session restarted: nothing has run in it yet"
+        end if
+        if action = "live-not-on" then
+            return detail + " is not live -- there is no session to restart"
+        end if
+        if action = "live-not-gbasic" then
+            return "only a gBASIC file can run live"
+        end if
+        if action = "live-branch" then
+            return "branch " + detail + " runs by replay, as every branch and overlay does -- choose the baseline, or switch Live off"
+        end if
+        if action = "live-fetch" then
+            return "fetching every row re-runs by replay -- switch Live off to fetch " + detail
+        end if
         ' ---- a table under a section
         if action = "table-tall" then
             return "shown tall: each field is a row, the records run across -- the corner turns it back"
@@ -4686,13 +4709,30 @@ library studio_ui
                 return { app: app, action: "refused", detail: "this branch's overlay replaces the section at the cursor with something that is not a section any more", active: false }
             end if
         end if
-        sess = studio_session.run(sess, run_st, run_src, sid)
+        live = studio_ui.is_live(app, doc.id)
+        if live then
+            ' Branches and overlays are built on replay: a binding is spliced
+            ' into a replayed prefix and an overlay is a projection of the
+            ' whole file, and a live run has neither. Refused by name rather
+            ' than run as something else.
+            if count(sess.binds) > 0 or bs.overlaid then
+                return { app: app, action: "live-branch", detail: ab0.name, active: false }
+            end if
+            if sess.table.name != "" then
+                return { app: app, action: "live-fetch", detail: sess.table.name, active: false }
+            end if
+            rl = studio_session.run_live(sess, studio_ui.kernel_of(app, doc.id), run_st, run_src, sid, doc.path)
+            sess = rl.session
+            app = studio_ui._set_kernel(app, doc.id, rl.k)
+        else
+            sess = studio_session.run(sess, run_st, run_src, sid)
+        end if
 
         ab = studio_ui.active_branch(app)
         app = ab.app
         app.exec = { doc_id: doc.id, doc_path: doc.path, sid: sid, secs: run_st,
                      branch: ab.id, branch_name: ab.name,
-                     src: run_src, session: sess,
+                     src: run_src, session: sess, live: live,
                      store: studio_results.open(app.paths.home, doc.path) }
         act = sess.state
         detail = sid
@@ -4905,7 +4945,13 @@ library studio_ui
         if ex = nothing then
             return { app: app, action: "idle", detail: "", active: false }
         end if
-        ex.session = studio_session.tick(ex.session)
+        if studio_ui._ex_live(ex) then
+            tl = studio_session.tick_live(ex.session, studio_ui.kernel_of(app, ex.doc_id))
+            ex.session = tl.session
+            app = studio_ui._set_kernel(app, ex.doc_id, tl.k)
+        else
+            ex.session = studio_session.tick(ex.session)
+        end if
         still = studio_session.is_active(ex.session)
         if still then
             app.exec = ex
@@ -4986,7 +5032,13 @@ library studio_ui
         if running = false then
             return { app: app, action: "idle", detail: "", active: false }
         end if
-        ex.session = studio_session.request_stop(ex.session)
+        if studio_ui._ex_live(ex) then
+            sl = studio_session.stop_live(ex.session, studio_ui.kernel_of(app, ex.doc_id))
+            ex.session = sl.session
+            app = studio_ui._set_kernel(app, ex.doc_id, sl.k)
+        else
+            ex.session = studio_session.request_stop(ex.session)
+        end if
         app.exec = ex
         return { app: app, action: "stopping", detail: ex.sid, active: studio_session.is_active(ex.session) }
     end function
@@ -5004,9 +5056,231 @@ library studio_ui
         if running = false then
             return { app: app, action: "idle", detail: "", active: false }
         end if
-        ex.session = studio_session.force_stop(ex.session, studio_ui.force_grace())
+        if studio_ui._ex_live(ex) then
+            fl = studio_session.force_live(ex.session, studio_ui.kernel_of(app, ex.doc_id), studio_ui.force_grace())
+            ex.session = fl.session
+            app = studio_ui._set_kernel(app, ex.doc_id, fl.k)
+        else
+            ex.session = studio_session.force_stop(ex.session, studio_ui.force_grace())
+        end if
         app.exec = ex
         return { app: app, action: "forced", detail: ex.sid, active: studio_session.is_active(ex.session) }
+    end function
+
+    ' ---- live mode ----------------------------------------------------------
+    '
+    ' A gBASIC document runs by REPLAY (everything above the section, in a
+    ' fresh child: exact, reproducible) or LIVE (only the section, in a kept
+    ' `gbasic --kernel` session: fast, stateful). The choice is per document
+    ' and in memory: a live session does not survive closing Studio, so
+    ' neither does the choice -- a document opens in replay, which is the mode
+    ' whose results can be reproduced. See `studio_kernel`.
+
+    ' Whether the strip offers Live at all: a gBASIC document. A `.sql` one
+    ' already runs each cell alone, the database being its session.
+    function shows_live(app)
+        doc = studio_docs.active_doc(app.dm)
+        if doc = nothing then
+            return false
+        end if
+        return studio_ui.is_gbasic(doc.path)
+    end function
+
+    ' Whether the ACTIVE document is live.
+    function live_now(app)
+        doc = studio_docs.active_doc(app.dm)
+        if doc = nothing then
+            return false
+        end if
+        return studio_ui.is_live(app, doc.id)
+    end function
+
+    function is_live(app, doc_id)
+        m = app["live_docs"]
+        if is_unknown(m) then
+            return false
+        end if
+        return has(m, doc_id)
+    end function
+
+    function kernel_of(app, doc_id)
+        ks = app["kernels"]
+        if is_unknown(ks) then
+            return nothing
+        end if
+        if has(ks, doc_id) then
+            return ks[doc_id]
+        end if
+        return nothing
+    end function
+
+    function _set_kernel(app, doc_id, k)
+        ks = app["kernels"]
+        if is_unknown(ks) then
+            ks = {}
+        end if
+        ks[doc_id] = k
+        app.kernels = ks
+        return app
+    end function
+
+    function _ex_live(ex)
+        v = ex["live"]
+        if is_unknown(v) then
+            return false
+        end if
+        return v = true
+    end function
+
+    ' Live on or off for the active gBASIC document. Turning it OFF ends the
+    ' session -- its variables go -- and says so; turning it on starts nothing
+    ' until the first run.
+    function toggle_live(app)
+        doc = studio_docs.active_doc(app.dm)
+        if doc = nothing then
+            return { app: app, action: "none", detail: "" }
+        end if
+        if not studio_ui.is_gbasic(doc.path) then
+            return { app: app, action: "live-not-gbasic", detail: doc.path }
+        end if
+        if studio_ui._doc_running(app, doc.id) then
+            return { app: app, action: "busy", detail: "running" }
+        end if
+        m = app["live_docs"]
+        if is_unknown(m) then
+            m = {}
+        end if
+        if has(m, doc.id) then
+            nm = {}
+            for each key in keys(m)
+                if key != doc.id then
+                    nm[key] = m[key]
+                end if
+            end for
+            app.live_docs = nm
+            app = studio_ui._end_kernel(app, doc.id)
+            return { app: app, action: "live-off", detail: studio_ui._leaf(doc.path) }
+        end if
+        m[doc.id] = true
+        app.live_docs = m
+        return { app: app, action: "live-on", detail: studio_ui._leaf(doc.path) }
+    end function
+
+    ' A fresh session: the scope is thrown away, and the next run starts a new
+    ' kernel. Back to "nothing has run", which is how a live document gets back
+    ' in line with its code.
+    function restart_live(app)
+        doc = studio_docs.active_doc(app.dm)
+        if doc = nothing then
+            return { app: app, action: "none", detail: "" }
+        end if
+        if not studio_ui.is_live(app, doc.id) then
+            return { app: app, action: "live-not-on", detail: studio_ui._leaf(doc.path) }
+        end if
+        if studio_ui._doc_running(app, doc.id) then
+            return { app: app, action: "busy", detail: "running" }
+        end if
+        app = studio_ui._end_kernel(app, doc.id)
+        return { app: app, action: "live-restarted", detail: studio_ui._leaf(doc.path) }
+    end function
+
+    ' Every session ended: the window is closing. A kernel is a child of
+    ' Studio's, and one left running would outlive the window holding its
+    ' only way in.
+    function end_kernels(app)
+        ks = app["kernels"]
+        if is_unknown(ks) then
+            return app
+        end if
+        for each key in keys(ks)
+            app = studio_ui._end_kernel(app, key)
+        end for
+        return app
+    end function
+
+    function _end_kernel(app, doc_id)
+        k = studio_ui.kernel_of(app, doc_id)
+        if k != nothing then
+            k = studio_kernel.shutdown(k, studio_ui.force_grace())
+            app = studio_ui._set_kernel(app, doc_id, k)
+        end if
+        return app
+    end function
+
+    function _doc_running(app, doc_id)
+        ex = app["exec"]
+        if is_unknown(ex) then
+            return false
+        end if
+        if ex = nothing then
+            return false
+        end if
+        if ex.doc_id != doc_id then
+            return false
+        end if
+        return studio_session.is_active(ex.session)
+    end function
+
+    ' One line about the live session, for the strip, or "" in replay. It is
+    ' the answer to hidden state: which sections CHANGED since this session
+    ' ran them, and which runnable sections ABOVE the caret it never ran.
+    ' Functions and shapes are kept current by every run, so they are never
+    ' named here.
+    function live_line(app)
+        doc = studio_docs.active_doc(app.dm)
+        if doc = nothing then
+            return ""
+        end if
+        if not studio_ui.is_live(app, doc.id) then
+            return ""
+        end if
+        k = studio_ui.kernel_of(app, doc.id)
+        if not studio_kernel.alive(k) then
+            if k != nothing then
+                if k.why != "" then
+                    return "live: " + k.why + " -- a run starts a fresh session"
+                end if
+            end if
+            return "live: no session yet -- a run starts one"
+        end if
+        vw = studio_ui.view_for(app)
+        app = vw.app
+        st = vw.st
+        here = studio_ui.section_for(st, doc.content, doc.cursor.line, doc.cursor.column)
+        changed = []
+        unrun = []
+        above = true
+        for each sec in st.sections
+            if sec.id = here then
+                above = false
+            end if
+            if not studio_session.live_synced_kind(sec.kind) then
+                had = studio_kernel.ran_as(k, sec.id)
+                if had = nothing then
+                    if above then
+                        unrun = append(unrun, sec.id)
+                    end if
+                else
+                    if had.fp != studio_results.fingerprint_of(sec) then
+                        changed = append(changed, sec.id)
+                    end if
+                end if
+            end if
+        end for
+        line = "live session: " + k.runs + " run"
+        if k.runs != 1 then
+            line = line + "s"
+        end if
+        if count(changed) > 0 then
+            line = line + "; changed since it ran them: " + join(changed, ", ")
+        end if
+        if count(unrun) > 0 then
+            line = line + "; not run above here: " + join(unrun, ", ")
+        end if
+        if count(changed) + count(unrun) > 0 then
+            line = line + " -- Restart to bring it back in line"
+        end if
+        return line
     end function
 
     ' ---- what the run strip and its panes show ------------------------------

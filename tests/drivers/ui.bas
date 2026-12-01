@@ -173,6 +173,46 @@ function drive(app)
   return app
 end function
 
+' A LIVE run to its end, on a real deadline: the kernel answers in its own
+' time, and a tick count would fall out of the loop before it had (the
+' `acts_task` lesson in CLAUDE.md).
+function drive_live(app)
+  r = studio_ui.tick_run(app)
+  app = r.app
+  t0 = monotonic()
+  while r.active and monotonic() - t0 < 20
+    sleep(0.02)
+    r = studio_ui.tick_run(app)
+    app = r.app
+  end while
+  if r.active then
+    print "   (timed out waiting for the live run)"
+  end if
+  print "   " + studio_ui.exec_summary(app)
+  return app
+end function
+
+' Put the caret on a 1-based line and press Run, live or not.
+function run_at(app, id, line1)
+  c = studio_ui.sync_cursor(app, id, line1 - 1, 0)
+  app = c.app
+  r = studio_ui.run_section(app, line1 - 1, 0)
+  app = r.app
+  print "-> Run at line " + line1 + ": " + r.action + " " + r.detail
+  if r.active then
+    app = drive_live(app)
+    ex = app.exec
+    print "   output: <" + ex.session.out_target + ">"
+    if ex.session.out_prefix != "" then
+      print "   replayed first: <" + ex.session.out_prefix + ">"
+    end if
+    for each a in ex.session.attribution
+      print "   ! " + a.where + " " + a.line + ":" + a.column + " " + a.message
+    end for
+  end if
+  return app
+end function
+
 ' Index of the first nav row whose kind matches and whose label ends with `suffix`.
 ' Tests address rows the way a user does — by what they see — so an index shift
 ' shows up as a changed action rather than a silently different row.
@@ -1612,6 +1652,112 @@ program main(args)
     p = studio_ui.inline_plan(app)
     print "  the plan keeps it: tall " + json_encode(p.tall) + ", heights " + json_encode(p.heights)
     print "  an unknown block's title opens nothing: " + studio_ui.open_block_table(app, "res-nothing").action
+  end if
+
+  ' LIVE MODE: a section run alone in a kept `gbasic --kernel` session.
+  if mode = "live" then
+    lf{file} = projdir + "/flow.bas"
+    write(lf, "'' setup\nprint \"setup ran\"\nx = 20\nrows = [{a: 1}, {a: 2}]\n\nfunction twice(v)\n  return v * 2\nend function\n'' the work\nprint twice(x) + 2\n'' a loop\nn = 0\nwhile n >= 0\n  n = n + 1\nend while\n'' after the loop\nprint n > 0\nprint later(1)\n\nfunction later(v)\n  return v\nend function\n")
+    rows = studio_ui.nav_rows(app)
+    r = studio_ui.activate_row(app, rows, row_index(rows, "file", "flow.bas"))
+    app = r.app
+    app.clock_fixed = 1000
+    id = studio_docs.active_doc(app.dm).id
+    v = studio_ui.view_for(app)
+    app = v.app
+    for each sec in v.st.sections
+      print "  " + sec.id + "  " + sec.kind + "  lines " + sec.start_line + "-" + sec.end_line
+    end for
+
+    banner("Live on: nothing runs until a section does")
+    t = studio_ui.toggle_live(app)
+    app = t.app
+    print "  " + studio_ui.action_notice(t.action, t.detail)
+    print "  " + studio_ui.live_line(app)
+
+    banner("the work, before the setup: x is not there, and the strip says what has not run")
+    app = run_at(app, id, 10)
+    print "  " + studio_ui.live_line(app)
+
+    banner("the setup, then the work: the setup is NOT run again")
+    app = run_at(app, id, 2)
+    print "   variables: " + app.exec.session.vars_status
+    for each vv in app.exec.session.vars
+      print "     " + vv.name + " " + vv.kind
+    end for
+    app = run_at(app, id, 10)
+    print "  " + studio_ui.live_line(app)
+
+    banner("a function edited: sent again by the next run, never named as stale")
+    doc = studio_docs.active_doc(app.dm)
+    app = studio.edit_document(app, id, replace(doc.content, "return v * 2", "return v * 3"))
+    app = run_at(app, id, 10)
+    print "  " + studio_ui.live_line(app)
+
+    banner("the setup edited: the session no longer matches it, and says so")
+    doc = studio_docs.active_doc(app.dm)
+    app = studio.edit_document(app, id, replace(doc.content, "x = 20", "x = 30"))
+    c = studio_ui.sync_cursor(app, id, 9, 0)
+    app = c.app
+    print "  " + studio_ui.live_line(app)
+
+    banner("Stop interrupts the loop and KEEPS the session")
+    c = studio_ui.sync_cursor(app, id, 11, 0)
+    app = c.app
+    r = studio_ui.run_section(app, 11, 0)
+    app = r.app
+    print "-> Run at line 12: " + r.action
+    t0 = monotonic()
+    while monotonic() - t0 < 0.5
+      tk = studio_ui.tick_run(app)
+      app = tk.app
+      sleep(0.02)
+    end while
+    sp = studio_ui.stop_run(app)
+    app = sp.app
+    print "   stop: " + sp.action
+    app = drive_live(app)
+    ' Where the loop was when it stopped is timing, so the line is not shown.
+    for each a in app.exec.session.attribution
+      print "   ! " + a.where + " " + a.message
+    end for
+    ' `later` is below and this file has no program block, so replay could
+    ' not call it, and neither may live: it is not sent.
+    app = run_at(app, id, 17)
+
+    banner("Restart: a fresh session, so x is gone again")
+    rs = studio_ui.restart_live(app)
+    app = rs.app
+    print "  " + studio_ui.action_notice(rs.action, rs.detail)
+    print "  " + studio_ui.live_line(app)
+    app = run_at(app, id, 10)
+
+    banner("Force Stop ends the session, and says its variables are gone")
+    app = run_at(app, id, 2)
+    c = studio_ui.sync_cursor(app, id, 11, 0)
+    app = c.app
+    r = studio_ui.run_section(app, 11, 0)
+    app = r.app
+    t0 = monotonic()
+    while monotonic() - t0 < 0.3
+      tk = studio_ui.tick_run(app)
+      app = tk.app
+      sleep(0.02)
+    end while
+    fs = studio_ui.force_stop_run(app)
+    app = fs.app
+    print "   force: " + fs.action + "  " + app.exec.session.message
+    print "   " + studio_ui.exec_summary(app)
+    tk = studio_ui.tick_run(app)
+    app = tk.app
+    print "  " + studio_ui.live_line(app)
+
+    banner("Live off: replay again, the setup replayed above the work")
+    t = studio_ui.toggle_live(app)
+    app = t.app
+    print "  " + studio_ui.action_notice(t.action, t.detail)
+    app = run_at(app, id, 10)
+    print "  live line in replay: <" + studio_ui.live_line(app) + ">"
   end if
 
   if mode = "steps" then

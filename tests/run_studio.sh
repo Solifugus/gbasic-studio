@@ -887,7 +887,7 @@ done
 for m in sqlconn rows open expand project bounds tabs edit save newproj refresh \
          newfile newfolder adopt exit \
          names rename delete closetab notice \
-         run runstop runerr runrefuse badsyntax filetypes projfile projpin newproj2 panes context menus settings projtabs anchors cursor drafts branch table overlay overlay_conflict inline measured lesson portable steps builders tableblock; do
+         run runstop runerr runrefuse badsyntax filetypes projfile projpin newproj2 panes context menus settings projtabs anchors cursor drafts branch table overlay overlay_conflict inline measured lesson portable steps builders tableblock live; do
     run_ui "$m"
 done
 
@@ -1207,6 +1207,13 @@ fi
     rm -rf "$qh" "$qp"; mkdir -p "$qh"; mkproj_ui "$qp"
     printf 'rows = [3, 1, 2]\nprint count(rows)\nfor each r in rows\n    print r\nnext\nprint "done"\n' > "$qp/flow.bas"
     qt_mode_tier qtview_steps steps "$qh" "$qp" "a margin click splits a section; undo takes it back"
+
+    # LIVE MODE in the window: the Live box, two runs (the second not
+    # replaying the first), Restart Session, and the box unticked.
+    qh="$tmproot/qtview_live"; qp="$tmproot/qtview_live_proj"
+    rm -rf "$qh" "$qp"; mkdir -p "$qh"; mkproj_ui "$qp"
+    printf 'x = 20\nprint "setup ran"\n'"''"' the work\nprint x + 22\n' > "$qp/flow.bas"
+    qt_mode_tier qtview_live live "$qh" "$qp" "Live ticked, a section run alone, Restart, Live unticked"
 
     # STUDIO ON A SMALLER BACKEND (gBASIC 0.12.0's capability groups): Qt
     # with the four groups Studio guards withheld, which is what a second

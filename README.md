@@ -51,6 +51,11 @@ writes into a project of yours unless you ask it to.
 - **Sections and replay.** Run any section; Studio runs what it depends on
   first, so a result always comes from the code as written. Each section keeps
   the history of its runs, and knows when one is stale.
+- **Live, when you want speed.** Tick **Live** on the run strip and each
+  section runs alone, in a session that keeps its variables between runs --
+  for slow setup, or a database a replay would build twice. The strip says
+  which sections changed since the session ran them, and **Restart Session**
+  starts clean.
 - **Steps where you want them.** Click in the margin beside a statement to
   split a section there (Studio writes `'' ---`, a comment plain gBASIC
   ignores); click it again, or Ctrl+Z, to take it out. Run each step on its

@@ -1,0 +1,70 @@
+  sec-1  statements  lines 2-4
+  sec-2  function  lines 6-8
+  sec-3  statements  lines 10-10
+  sec-4  statements  lines 12-15
+  sec-5  statements  lines 17-18
+  sec-6  function  lines 20-22
+== Live on: nothing runs until a section does ==
+  live: flow.bas runs each section alone, in a session kept between runs -- Restart clears it
+  live: no session yet -- a run starts one
+== the work, before the setup: x is not there, and the strip says what has not run ==
+-> Run at line 10: running sec-3
+   exec: run: finished [sec-3] — exit 1
+   output: <>
+   ! target 10:16 undefined variable: x
+  live session: 1 run; not run above here: sec-1 -- Restart to bring it back in line
+== the setup, then the work: the setup is NOT run again ==
+-> Run at line 2: running sec-1
+   exec: run: finished [sec-1] — exit 0
+   output: <setup ran
+>
+   variables: captured
+     rows array
+     x number
+-> Run at line 10: running sec-3
+   exec: run: finished [sec-3] — exit 0
+   output: <42
+>
+  live session: 3 runs
+== a function edited: sent again by the next run, never named as stale ==
+-> Run at line 10: running sec-3
+   exec: run: finished [sec-3] — exit 0
+   output: <62
+>
+  live session: 4 runs
+== the setup edited: the session no longer matches it, and says so ==
+  live session: 4 runs; changed since it ran them: sec-1 -- Restart to bring it back in line
+== Stop interrupts the loop and KEEPS the session ==
+-> Run at line 12: running
+   stop: stopping
+   exec: run: finished [sec-4] — killed by signal 2
+   ! target interrupted
+-> Run at line 17: running sec-5
+   exec: run: finished [sec-5] — exit 1
+   output: <true
+>
+   ! target 18:1 undefined function: later -- no function, library function or builtin of that name is in scope at this call (has_builtin("later") asks without raising)
+== Restart: a fresh session, so x is gone again ==
+  live session restarted: nothing has run in it yet
+  live: no session yet -- a run starts one
+-> Run at line 10: running sec-3
+   exec: run: finished [sec-3] — exit 1
+   output: <>
+   ! target 10:16 undefined variable: x
+== Force Stop ends the session, and says its variables are gone ==
+-> Run at line 2: running sec-1
+   exec: run: finished [sec-1] — exit 0
+   output: <setup ran
+>
+   force: forced  the live session was stopped by force; its variables are gone
+   exec: run: finished [sec-4] — killed by signal 9
+  live: the live session was stopped by force; its variables are gone -- a run starts a fresh session
+== Live off: replay again, the setup replayed above the work ==
+  replay: flow.bas runs each section after everything above it; the live session was ended
+-> Run at line 10: running sec-3
+   exec: run: finished [sec-3] — exit 0
+   output: <92
+>
+   replayed first: <setup ran
+>
+  live line in replay: <>

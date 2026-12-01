@@ -52,6 +52,7 @@ library studio_session
     load studio_sections
     load persist
     load studio_paths
+    load studio_kernel
     function schema_version()
         return 1
     end function
@@ -204,7 +205,9 @@ library studio_session
             ' enough for a well-behaved child to run its SIGTERM handler and exit,
             ' short enough that the user learns quickly that force is needed.
             stop_ticks: 0,
-            stop_grace_ticks: 20
+            stop_grace_ticks: 20,
+            ' A LIVE run's bookkeeping (`run_live`); `nothing` for replay.
+            live: nothing
         }
     end function
 
@@ -1477,6 +1480,267 @@ library studio_session
         session = studio_session._resolve_split(session)
         session = studio_session._to(session, "finished")
         session = studio_session.cleanup_prefix(session)
+        return session
+    end function
+
+    ' ---- live: a section run in a kept session --------------------------
+
+    ' Which declarations a live session keeps CURRENT on its own: a function
+    ' or a shape is a definition, so sending it again changes nothing but the
+    ' definition, and a section calling one defined further down the file then
+    ' works as it does under replay (which hoists them). Not a `database`, a
+    ' `server`, a `window` or an `sql` block: those open, serve or need a
+    ' database, so they run when the user runs them, like statements.
+    function live_synced_kind(kind)
+        return kind = "function" or kind = "shape"
+    end function
+
+    ' Whether replay would have `s` defined when `target` runs: it is above the
+    ' target (in the replayed prefix), or it is a top-level declaration below
+    ' it that replay HOISTS, which it does only when a `program` block is in
+    ' the prefix -- the same test `materialize_text` makes. A live session
+    ' sends no function the file itself could not reach, or a section would
+    ' work live and fail by replay, and in `gbasic` itself.
+    function _live_visible(sections, target, s)
+        if s.start_offset < target.start_offset then
+            return true
+        end if
+        if s.anchor.ancestry != "top" then
+            return false
+        end if
+        if s.start_offset < target.end_offset then
+            return false
+        end if
+        for each p in sections.sections
+            if left(p.anchor.ancestry, 8) = "program:" then
+                if p.start_offset < target.end_offset then
+                    return true
+                end if
+            end if
+        end for
+        return false
+    end function
+
+    ' The text a section is sent as: from the start of its first LINE, so a
+    ' column in a diagnostic means the same column as in the editor.
+    function _live_text(source, sec)
+        ls = studio_session._line_start(source, sec.start_offset)
+        return studio_session._byte_slice(source, ls, sec.end_offset) + "\n"
+    end function
+
+    ' Start a LIVE run of `section_id` in kernel `k`. Returns { session, k }.
+    '
+    ' Up to four chunks, sent at once (the kernel queues them):
+    '   d<run>-<n>  each function or shape that changed since the session last
+    '               had it, or that it never had (not the target itself)
+    '   b<run>      the variable dump BEFORE, so "what this section made or
+    '               changed" is answered as under replay
+    '   r<run>      the section
+    '   v<run>      the variable dump after, with previews
+    ' Their replies are laid into the session's fields in the shape a replayed
+    ' first section leaves -- `out_raw` holds the before-dump, the section's
+    ' output, then the after-dump, each behind its marker -- so `finalize`,
+    ' the result, the panes, the inline blocks and the tables are the ones
+    ' every run goes through. The kernel reports DOCUMENT lines, so there is
+    ' no map.
+    function run_live(session, k, sections, source, section_id, path)
+        if studio_session.is_active(session) then
+            session.reason = "already-running"
+            session.message = "a run is already in progress for this document"
+            return { session: session, k: k }
+        end if
+        now = studio_session._now(session)
+        session.started_epoch = now
+        session.finished_epoch = now
+        gate = studio_session.can_run(sections, section_id)
+        if not gate.ok then
+            session = studio_session._to(session, "refused")
+            session.section_id = section_id
+            session.reason = gate.reason
+            session.message = gate.message
+            return { session: session, k: k }
+        end if
+        session = studio_session._reset(session, section_id)
+        target = studio_sections.section_by_id(sections, section_id)
+        session.split_out = "exact"
+        session.split_err = "exact"
+        session.vars_marker = studio_session._vars_marker(session)
+        session.vars_before_marker = studio_session._vars_before_marker(session)
+        session.vars_raw = ""
+        session.vars = []
+        session.vars_status = "none"
+        session.vars_before_raw = ""
+        session.vars_before = []
+        session.vars_before_status = "none"
+
+        if not studio_kernel.alive(k) then
+            k = studio_kernel.create(session.interpreter, session.env)
+            k = studio_kernel.start(k)
+        end if
+        k.seq = k.seq + 1
+        tag = "" + k.seq
+        synced = []
+        ids = []
+        n = 0
+        for each sec in sections.sections
+            if sec.id != section_id and studio_session.live_synced_kind(sec.kind) and studio_session._live_visible(sections, target, sec) then
+                fp = studio_results.fingerprint_of(sec)
+                had = studio_kernel.ran_as(k, sec.id)
+                want = had = nothing
+                if not want then
+                    want = had.fp != fp
+                end if
+                if want then
+                    n = n + 1
+                    id = "d" + tag + "-" + n
+                    k = studio_kernel.send(k, studio_kernel.run_request(id,
+                            studio_session._live_text(source, sec), sec.start_line, path))
+                    ids = append(ids, id)
+                    synced = append(synced, { id: id, sid: sec.id, fp: fp })
+                end if
+            end if
+        end for
+        before = studio_session._vars_helpers(true, session.detail_rules) +
+                 studio_session._vars_walk(session.vars_before_marker, false, [])
+        k = studio_kernel.send(k, studio_kernel.run_request("b" + tag, before, 1, ""))
+        k = studio_kernel.send(k, studio_kernel.run_request("r" + tag,
+                studio_session._live_text(source, target), target.start_line, path))
+        after = studio_session._vars_walk(session.vars_marker, true, session.detail_rules)
+        k = studio_kernel.send(k, studio_kernel.run_request("v" + tag, after, 1, ""))
+        ids = append(ids, "b" + tag)
+        ids = append(ids, "r" + tag)
+        ids = append(ids, "v" + tag)
+        session.live = { tag: tag, ids: ids, synced: synced, ok: false, done_run: false,
+                         interrupted: false, fp: studio_results.fingerprint_of(target),
+                         before_out: "", target_out: "", after_out: "" }
+        session = studio_session._to(session, "materializing")
+        session = studio_session._to(session, "running")
+        if k.state = "lost" then
+            session = studio_session._live_end(session, false)
+            session.reason = "kernel-lost"
+            session.message = k.why
+        end if
+        return { session: session, k: k }
+    end function
+
+    ' One poll of a live run. Returns { session, k }.
+    function tick_live(session, k)
+        if not studio_session.is_active(session) then
+            return { session: session, k: k }
+        end if
+        k = studio_kernel.pump(k)
+        t = studio_kernel.take(k, session.live.ids)
+        k = t.k
+        lv = session.live
+        tag = lv.tag
+        finished = false
+        for each r in t.replies
+            rid = r["id"]
+            if has(r, "interrupted") then
+                lv.interrupted = true
+            else
+                if has(r, "stream") then
+                    if rid = "b" + tag then
+                        lv.before_out = lv.before_out + r.text
+                    else
+                        if rid = "v" + tag then
+                            lv.after_out = lv.after_out + r.text
+                        else
+                            if r.stream = "err" then
+                                session.stderr_raw = session.stderr_raw + r.text
+                            else
+                                ' A declaration prints nothing, but if it did
+                                ' it is the section's run's output all the same.
+                                lv.target_out = lv.target_out + r.text
+                            end if
+                        end if
+                    end if
+                end if
+                if has(r, "diagnostic") then
+                    ' One `--json-diagnostics` line, the form
+                    ' `parse_diagnostics` already reads; at the document's line.
+                    session.stderr_raw = session.stderr_raw + json_encode(r.diagnostic) + "\n"
+                end if
+                if has(r, "done") then
+                    if rid = "r" + tag then
+                        lv.ok = r.ok
+                        lv.done_run = true
+                        k = studio_kernel.note_ran(k, session.section_id, lv.fp, r.ok, true)
+                    end if
+                    for each sy in lv.synced
+                        if sy.id = rid and r.ok then
+                            k = studio_kernel.note_ran(k, sy.sid, sy.fp, true, false)
+                        end if
+                    end for
+                    if rid = "v" + tag then
+                        finished = true
+                    end if
+                end if
+            end if
+        end for
+        session.live = lv
+        if finished then
+            session = studio_session._live_end(session, lv.ok)
+            return { session: session, k: k }
+        end if
+        if k.state = "lost" then
+            session = studio_session._live_end(session, false)
+            session.reason = "kernel-lost"
+            session.message = k.why
+        end if
+        return { session: session, k: k }
+    end function
+
+    ' Stop a live run: interrupt the chunk and KEEP the session. The section's
+    ' `done` (not ok) and the after-dump still arrive, so the run ends through
+    ' `tick_live` like any other, with what the scope holds now.
+    function stop_live(session, k)
+        if not studio_session.is_active(session) then
+            return { session: session, k: k }
+        end if
+        session.stop_ticks = 0
+        session = studio_session._to(session, "stopping")
+        k = studio_kernel.interrupt(k)
+        return studio_session.tick_live(session, k)
+    end function
+
+    ' Force Stop of a live run: the chunk would not be interrupted, so the
+    ' kernel is killed and the session's scope goes with it -- said in the
+    ' message, because a person is about to find their variables gone.
+    function force_live(session, k, grace_seconds)
+        if not studio_session.is_active(session) then
+            return { session: session, k: k }
+        end if
+        if session.state = "running" then
+            session = studio_session._to(session, "stopping")
+        end if
+        k = studio_kernel.kill(k, grace_seconds)
+        session = studio_session._live_end(session, false)
+        session.signal = 9
+        session.reason = "kernel-lost"
+        session.message = k.why
+        return { session: session, k: k }
+    end function
+
+    ' The run is over: lay its streams out as a replayed first section's are
+    ' and resolve them through the same peelers.
+    function _live_end(session, ok)
+        lv = session.live
+        session.out_raw = lv.before_out + lv.target_out + lv.after_out
+        session.exit_code = 0
+        session.success = ok
+        if not ok then
+            session.exit_code = 1
+        end if
+        if lv.interrupted then
+            ' What Ctrl+C would have sent. `success` false with signal 2 is how
+            ' the window tells "stopped" from "failed".
+            session.exit_code = -1
+            session.signal = 2
+        end if
+        session.finished_epoch = studio_session._now(session)
+        session = studio_session._resolve_split(session)
+        session = studio_session._to(session, "finished")
         return session
     end function
 

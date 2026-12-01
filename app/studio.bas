@@ -2016,6 +2016,24 @@ function on_qt_force_stop()
     return qt_took(studio_ui.force_stop_run(G.app))
 end function
 
+' The Live box. The render writes `checked` from the model, and a write can
+' echo back as `changed`, so this acts only when the box and the model
+' DISAGREE -- an echo finds them agreeing and does nothing.
+function on_qt_live()
+    if G.redrawing then
+        return nothing
+    end if
+    want = ui.read(G.win, "live_chk", "checked")
+    if want = studio_ui.live_now(G.app) then
+        return nothing
+    end if
+    return qt_took(studio_ui.toggle_live(G.app))
+end function
+
+function on_qt_restart_live()
+    return qt_took(studio_ui.restart_live(G.app))
+end function
+
 ' ---- the menus ------------------------------------------------------------
 '
 ' ONE FUNCTION PER ITEM, because a handler takes no arguments and so cannot be
@@ -2394,6 +2412,8 @@ function qt_wire(win)
     win = qt_on(win, "run_all_btn", "pressed", on_qt_run_all)
     win = qt_on(win, "stop_btn", "pressed", on_qt_stop)
     win = qt_on(win, "force_btn", "pressed", on_qt_force_stop)
+    win = qt_on(win, "live_chk", "changed", on_qt_live)
+    win = qt_on(win, "restart_btn", "pressed", on_qt_restart_live)
     win = qt_on(win, "snippet_btn", "pressed", on_qt_snippet)
     win = qt_on(win, "schema_btn", "pressed", on_qt_schema)
     win = qt_on(win, "bind_btn", "pressed", on_qt_bind)
@@ -3335,6 +3355,48 @@ program main(args)
         print "  sections: " + qt_section_list()
         z = ui.gutter_press(win, ed, 5)
         print "margin pressed inside the loop: " + G.last_action + " -- " + ui.read(win, studio_shell_qt.part_status(), "text")
+        z = ui.close(win)
+        return nothing
+    end if
+
+    if mode = "live" then
+        ' LIVE MODE, pressed for real: the Live box, Run Section twice (the
+        ' second does NOT replay the first), Restart Session, and the box
+        ' unticked again. What a live run says is decided in `studio_ui`
+        ' and asserted by `ui_live`; this is the strip and its wiring.
+        rows = studio_ui.nav_rows(G.app)
+        ro = studio_ui.activate_row(G.app, rows, studio_qt_row_index(rows, "file", "flow.bas"))
+        G.app = ro.app
+        z = qt_redraw()
+        doc = studio_docs.active_doc(G.app.dm)
+        ed = studio_shell_qt.part_editor(doc.id)
+        print "a gBASIC file offers Live: " + string(ui.read(win, "live_chk", "visible")) + ", ticked: " + string(ui.read(win, "live_chk", "checked")) + ", Restart shown: " + string(ui.read(win, "restart_btn", "visible"))
+        z = ui.invoke(win, "live_chk", "press")
+        print "Live ticked: " + G.last_action + ", Restart shown: " + string(ui.read(win, "restart_btn", "visible"))
+        print "  the strip: " + ui.read(win, "run_live", "text")
+        z = ui.caret_to(win, ed, 1, 1)
+        G.app = qt_sync_caret(G.app)
+        z = ui.invoke(win, "run_btn", "press")
+        went = qt_tables_wait()
+        z = qt_redraw()
+        print "Run Section on the setup: " + went + " -> <" + trim(ui.read(win, "target_body", "text")) + ">"
+        z = ui.caret_to(win, ed, 4, 1)
+        G.app = qt_sync_caret(G.app)
+        z = ui.invoke(win, "run_btn", "press")
+        went = qt_tables_wait()
+        z = qt_redraw()
+        print "Run Section on the work: " + went + " -> <" + trim(ui.read(win, "target_body", "text")) + ">, replayed first: <" + trim(ui.read(win, "prefix_body", "text")) + ">"
+        print "  the strip: " + ui.read(win, "run_live", "text")
+        z = ui.invoke(win, "restart_btn", "press")
+        print "Restart Session: " + G.last_action + " -- " + ui.read(win, "run_live", "text")
+        z = ui.invoke(win, "live_chk", "press")
+        print "Live unticked: " + G.last_action + ", Restart shown: " + string(ui.read(win, "restart_btn", "visible")) + ", the live line shown: " + string(ui.read(win, "run_live", "visible"))
+        rows = studio_ui.nav_rows(G.app)
+        ro = studio_ui.activate_row(G.app, rows, studio_qt_row_index(rows, "file", "README.md"))
+        G.app = ro.app
+        z = qt_redraw()
+        print "README.md offers Live: " + string(ui.read(win, "live_chk", "visible"))
+        G.app = studio_ui.end_kernels(G.app)
         z = ui.close(win)
         return nothing
     end if
@@ -4457,6 +4519,9 @@ program main(args)
     ' removed. And it EXITS: when the person closes the window the client may
     ' still hold standard input open, and a live stdin source would keep the
     ' process waiting for it (measured: as long as the client's pipe lasted).
+    ' Every live session ends with the window: a kernel left running would
+    ' outlive the only thing that could talk to it.
+    G.app = studio_ui.end_kernels(G.app)
     if mode = "mcp" then
         if default(env("GBASIC_STUDIO_MCP_FRESH"), "") != "1" then
             saved = studio.persist(G.app)

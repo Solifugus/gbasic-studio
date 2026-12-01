@@ -38,6 +38,10 @@ The release is cut when that gBASIC is published.
 - A table under its section: numbers right-aligned and rows numbered; its
   corner turns it tall (each field a row) and back, its title opens the full
   grid, and its height is yours to drag.
+- Live mode, per document: each section runs alone in a session kept between
+  runs (`gbasic --kernel`), with the strip saying which sections changed since
+  the session ran them and which above it never ran; Stop keeps the session,
+  Restart Session clears it.
 - Branches (alternative values) and overlays (alternative code for a section),
   without editing the file.
 - `.sql` documents against SQLite, PostgreSQL and ODBC, with Run All, a schema

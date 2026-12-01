@@ -1,0 +1,9 @@
+a gBASIC file offers Live: true, ticked: false, Restart shown: false
+Live ticked: live-on, Restart shown: true
+  the strip: live: no session yet -- a run starts one
+Run Section on the setup: ran -> <setup ran>
+Run Section on the work: ran -> <42>, replayed first: <(none)>
+  the strip: live session: 2 runs
+Restart Session: live-restarted -- live: no session yet -- a run starts one
+Live unticked: live-off, Restart shown: false, the live line shown: false
+README.md offers Live: false
