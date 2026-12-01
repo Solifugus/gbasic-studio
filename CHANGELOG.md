@@ -32,7 +32,8 @@ The release is cut when that gBASIC is published.
 ### Running code
 
 - A Run menu: Run Section (Ctrl+Enter), Run Section and Go to the Next
-  (Ctrl+Shift+Enter), Run All, Stop, Force Stop, Live, Restart Session.
+  (Ctrl+Shift+Enter), Run All, Stop (Esc; a second Esc forces it), Force
+  Stop, Live, Restart Session.
 - Sections: run the one the cursor is in; Studio replays what it depends on,
   and keeps each section's results and history, marked stale after an edit.
 - Results, tables and documentation prose shown under their sections in the

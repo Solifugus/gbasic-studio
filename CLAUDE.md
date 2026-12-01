@@ -1393,6 +1393,14 @@ and words. A QAction carries a shortcut; a button does not.
   after the key. Run-and-advance is Ctrl+Shift+Enter until gBASIC lets an
   item's shortcut win over an editor's key (docs/gbasic_asks.md); the tier
   asserts Shift+Enter is still the editor's, so the day it is not, it says.
+- **Esc is the Run menu's Stop** (Matthew, 2026-12-01, so stopping is one
+  key in Studio and gBASIC's terminal notebook): Esc stops, a second Esc
+  while the run is still stopping forces it (`studio_ui.stop_key`), and with
+  nothing running the handler does NOTHING -- no redraw, no status -- so Esc
+  keeps whatever else it does. Measured in the editor, unlike Shift+Enter:
+  Qt's editor lets Escape through to the shortcut. In a live session the
+  second Esc kills the kernel, as Force Stop does. The Stop BUTTON stays a
+  plain stop. `qtview_live` presses it during a running loop (5 of 5 stable).
 - Run Section and Run All bring the console forward (`qt_console_forward`),
   since Search results may be in front of it.
 

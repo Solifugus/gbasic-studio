@@ -2272,6 +2272,16 @@ function on_qt_stop()
     return qt_took(studio_ui.stop_run(G.app))
 end function
 
+' Esc, the Run menu's Stop: stop, then force; with nothing running it does
+' nothing at all -- no redraw, no status line -- so Esc is not Studio's then.
+function on_qt_stop_key()
+    r = studio_ui.stop_key(G.app)
+    if r.action = "idle" then
+        return nothing
+    end if
+    return qt_took(r)
+end function
+
 function on_qt_force_stop()
     return qt_took(studio_ui.force_stop_run(G.app))
 end function
@@ -2743,7 +2753,7 @@ function qt_wire(win)
     win = qt_on(win, qt_item("run-section"), "pressed", on_qt_run)
     win = qt_on(win, qt_item("run-advance"), "pressed", on_qt_run_advance)
     win = qt_on(win, qt_item("run-all"), "pressed", on_qt_run_all)
-    win = qt_on(win, qt_item("stop"), "pressed", on_qt_stop)
+    win = qt_on(win, qt_item("stop"), "pressed", on_qt_stop_key)
     win = qt_on(win, qt_item("force-stop"), "pressed", on_qt_force_stop)
     win = qt_on(win, qt_item("live"), "pressed", on_qt_live_item)
     win = qt_on(win, qt_item("restart-live"), "pressed", on_qt_restart_live)
@@ -3834,6 +3844,35 @@ program main(args)
         took = ui.key(win, ed, "Ctrl+Enter")
         went = qt_tables_wait()
         print "Ctrl+Enter on the keypad: took=" + string(took) + ", " + went
+        ' ESC STOPS A RUN, pressed in the editor, and a second Esc forces it;
+        ' with nothing running it does nothing.
+        lp{file} = args[2] + "/spin.bas"
+        write(lp, "n = 0\nwhile n >= 0\n  n = n + 1\nend while\n")
+        rows = studio_ui.nav_rows(G.app)
+        ro = studio_ui.activate_row(G.app, rows, studio_qt_row_index(rows, "file", "spin.bas"))
+        G.app = ro.app
+        z = qt_redraw()
+        sed = studio_shell_qt.part_editor(studio_docs.active_doc(G.app.dm).id)
+        G.last_action = "(nothing)"
+        took = ui.key(win, sed, "Esc")
+        print "Esc with nothing running: took=" + string(took) + ", action " + G.last_action
+        z = ui.caret_to(win, sed, 1, 1)
+        G.app = qt_sync_caret(G.app)
+        z = ui.invoke(win, "run_btn", "press")
+        t0 = monotonic()
+        while monotonic() - t0 < 0.3
+            tk = studio_ui.tick_run(G.app)
+            G.app = tk.app
+            sleep(0.02)
+        end while
+        took = ui.key(win, sed, "Esc")
+        print "Esc in the editor while it runs: took=" + string(took) + ", " + G.last_action + ", state " + studio_ui.exec_session(G.app).state
+        took = ui.key(win, sed, "Esc")
+        print "Esc again: " + G.last_action + ", still running: " + string(studio_session.is_active(studio_ui.exec_session(G.app)))
+        rows = studio_ui.nav_rows(G.app)
+        ro = studio_ui.activate_row(G.app, rows, studio_qt_row_index(rows, "file", "flow.bas"))
+        G.app = ro.app
+        z = qt_redraw()
         z = ui.invoke(win, qt_item("live"), "press")
         print "Run ▸ Live: " + G.last_action + ", the item checked: " + string(ui.read(win, qt_item("live"), "checked")) + ", the box ticked: " + string(ui.read(win, "live_chk", "checked"))
         z = ui.invoke(win, qt_item("live"), "press")

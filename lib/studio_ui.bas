@@ -3194,7 +3194,7 @@ library studio_ui
             return "Run every statement of a .sql file, in order, on one connection."
         end if
         if action = "stop" then
-            return "Ask the running section to stop. A live session keeps its variables."
+            return "Ask the running section to stop (Esc); Esc again while it is stopping forces it. A live session keeps its variables until it is forced."
         end if
         if action = "force-stop" then
             return "Stop it without asking. A live session ends, and its variables with it."
@@ -5264,6 +5264,27 @@ library studio_ui
         end if
         app.exec = ex
         return { app: app, action: "stopping", detail: ex.sid, active: studio_session.is_active(ex.session) }
+    end function
+
+    ' Esc (the Run menu's Stop): a stop, and a SECOND press, while the run is
+    ' still stopping, a force stop -- the order the terminal notebook gives
+    ' Esc too (Matthew, 2026-12-01). With nothing running it is "idle" and the
+    ' adapter does nothing, so Esc keeps whatever else it does.
+    function stop_key(app)
+        ex = app["exec"]
+        if is_unknown(ex) then
+            return { app: app, action: "idle", detail: "", active: false }
+        end if
+        if ex = nothing then
+            return { app: app, action: "idle", detail: "", active: false }
+        end if
+        if not studio_session.is_active(ex.session) then
+            return { app: app, action: "idle", detail: "", active: false }
+        end if
+        if ex.session.state = "stopping" or ex.session.state = "unresponsive" then
+            return studio_ui.force_stop_run(app)
+        end if
+        return studio_ui.stop_run(app)
     end function
 
     ' Stop it and do not take no for an answer.

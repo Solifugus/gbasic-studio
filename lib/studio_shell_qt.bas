@@ -989,6 +989,11 @@ function shortcut_for(action)
     if action = "run-advance" then
         return ["Ctrl+Shift+Return", "Ctrl+Shift+Enter"]
     end if
+    ' Esc stops a run, and a second Esc forces it: the terminal notebook's
+    ' key too (Matthew, 2026-12-01), so stopping is one key in both.
+    if action = "stop" then
+        return "Esc"
+    end if
     ' Notepad++'s keys, which are most editors' too.
     if action = "find" then
         return "Ctrl+F"
