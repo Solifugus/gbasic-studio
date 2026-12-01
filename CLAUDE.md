@@ -103,7 +103,7 @@ directory with `GBASIC_PATH=lib`.
 ## Tests
 
 ```sh
-tests/run_studio.sh            # 235 cases, headless; honours GBASIC / GBASIC_STDLIB
+tests/run_studio.sh            # 236 cases, headless; honours GBASIC / GBASIC_STDLIB
 tests/run_studio_agent.sh      # 30 cases, headless AND offline (scripted transport)
 ```
 
@@ -1431,6 +1431,25 @@ has at 193 MB. Read-write: "sometimes we do need to make edits in place".
   block first took 9.8 s (measured). The regex must be multi-line ("m", as
   `studio_find.compile` makes it): the block test may never be stricter than
   the line test, and without "m" a `^` matched only at a block's start.
+- **The window** (File ▸ Open Data File…, or a file row's Open as Data):
+  an asking grid with a flag column ("edited" or the line's first problem)
+  and a "(more)" column for fields past the expected ones; the selected
+  row's raw line in a one-line editor showing tabs and spaces, whose CARET
+  names the column in the status line (`row 2000 · column 4 "sku" =
+  SKU-12000 · byte 111673`) -- a table answers only its selected ROW, so
+  the current cell is asked of gBASIC; Apply line / Revert line / Save; Find
+  (Normal or regex) over the file; a Problems list whose rows jump there
+  (`scroll_to` takes a row on a table). Indexing runs a step per tick of
+  the window's timer. The grid takes `grow: 3` and the Problems list
+  `max_height`, found by looking at a capture.
+- **An asking table takes no `chosen`** (refused by name at open), so the
+  grid's selection is READ each tick, as the caret is.
+- **NEVER REBUILD A WINDOW FROM ITS OWN HANDLER.** The delimiter choice's
+  `changed` closed and rebuilt the data window, deleting the widget whose
+  signal Qt was still delivering: a segmentation fault in 9 runs of 10
+  (measured), stdout lost with it -- `--line-buffered` showed where. The
+  handler now asks (`qt_data_rebuild_later`) and the next tick rebuilds;
+  Save too. 10 runs of 10 clean and identical after.
 - `open_data` and `line_text`, not `open` and `line`: names a builtin could
   take, which would shadow at every load.
 

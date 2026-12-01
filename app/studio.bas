@@ -1118,6 +1118,342 @@ function on_qt_find_row()
     return nothing
 end function
 
+' ---- the data view -----------------------------------------------------------
+'
+' A large data file read a window at a time (`studio_data`). Every decision
+' is the library's -- the cell, the flag, the status, the title; these read a
+' value off the window and hand it over. Indexing runs a step per tick of the
+' window's timer (`qt_data_tick`), so the first rows are there at once.
+
+function qt_data_open()
+    if G.datawin = nothing then
+        return false
+    end if
+    return ui.is_open(G.datawin)
+end function
+
+' The grid's cell function, named in the record and asked per cell shown.
+function qt_data_cell(row, column)
+    if G.data_src = nothing then
+        return ""
+    end if
+    r = studio_data.cell_of(G.data_src, row, column)
+    G.data_src = r.src
+    return r.text
+end function
+
+function qt_data_show(path, line)
+    src = studio_data.open_data(path)
+    if not src.ok then
+        G.last_action = src.why
+        G.last_detail = path
+        return qt_redraw()
+    end if
+    return qt_data_build(src, line)
+end function
+
+' (Re)build the window over `src` -- the columns are the record's, so a new
+' shape is a new window -- and select `line` once it is indexed.
+function qt_data_build(src, line)
+    if qt_data_open() then
+        z = ui.close(G.datawin)
+    end if
+    G.data_src = studio_data.index_step(src)
+    G.data_nprob = -1
+    G.data_caret = -1
+    G.data_line = 0
+    ' The Problems list's subject, bound out of THIS frame by the name the
+    ' record declares.
+    dproblems = []
+    w = studio_shell_qt.data_window(G.data_src)
+    w = qt_on(w, "dw_problems", "chosen", on_qt_data_problem)
+    w = qt_on(w, "dw_apply", "pressed", on_qt_data_apply)
+    w = qt_on(w, "dw_revert", "pressed", on_qt_data_revert)
+    w = qt_on(w, "dw_save", "pressed", on_qt_data_save)
+    w = qt_on(w, "dw_find", "entered", on_qt_data_find_down)
+    w = qt_on(w, "dw_find_down", "pressed", on_qt_data_find_down)
+    w = qt_on(w, "dw_find_up", "pressed", on_qt_data_find_up)
+    w = qt_on(w, "dw_delim", "changed", on_qt_data_shape)
+    w = qt_on(w, "dw_header", "changed", on_qt_data_shape)
+    G.datawin = w
+    z = ui.open(G.datawin)
+    ' The raw line shows its tabs and spaces: a stray tab or a trailing space
+    ' is often the very fault.
+    on error goto next
+    z = ui.set(G.datawin, "dw_line", "whitespace", true)
+    if error then
+        print to error "data view: whitespace on the raw line: " + error.message
+        error.clear()
+    end if
+    on error stop
+    G.redrawing = true
+    z = ui.options(G.datawin, "dw_delim", studio_shell_qt.data_delimiter_labels())
+    z = ui.write(G.datawin, "dw_delim", studio_data.label_of_delimiter(G.data_src.delim))
+    z = ui.set(G.datawin, "dw_header", "checked", G.data_src.header)
+    G.redrawing = false
+    z = qt_data_refresh()
+    z = ui.invoke(G.datawin, "dw_grid", "fit_columns")
+    G.last_action = "data-opened"
+    G.last_detail = studio_ui._leaf(src.path)
+    if line > 0 then
+        while G.data_src.lines < line and not G.data_src.done
+            G.data_src = studio_data.index_step(G.data_src)
+        end while
+        z = qt_data_refresh()
+        z = qt_data_select(line)
+    end if
+    return nothing
+end function
+
+' The grid's row count, the Problems list, the title and the edit count.
+function qt_data_refresh()
+    src = G.data_src
+    z = ui.rows(G.datawin, "dw_grid", studio_data.data_rows(src))
+    n = count(src.problems)
+    if n != G.data_nprob then
+        dproblems = []
+        for each p in src.problems
+            dproblems = append(dproblems, { label: studio_data.problem_label(src, p) })
+        end for
+        if count(dproblems) = 0 then
+            dproblems = [{ label: "(none so far)" }]
+        end if
+        z = ui.refresh(G.datawin, "dw_problems")
+        G.data_nprob = n
+        head = "Problems (" + string(n + src.more_problems) + ")"
+        if src.more_problems > 0 then
+            head = head + " -- the first " + string(n) + " listed"
+        end if
+        z = ui.set(G.datawin, "dw_problems_head", "text", head)
+    end if
+    z = ui.set(G.datawin, "dw_title", "text", studio_data.title_of(src, studio_ui._leaf(src.path)))
+    z = ui.set(G.datawin, "dw_edits", "text", string(studio_data.edited_count(src)) + " line(s) edited")
+    return nothing
+end function
+
+' A REBUILD IS NEVER DONE FROM THE WINDOW'S OWN HANDLER. Closing the data
+' window inside its delimiter choice's `changed` (or its Save button's
+' `pressed`) deleted the widget whose signal Qt was still delivering: a
+' segmentation fault in nine runs of ten, measured. So a handler asks, and
+' the next tick of the window's timer rebuilds, after the signal is done --
+' the rule the browser's selection handler already follows.
+function qt_data_rebuild_later(src, line)
+    G.data_pending = { src: src, line: line }
+    return nothing
+end function
+
+' One step of indexing, from the window's timer (and a tier's loop).
+function qt_data_tick()
+    if G.data_pending != nothing then
+        p = G.data_pending
+        G.data_pending = nothing
+        z = qt_data_build(p.src, p.line)
+        return nothing
+    end if
+    if not qt_data_open() then
+        return nothing
+    end if
+    if not G.data_src.done then
+        G.data_src = studio_data.index_step(G.data_src)
+        z = qt_data_refresh()
+    end if
+    return qt_data_caret_poll()
+end function
+
+' Select a file line: the grid's row, scrolled to, and its raw line shown.
+function qt_data_select(line)
+    row = line - 1
+    if G.data_src.header then
+        row = line - 2
+    end if
+    if row < 0 then
+        row = 0
+    end if
+    G.redrawing = true
+    z = ui.select(G.datawin, "dw_grid", row)
+    G.redrawing = false
+    top = row - 3
+    if top < 0 then
+        top = 0
+    end if
+    z = ui.scroll_to(G.datawin, "dw_grid", top)
+    return qt_data_show_line(line)
+end function
+
+function qt_data_show_line(line)
+    G.data_line = line
+    r = studio_data.line_text(G.data_src, line)
+    G.data_src = r.src
+    t = r.text
+    if t = nothing then
+        t = ""
+    end if
+    z = ui.write(G.datawin, "dw_line", t)
+    G.data_caret = -1
+    return qt_data_status(0)
+end function
+
+function qt_data_status(col)
+    r = studio_data.line_text(G.data_src, G.data_line)
+    G.data_src = r.src
+    st = studio_data.status_of(G.data_src, G.data_line, r.text, col)
+    G.data_src = st.src
+    return ui.set(G.datawin, "dw_status", "text", st.text)
+end function
+
+' THE COLUMN UNDER THE CARET, from the raw line's editor: a table answers
+' only its selected ROW (asked of gBASIC: the current cell), so the column is
+' named from where the caret is in the line itself.
+function qt_data_caret_poll()
+    ' THE GRID'S SELECTION IS FOLLOWED HERE TOO: an asking table takes no
+    ' `chosen` handler (refused by name at open, measured), so the row a
+    ' person clicks or arrows to is read off it, one cheap read a tick.
+    sel = ui.selected(G.datawin, "dw_grid")
+    if not is_unknown(sel) then
+        line = studio_data.row_line(G.data_src, sel)
+        if line != G.data_line then
+            z = qt_data_show_line(line)
+        end if
+    end if
+    if G.data_line < 1 then
+        return nothing
+    end if
+    c = ui.caret(G.datawin, "dw_line")
+    if is_unknown(c) then
+        return nothing
+    end if
+    if c.line > 1 then
+        return nothing
+    end if
+    if c.column != G.data_caret then
+        G.data_caret = c.column
+        z = qt_data_status(c.column)
+    end if
+    return nothing
+end function
+
+function on_qt_data_problem()
+    if G.redrawing then
+        return nothing
+    end if
+    idx = ui.selected(G.datawin, "dw_problems")
+    if is_unknown(idx) then
+        return nothing
+    end if
+    if idx < count(G.data_src.problems) then
+        z = qt_data_select(G.data_src.problems[idx].line)
+    end if
+    G.redrawing = true
+    z = ui.select(G.datawin, "dw_problems", unknown)
+    G.redrawing = false
+    return nothing
+end function
+
+function qt_data_note(action, detail)
+    G.last_action = action
+    G.last_detail = detail
+    return ui.set(G.datawin, "dw_note", "text", studio_ui.action_notice(action, detail))
+end function
+
+function on_qt_data_apply()
+    if G.data_line < 1 then
+        return nothing
+    end if
+    G.data_src = studio_data.set_line(G.data_src, G.data_line, ui.read(G.datawin, "dw_line", "text"))
+    z = qt_data_refresh()
+    z = qt_data_status(G.data_caret)
+    return qt_data_note("data-applied", string(G.data_line))
+end function
+
+function on_qt_data_revert()
+    if G.data_line < 1 then
+        return nothing
+    end if
+    G.data_src = studio_data.revert_line(G.data_src, G.data_line)
+    z = qt_data_refresh()
+    z = qt_data_show_line(G.data_line)
+    return qt_data_note("data-reverted", string(G.data_line))
+end function
+
+function on_qt_data_save()
+    sv = studio_data.save(G.data_src)
+    if sv.why = "data-nothing-to-save" then
+        return qt_data_note(sv.why, "")
+    end if
+    G.last_action = sv.why
+    G.last_detail = string(sv.written)
+    z = ui.set(G.datawin, "dw_note", "text", studio_ui.action_notice(sv.why, string(sv.written)))
+    return qt_data_rebuild_later(sv.src, G.data_line)
+end function
+
+function qt_data_find(backward)
+    o = studio_find.default_options()
+    o.what = ui.read(G.datawin, "dw_find", "text")
+    o.match_case = ui.read(G.datawin, "dw_find_case", "checked")
+    if ui.read(G.datawin, "dw_find_regex", "checked") then
+        o.mode = "regex"
+    end if
+    c = studio_find.compile(o)
+    if not c.ok then
+        return qt_data_note(c.why, c.detail)
+    end if
+    ' Multi-line, as `find_line` requires: Normal has no anchors to differ
+    ' over, and Regular expression is compiled with "m".
+    fr = studio_data.find_line(G.data_src, c.re, G.data_line, backward, true)
+    G.data_src = fr.src
+    if fr.line = 0 then
+        return qt_data_note("data-not-found", "")
+    end if
+    z = qt_data_select(fr.line)
+    if fr.wrapped then
+        return qt_data_note("data-found-wrapped", string(fr.line))
+    end if
+    return qt_data_note("data-found", string(fr.line))
+end function
+
+function on_qt_data_find_down()
+    return qt_data_find(false)
+end function
+
+function on_qt_data_find_up()
+    return qt_data_find(true)
+end function
+
+' A new delimiter or header: the columns change, so the window is rebuilt
+' over the same file, re-indexed, at the same line.
+function on_qt_data_shape()
+    if G.redrawing then
+        return nothing
+    end if
+    d = studio_data.delimiter_of_label(ui.read(G.datawin, "dw_delim", "text"))
+    h = ui.read(G.datawin, "dw_header", "checked")
+    src = studio_data.set_shape(G.data_src, d, h)
+    return qt_data_rebuild_later(src, G.data_line)
+end function
+
+' File ▸ Open Data File…: Qt's file chooser, starting at the active project.
+function on_qt_open_data()
+    start = studio_ui.folder_start(G.app, "")
+    chosen = ui.choose_file(G.win, { title: "Open Data File", folder: start })
+    if is_unknown(chosen) then
+        G.last_action = "folder-cancelled"
+        G.last_detail = ""
+        return qt_redraw()
+    end if
+    z = qt_data_show(studio_paths.from_os(chosen), 0)
+    return qt_redraw()
+end function
+
+' The browser's Open as Data, on the row the menu was raised on.
+function on_qt_ctx_open_data()
+    r = qt_ctx_row()
+    if r = nothing then
+        return nothing
+    end if
+    z = qt_data_show(r.path, 0)
+    return qt_redraw()
+end function
+
 ' ---- STU-17: Schema… --------------------------------------------------------
 '
 ' A BLOCKING catalog read with a timeout, refused by name before a window
@@ -2776,6 +3112,7 @@ function qt_wire(win)
     win = qt_on(win, qt_item("delete"), "pressed", on_qt_delete)
     win = qt_on(win, qt_item("reload"), "pressed", on_qt_reload)
     win = qt_on(win, qt_item("close-tab"), "pressed", on_qt_close_tab)
+    win = qt_on(win, qt_item("open-data"), "pressed", on_qt_open_data)
     win = qt_on(win, qt_item("run-section"), "pressed", on_qt_run)
     win = qt_on(win, qt_item("run-advance"), "pressed", on_qt_run_advance)
     win = qt_on(win, qt_item("run-all"), "pressed", on_qt_run_all)
@@ -2810,6 +3147,7 @@ function qt_wire(win)
     ' here, because a second implementation would quietly undo the two-click
     ' rule on the same file from a different control.
     win = qt_on(win, qt_ctx("open"), "pressed", on_qt_ctx_open)
+    win = qt_on(win, qt_ctx("open-data"), "pressed", on_qt_ctx_open_data)
     win = qt_on(win, qt_ctx("new-file-here"), "pressed", on_qt_ctx_new_file)
     win = qt_on(win, qt_ctx("new-folder-here"), "pressed", on_qt_ctx_new_folder)
     win = qt_on(win, qt_ctx("rename"), "pressed", on_qt_ctx_rename)
@@ -2876,6 +3214,7 @@ program main(args)
     load studio_schema
     load studio_find
     load studio_paths
+    load studio_data
     load studio_branches
     load studio_overlays
     load studio_drafts
@@ -2951,6 +3290,13 @@ program main(args)
           ' The schema window, its tables, and the picked table's columns.
           schemawin: nothing, schema_tables: [], schema_columns: [],
           findwin: nothing, find_armed: "",
+          ' The data view (`studio_data`): its window, the source, the file line
+          ' selected, the raw line's caret last seen, and the problem count the
+          ' list was last filled with.
+          datawin: nothing, data_src: nothing, data_line: 0, data_caret: -1, data_nprob: -1,
+          ' A rebuild asked for from INSIDE the data window's own handler, done
+          ' on the next tick -- see `qt_data_rebuild_later`.
+          data_pending: nothing,
           ' A tier's answer for the next dialog (a path, or "" to cancel) and
           ' what that dialog said it was -- `qtview_open` answers the chooser.
           answer: "", dialog_seen: nothing,
@@ -3852,6 +4198,81 @@ program main(args)
         z = ui.invoke(win, "run_btn", "press")
         went = qt_tables_wait()
         print "Run Section from that tab: " + went
+        z = ui.close(win)
+        return nothing
+    end if
+
+    if mode = "data" then
+        ' THE DATA VIEW, pressed for real over a generated file whose breakage
+        ' is at known rows (datagen.bas). What each piece MEANS is
+        ' `data_engine`'s; this is the window and its wiring.
+        z = ui.right_click(win, studio_shell_qt.part_browser(), qt_row_of("file", "orders.tsv"))
+        z = ui.invoke(win, qt_ctx("open-data"), "press")
+        print "Open as Data: " + G.last_action + ", the window open: " + string(qt_data_open())
+        deadline = monotonic() + 60
+        steps = 0
+        while not G.data_src.done and monotonic() < deadline
+            z = qt_data_tick()
+            steps = steps + 1
+        end while
+        print "  indexed in " + steps + " tick(s): " + ui.read(G.datawin, "dw_title", "text")
+        print "  grid rows: " + ui.rows(G.datawin, "dw_grid") + ", " + ui.read(G.datawin, "dw_problems_head", "text")
+        print "  row 1: [" + ui.cell(G.datawin, "dw_grid", 0, "flag") + "] " + ui.cell(G.datawin, "dw_grid", 0, "c0") + " " + ui.cell(G.datawin, "dw_grid", 0, "c5") + " (more: [" + ui.cell(G.datawin, "dw_grid", 0, "more") + "])"
+        print "  row 1000: [" + ui.cell(G.datawin, "dw_grid", 999, "flag") + "] (more: [" + ui.cell(G.datawin, "dw_grid", 999, "more") + "])"
+        print "  row 2000: [" + ui.cell(G.datawin, "dw_grid", 1999, "flag") + "] note [" + ui.cell(G.datawin, "dw_grid", 1999, "c7") + "]"
+        n = count(G.data_src.problems)
+        i = 0
+        while i < n
+            print "    " + ui.cell(G.datawin, "dw_problems", i, "label")
+            i = i + 1
+        end while
+        z = ui.select(G.datawin, "dw_problems", 1)
+        print "a problem clicked: the grid on row " + ui.selected(G.datawin, "dw_grid") + ", scrolled to " + ui.scrolled(G.datawin, "dw_grid")
+        print "  the raw line: " + replace(ui.read(G.datawin, "dw_line", "text"), chr(9), "\\t")
+        print "  " + ui.read(G.datawin, "dw_status", "text")
+        z = ui.caret_to(G.datawin, "dw_line", 1, 40)
+        z = qt_data_tick()
+        print "the caret at column 40 of the line: " + ui.read(G.datawin, "dw_status", "text")
+        fixed = ui.read(G.datawin, "dw_line", "text") + chr(9) + "ok"
+        z = ui.write(G.datawin, "dw_line", fixed)
+        z = ui.invoke(G.datawin, "dw_apply", "press")
+        print "Apply line: " + ui.read(G.datawin, "dw_note", "text") + "; flag [" + ui.cell(G.datawin, "dw_grid", 1999, "flag") + "] note [" + ui.cell(G.datawin, "dw_grid", 1999, "c7") + "], " + ui.read(G.datawin, "dw_edits", "text")
+        z = ui.invoke(G.datawin, "dw_save", "press")
+        saved_note = ui.read(G.datawin, "dw_note", "text")
+        z = qt_data_tick()
+        deadline = monotonic() + 60
+        while not G.data_src.done and monotonic() < deadline
+            z = qt_data_tick()
+        end while
+        print "Save: " + saved_note + " -- " + ui.read(G.datawin, "dw_problems_head", "text") + ", still on line " + G.data_line
+        f{file} = args[2] + "/orders.tsv"
+        print "  on disk, line 2001: " + replace(split(read(f), chr(10))[2000], chr(9), "\\t")
+        z = ui.write(G.datawin, "dw_find", "unclosed")
+        z = ui.invoke(G.datawin, "dw_find_down", "press")
+        print "Find unclosed: " + ui.read(G.datawin, "dw_note", "text") + ", grid row " + ui.selected(G.datawin, "dw_grid")
+        z = ui.write(G.datawin, "dw_find", "^9000\\t")
+        z = ui.set(G.datawin, "dw_find_regex", "checked", true)
+        z = ui.invoke(G.datawin, "dw_find_down", "press")
+        print "Find ^9000\\t as a regular expression: " + ui.read(G.datawin, "dw_note", "text")
+        z = ui.write(G.datawin, "dw_delim", "Comma")
+        z = qt_data_tick()
+        print "Delimiter Comma: " + ui.read(G.datawin, "dw_title", "text")
+        z = ui.set(G.datawin, "dw_header", "checked", false)
+        z = qt_data_tick()
+        print "Header off: the first column is " + ui.heading(G.datawin, "dw_grid", 1)
+        answering = timer.every(0.05)
+        watch(timer.ticks)
+            while count(timer.ticks) > 0
+                ev = take_first(timer.ticks)
+                z = qt_answer_dialog()
+            end while
+        end watch
+        G.answer = args[2] + "/small.csv"
+        z = ui.invoke(win, qt_item("open-data"), "press")
+        x = timer.cancel(answering)
+        z = qt_data_tick()
+        print "File ▸ Open Data File…: " + ui.read(G.datawin, "dw_title", "text")
+        z = ui.close(G.datawin)
         z = ui.close(win)
         return nothing
     end if
@@ -5085,6 +5506,9 @@ program main(args)
                 ' tick: reading the whole text sixteen times a second cost
                 ' 2.3 s a second at 50 MB (measured), a frozen window.
                 G.app = qt_sync_when_changed(G.app)
+                ' THE DATA VIEW indexes a step a tick, and names the column
+                ' under its raw line's caret.
+                z = qt_data_tick()
                 ' AND THE CARET, which the panes are keyed to. Polled for the
                 ' same reason the buffer is, and cheap: a read and two integer
                 ' comparisons when it has not moved.

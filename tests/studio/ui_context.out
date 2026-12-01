@@ -2,11 +2,12 @@
 info:    (no menu)
 project: project-file,close-project
 dir:     new-file-here,new-folder-here,rename,delete
-file:    open,rename,delete
+file:    open,open-data,rename,delete
 off the end: (no menu)
 before the start: (no menu)
 == the labels ==
   open -> Open
+  open-data -> Open as Data
   new-file-here -> New File here
   new-folder-here -> New Folder here
   rename -> Rename…

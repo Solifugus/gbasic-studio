@@ -10,6 +10,7 @@ window studio
   menu "File"
     item mi_new_file
     item mi_new_folder
+    item mi_open_data
     separator
     item mi_rename
     item mi_delete
@@ -56,6 +57,7 @@ window studio
     item mi_restore_session
   popup nav_menu
     item ctx_open
+    item ctx_open_data
     item ctx_new_file_here
     item ctx_new_folder_here
     item ctx_rename
@@ -162,6 +164,7 @@ window studio
   /studio/mi_close_project                            label=Close Project tip=Take this project out of the workspace and close its tabs. The folder is untouched and Open Folder puts it back.
   /studio/mi_new_file                                 label=New File shortcut=Ctrl+N tip=Create a file named by the header field — in the selected folder, the folder holding the selected file, or the project root.
   /studio/mi_new_folder                               label=New Folder tip=Create a folder named by the header field — in the selected folder, the folder holding the selected file, or the project root.
+  /studio/mi_open_data                                label=Open Data File… tip=Open a large delimited data file in the data view: read a window at a time, its rows that will not parse listed, and editable line by line.
   /studio/mi_rename                                   label=Rename Selected tip=Rename the selected file or folder to what the header field says.
   /studio/mi_delete                                   label=Delete Selected tip=Delete the selected file or folder from disk. Press it twice: the first press arms it.
   /studio/mi_reload                                   label=Reload Changed Files tip=Check every open document against the file on disk: re-read the ones you have not edited, and flag the ones you have as conflicts. Nothing you typed is discarded.
@@ -193,6 +196,7 @@ window studio
   /studio/mi_show_prose                               checkable=true checked=true label=Show documentation comments as prose tip=Show comment lines that begin with '' as formatted Markdown, in place of the comment. Put the caret on one to edit it as text. The file keeps the comments.
   /studio/mi_restore_session                          checkable=true checked=true label=Reopen last session on start tip=Whether Studio reopens the projects and files you had open. Read when Studio starts, so it takes effect on the next launch.
   /studio/nav_menu/ctx_open                           label=Open
+  /studio/nav_menu/ctx_open_data                      label=Open as Data
   /studio/nav_menu/ctx_new_file_here                  label=New File here
   /studio/nav_menu/ctx_new_folder_here                label=New Folder here
   /studio/nav_menu/ctx_rename                         label=Rename…
@@ -256,7 +260,7 @@ window studio
   /studio/book/page_welcome                           margin=12 spacing=6
   /studio/book/page_welcome/welcome                   label=Open a file from the browser, or File ▸ New File.
 == every name it declares ==
-  mi_new_project mi_open_folder mi_open_samples mi_project_file mi_close_project mi_new_file mi_new_folder mi_rename mi_delete mi_reload mi_close_tab mi_export_md mi_export_measured mi_find mi_replace mi_find_in_files mi_find_next mi_find_prev mi_clear_marks mi_run_section mi_run_advance mi_run_all mi_stop mi_force_stop mi_live mi_restart_live mi_check_lesson mi_export_student mi_theme_system mi_theme_dark mi_text_bigger mi_text_smaller mi_text_reset mi_show_whitespace mi_show_inline mi_show_prose mi_restore_session nav_menu ctx_open ctx_new_file_here ctx_new_folder_here ctx_rename ctx_delete ctx_project_file ctx_close_project tab_menu tabm_tab_close tabm_tab_copy_path toolbar save tb_reload tb_open_folder tb_new_file tb_new_folder tb_whitespace dock_files files text depth dock_console console run_strip run_btn run_all_btn stop_btn force_btn live_chk restart_btn snippet_btn schema_btn run_section run_standing run_state run_live run_branch prefix_head prefix_body target_head target_body err_head err_body dock_find find_title find_list dock_branch branch_list bind_btn ov_edit ov_save ov_compare ov_rebase ov_promote ov_discard ov_editor ov_diff dock_results results_body dock_tables table_list fetch_btn dock_git git_body dock_agent agent_head ask_btn agent_body status name_field book page_welcome welcome
+  mi_new_project mi_open_folder mi_open_samples mi_project_file mi_close_project mi_new_file mi_new_folder mi_open_data mi_rename mi_delete mi_reload mi_close_tab mi_export_md mi_export_measured mi_find mi_replace mi_find_in_files mi_find_next mi_find_prev mi_clear_marks mi_run_section mi_run_advance mi_run_all mi_stop mi_force_stop mi_live mi_restart_live mi_check_lesson mi_export_student mi_theme_system mi_theme_dark mi_text_bigger mi_text_smaller mi_text_reset mi_show_whitespace mi_show_inline mi_show_prose mi_restore_session nav_menu ctx_open ctx_open_data ctx_new_file_here ctx_new_folder_here ctx_rename ctx_delete ctx_project_file ctx_close_project tab_menu tabm_tab_close tabm_tab_copy_path toolbar save tb_reload tb_open_folder tb_new_file tb_new_folder tb_whitespace dock_files files text depth dock_console console run_strip run_btn run_all_btn stop_btn force_btn live_chk restart_btn snippet_btn schema_btn run_section run_standing run_state run_live run_branch prefix_head prefix_body target_head target_body err_head err_body dock_find find_title find_list dock_branch branch_list bind_btn ov_edit ov_save ov_compare ov_rebase ov_promote ov_discard ov_editor ov_diff dock_results results_body dock_tables table_list fetch_btn dock_git git_body dock_agent agent_head ask_btn agent_body status name_field book page_welcome welcome
 == the title carries the marker too, which is conventional ==
   cold: gBASIC Studio — ws
 == and where the record puts each dock, before any window exists ==

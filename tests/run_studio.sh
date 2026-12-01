@@ -1267,6 +1267,16 @@ fi
     printf 'function total_of(a)\n  return sum(a)\nend function\n' > "$qp/src/util.bas"
     qt_mode_tier qtview_find find "$qh" "$qp" "Ctrl+F, Find Next, F3, Mark All, Replace All and its undo, Find in Files"
 
+    # THE DATA VIEW in the window: opened from the browser's menu, indexed on
+    # its timer step, a problem clicked, the column under the raw line's
+    # caret, a line fixed and saved, Find, the shape changed, and File ▸
+    # Open Data File… through an answered chooser.
+    qh="$tmproot/qtview_data"; qp="$tmproot/qtview_data_proj"
+    rm -rf "$qh" "$qp"; mkdir -p "$qh"; mkproj_ui "$qp"
+    timeout 60 "$GBASIC" tests/drivers/datagen.bas 10000 "$qp/orders.tsv"
+    printf 'name,qty\napple,3\npear,x,1\n' > "$qp/small.csv"
+    qt_mode_tier qtview_data data "$qh" "$qp" "a large file opened, indexed, inspected, fixed, saved and searched"
+
     # STUDIO ON A SMALLER BACKEND (gBASIC 0.12.0's capability groups): Qt
     # with the four groups Studio guards withheld, which is what a second
     # backend without them would meet. Each, withheld before the guards,

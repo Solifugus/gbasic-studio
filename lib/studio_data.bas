@@ -105,7 +105,7 @@ library studio_data
                 delim: d, quote: "\"", header: false, cols: [], expected: 0,
                 offsets: [], lines: 0, pos: 0, carry: "", done: false,
                 ends_with_newline: true,
-                problems: [], more_problems: 0, edits: {}, cache: [] }
+                problems: [], more_problems: 0, plines: {}, edits: {}, cache: [] }
         src = studio_data.set_shape(src, d, studio_data.sniff_header(sample, d))
         return src
     end function
@@ -199,6 +199,7 @@ library studio_data
         src.done = false
         src.problems = []
         src.more_problems = 0
+        src.plines = {}
         src.cache = []
         return src
     end function
@@ -319,6 +320,9 @@ library studio_data
             return src
         end if
         src.problems = append(src.problems, { line: line, kind: kind, detail: detail })
+        if not has(src.plines, string(line)) then
+            src.plines[string(line)] = kind
+        end if
         return src
     end function
 
@@ -675,6 +679,153 @@ library studio_data
         again = studio_data.open_data(src.path)
         again = studio_data.set_shape(again, src.delim, src.header)
         return { ok: true, src: again, why: "data-saved", written: n_edits }
+    end function
+
+    ' ---- what the window shows ------------------------------------------------
+
+    ' The grid's row (from 0) as a file line: past the header when there is one.
+    function row_line(src, row)
+        if src.header then
+            return row + 2
+        end if
+        return row + 1
+    end function
+
+    ' How many rows the grid has: the indexed lines, less the header.
+    function data_rows(src)
+        n = src.lines
+        if src.header and n > 0 then
+            n = n - 1
+        end if
+        return n
+    end function
+
+    ' The flag column: an edit first, then the line's first problem.
+    function flag_of(src, line)
+        if has(src.edits, string(line)) then
+            return "edited"
+        end if
+        if has(src.plines, string(line)) then
+            return src.plines[string(line)]
+        end if
+        return ""
+    end function
+
+    ' A grid cell: `column` 0 is the flag, 1..expected the fields, and the
+    ' last, "(more)", whatever a row has beyond the expected fields -- shown
+    ' joined by " | ", since a surplus field is often the very fault.
+    function cell_of(src, row, column)
+        line = studio_data.row_line(src, row)
+        if column = 0 then
+            return { src: src, text: studio_data.flag_of(src, line) }
+        end if
+        r = studio_data.line_text(src, line)
+        src = r.src
+        if r.text = nothing then
+            return { src: src, text: "" }
+        end if
+        fs = studio_data.split_fields(r.text, src.delim, src.quote)
+        k = column - 1
+        if k < src.expected then
+            if k < count(fs) then
+                return { src: src, text: fs[k] }
+            end if
+            return { src: src, text: "" }
+        end if
+        extra = []
+        i = src.expected
+        while i < count(fs)
+            extra = append(extra, fs[i])
+            i = i + 1
+        end while
+        return { src: src, text: join(extra, " | ") }
+    end function
+
+    ' One Problems row.
+    function problem_label(src, p)
+        where = "line " + string(p.line)
+        if src.header and p.line > 1 then
+            where = where + " (row " + string(p.line - 1) + ")"
+        end if
+        return where + "  " + p.detail
+    end function
+
+    ' The status line, for the line selected and the caret in its raw text
+    ' (`caret_col` 1-based codepoints, 0 when there is none): where it is,
+    ' which column, and what that column holds.
+    function status_of(src, line, text, caret_col)
+        o = studio_data.offset_of(src, line)
+        src = o.src
+        parts = []
+        parts = append(parts, "line " + string(line) + " of " + string(src.lines))
+        if src.header and line > 1 then
+            parts = append(parts, "row " + string(line - 1))
+        end if
+        if text != nothing and caret_col > 0 and src.delim != "" then
+            k = studio_data.field_at(text, src.delim, src.quote, caret_col)
+            fs = studio_data.split_fields(text, src.delim, src.quote)
+            name = "beyond the last column"
+            if k < count(src.cols) then
+                name = "\"" + src.cols[k] + "\""
+            end if
+            v = ""
+            if k < count(fs) then
+                v = fs[k]
+            end if
+            parts = append(parts, "column " + string(k + 1) + " " + name + " = " + v)
+        end if
+        if o.offset >= 0 then
+            parts = append(parts, "byte " + string(o.offset))
+        end if
+        return { src: src, text: join(parts, " · ") }
+    end function
+
+    ' The title: the file, its shape, and how far indexing has got.
+    function title_of(src, leaf)
+        shape = studio_data.delimiter_name(src.delim)
+        if src.header then
+            shape = shape + ", header"
+        end if
+        p = studio_data.progress(src)
+        state = string(src.lines) + " lines"
+        if not p.done then
+            state = state + " so far, indexing " + string(p.percent) + "%"
+        end if
+        probs = string(count(src.problems) + src.more_problems) + " problems"
+        return leaf + " -- " + shape + " -- " + state + " -- " + probs
+    end function
+
+    ' The delimiter choice's words and the character each means.
+    function delimiter_of_label(label)
+        if label = "Tab" then
+            return "\t"
+        end if
+        if label = "Comma" then
+            return ","
+        end if
+        if label = "Pipe" then
+            return "|"
+        end if
+        if label = "Semicolon" then
+            return ";"
+        end if
+        return ""
+    end function
+
+    function label_of_delimiter(d)
+        if d = "\t" then
+            return "Tab"
+        end if
+        if d = "," then
+            return "Comma"
+        end if
+        if d = "|" then
+            return "Pipe"
+        end if
+        if d = ";" then
+            return "Semicolon"
+        end if
+        return "None (one column)"
     end function
 
     ' ---- small helpers --------------------------------------------------------

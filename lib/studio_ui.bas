@@ -2282,7 +2282,7 @@ library studio_ui
     ' this to make the widgets; `context_actions` decides which of them a
     ' particular row shows.
     function context_all()
-        return ["open", "new-file-here", "new-folder-here", "rename", "delete",
+        return ["open", "open-data", "new-file-here", "new-folder-here", "rename", "delete",
                 "project-file", "close-project"]
     end function
 
@@ -2298,7 +2298,7 @@ library studio_ui
         end if
         r = rows[index]
         if r.kind = "file" then
-            return ["open", "rename", "delete"]
+            return ["open", "open-data", "rename", "delete"]
         end if
         if r.kind = "dir" then
             ' Creating lands INSIDE the directory that was clicked, through the
@@ -2316,6 +2316,9 @@ library studio_ui
     function context_label(action)
         if action = "open" then
             return "Open"
+        end if
+        if action = "open-data" then
+            return "Open as Data"
         end if
         if action = "new-file-here" then
             return "New File here"
@@ -2873,7 +2876,7 @@ library studio_ui
                             items: ["new-project", "open-folder", "open-samples", "-",
                                     "project-file", "close-project"] })
         out = append(out, { id: "file", label: "File",
-                            items: ["new-file", "new-folder", "-",
+                            items: ["new-file", "new-folder", "open-data", "-",
                                     "rename", "delete", "-",
                                     "reload", "close-tab", "-",
                                     "export-md", "export-measured"] })
@@ -2964,6 +2967,9 @@ library studio_ui
         end if
         if action = "close-tab" then
             return "Close Tab"
+        end if
+        if action = "open-data" then
+            return "Open Data File…"
         end if
         if action = "find" then
             return "Find…"
@@ -3183,6 +3189,9 @@ library studio_ui
         end if
         if action = "close-tab" then
             return "Close the active document's tab. Unsaved text is discarded, so press it twice — the first press arms it."
+        end if
+        if action = "open-data" then
+            return "Open a large delimited data file in the data view: read a window at a time, its rows that will not parse listed, and editable line by line."
         end if
         if action = "run-section" then
             return "Run the section the caret is in -- by replay, everything above it first, or alone when the file is Live."
@@ -3633,6 +3642,33 @@ library studio_ui
         end if
         if action = "export-exists" then
             return leaf + " is already there and Studio did not write it — rename it to export"
+        end if
+        if action = "data-opened" then
+            return "data view: " + detail
+        end if
+        if action = "data-missing" then
+            return detail + " is not there"
+        end if
+        if action = "data-saved" then
+            return "saved " + detail + " edited line(s), streamed through a temporary file"
+        end if
+        if action = "data-nothing-to-save" then
+            return "no edits to save"
+        end if
+        if action = "data-applied" then
+            return "line " + detail + " edited -- Save writes it"
+        end if
+        if action = "data-reverted" then
+            return "line " + detail + " back as it is in the file"
+        end if
+        if action = "data-found" then
+            return "found at line " + detail
+        end if
+        if action = "data-found-wrapped" then
+            return "found at line " + detail + " -- went round the end of the file"
+        end if
+        if action = "data-not-found" then
+            return "not found in the lines indexed so far"
         end if
         if action = "folder-cancelled" then
             return "no folder chosen -- nothing opened"

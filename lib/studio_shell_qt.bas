@@ -608,6 +608,81 @@ function table_window(caption, note, cols, numeric)
              items: [ box("column", { margin: u, spacing: u }, body) ] }
 end function
 
+' ---- the data view ----------------------------------------------------------
+'
+' A LARGE data file, read a window at a time (`studio_data`): a grid that
+' asks for its cells, a flag column and a "(more)" column for what will not
+' parse, the selected row's raw line in a one-line editor whose caret names
+' the column, Find over the file, and the Problems list. One at a time, like
+' the table window: the cell function is handed (row, column) and cannot
+' tell which grid asks.
+
+function data_window_name()
+    return "datawin"
+end function
+
+function data_cell_fn()
+    return "qt_data_cell"
+end function
+
+function data_problems_subject()
+    return "dproblems"
+end function
+
+function data_delimiter_labels()
+    return ["Tab", "Comma", "Pipe", "Semicolon", "None (one column)"]
+end function
+
+' A named container given a height it may not exceed -- the Problems list,
+' so the grid, which is what the window is for, takes the room.
+function _capped(c, h)
+    c.options = { max_height: h }
+    return c
+end function
+
+function data_window(src)
+    u = studio_style.unit()
+    cols = [ part("field", "flag", { label: "!" }) ]
+    i = 0
+    for each c in src.cols
+        cols = append(cols, part("field", "c" + string(i), { label: string(c) }))
+        i = i + 1
+    end for
+    cols = append(cols, part("field", "more", { label: "(more)" }))
+    return { kind: "window", name: studio_shell_qt.data_window_name(),
+             options: { title: "gBASIC Studio — data", width: 1000, height: 720 },
+             items: [ box("column", { margin: u, spacing: u }, [
+                 box("row", { margin: 0, spacing: u }, [
+                     part("text", "dw_title", { label: "", bold: true, wrap: false }),
+                     bare("stretch"),
+                     part("choice", "dw_delim", { label: "Delimiter" }),
+                     part("check", "dw_header", { label: "Header row" }) ]),
+                 { kind: "container", word: "table", name: "dw_grid",
+                   direction: "ask", subject: studio_shell_qt.data_cell_fn(),
+                   options: { grow: 3 }, items: cols },
+                 box("row", { margin: 0, spacing: u }, [
+                     part("text", "dw_line_label", { label: "Line", wrap: false }),
+                     part("memo", "dw_line", { max_height: 60,
+                          tip: "The selected row as it is in the file. Move the caret along it and the status line names the column; edit it and Apply line." }) ]),
+                 part("text", "dw_status", { label: "", wrap: false }),
+                 box("row", { margin: 0, spacing: u }, [
+                     part("button", "dw_apply", { label: "Apply line" }),
+                     part("button", "dw_revert", { label: "Revert line" }),
+                     part("text", "dw_edits", { label: "", wrap: false }),
+                     bare("stretch"),
+                     part("button", "dw_save", { label: "Save" }) ]),
+                 box("row", { margin: 0, spacing: u }, [
+                     part("field", "dw_find", { hint: "Find in the file" }),
+                     part("check", "dw_find_case", { label: "Match case" }),
+                     part("check", "dw_find_regex", { label: "Regular expression" }),
+                     part("button", "dw_find_up", { label: "▲" }),
+                     part("button", "dw_find_down", { label: "▼" }) ]),
+                 part("text", "dw_problems_head", { label: "Problems", bold: true }),
+                 studio_shell_qt._capped(show_table("dw_problems", studio_shell_qt.data_problems_subject(),
+                            [ column_of("label", "Problem") ]), 140),
+                 part("text", "dw_note", { label: "", wrap: false }) ]) ] }
+end function
+
 ' ---- STU-15: the snippet window ---------------------------------------------
 '
 ' Insert SQL…: a builder that WRITES a statement into the file and never runs

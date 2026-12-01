@@ -1,0 +1,26 @@
+Open as Data: data-opened, the window open: true
+  indexed in 0 tick(s): orders.tsv -- tab, header -- 10001 lines -- 8 problems
+  grid rows: 10000, Problems (8)
+  row 1: [] 1 1.37 (more: [])
+  row 1000: [fields] (more: [surplus])
+  row 2000: [fields] note []
+    line 1001 (row 1000)  9 fields, expected 8
+    line 2001 (row 2000)  7 fields, expected 8
+    line 3001 (row 3000)  an unbalanced "
+    line 4001 (row 4000)  bytes that are not UTF-8, from byte 20
+    line 5001 (row 5000)  a carriage return inside the line
+    line 6001 (row 6000)  a blank line
+    line 10001 (row 10000)  3 fields, expected 8
+    line 10001 (row 10000)  the file's last line has no line end
+a problem clicked: the grid on row 1999, scrolled to 1996
+  the raw line: 2000\t2026-11-13\tcustomer 1000\tSKU-12000\t3\t21.00\tnorth
+  line 2001 of 10001 · row 2000 · byte 111673
+the caret at column 40 of the line: line 2001 of 10001 · row 2000 · column 4 "sku" = SKU-12000 · byte 111673
+Apply line: line 2001 edited -- Save writes it; flag [edited] note [ok], 1 line(s) edited
+Save: saved 1 edited line(s), streamed through a temporary file -- Problems (7), still on line 2001
+  on disk, line 2001: 2000\t2026-11-13\tcustomer 1000\tSKU-12000\t3\t21.00\tnorth\tok
+Find unclosed: found at line 3001, grid row 2999
+Find ^9000\t as a regular expression: found at line 9001
+Delimiter Comma: orders.tsv -- comma, header -- 10001 lines -- 5 problems
+Header off: the first column is Column 1
+File ▸ Open Data File…: small.csv -- comma, header -- 3 lines -- 1 problems

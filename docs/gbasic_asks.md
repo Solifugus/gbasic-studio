@@ -73,6 +73,14 @@ The ASKING table block is built and NOT used, for the reason below.
   an export a window at a time. With the id, the editor's table can fetch as
   it scrolls, which is the last part of the user's table design.
 
+## Asked 2026-12-01 -- a table's current cell (queued)
+
+- **`ui.current(win, table)` -> `{ row, column }`**, and an event when it
+  moves, for the data view's "which column is my cursor on". `ui.selected`
+  answers the row only, and an ASKING table takes no `chosen` at all
+  (refused at open), so Studio reads the selection each tick. *Meanwhile:*
+  the column is named from the caret in the selected row's raw line.
+
 ## Asked 2026-12-01 -- editor change events that carry the edit
 
 - **What changed, not just that it did**: on a `source`/`memo` `changed`, the

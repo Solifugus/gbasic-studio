@@ -30,6 +30,12 @@ The release is cut when that gBASIC is published.
   box (every replace one Ctrl+Z). Results in a Search results pane; Ctrl+F,
   Ctrl+H, Ctrl+Shift+F, F3, Shift+F3.
 
+- A data view for large delimited files (File ▸ Open Data File…, or Open
+  as Data): read a window at a time, its rows that will not parse listed
+  (field counts, quotes, encoding, stray carriage returns), the column under
+  the cursor named, Find over the whole file, and lines fixed in place and
+  saved through a stream.
+
 ### Running code
 
 - A Run menu: Run Section (Ctrl+Enter), Run Section and Go to the Next

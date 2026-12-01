@@ -74,7 +74,7 @@
   key Ctrl+Shift+8 took=true, whitespace-on -> true
   key Ctrl+*       took=true, whitespace-off -> false
 -- the browser's own right-click menu, per row --
-  file    raised on row 4=true shown=true offers: open, rename, delete
+  file    raised on row 4=true shown=true offers: open, open-data, rename, delete
   dir     raised on row 2=true shown=true offers: new-file-here, new-folder-here, rename, delete
   project raised on row 1=true shown=true offers: project-file, close-project
   info    raised on row 0=true shown=false offers: (none)
