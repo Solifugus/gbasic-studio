@@ -82,6 +82,9 @@ The ASKING table block is built and NOT used, for the reason below.
   Matthew's working files reach 193 MB. *Meanwhile:* Studio reads the whole
   text once per `changed` (no longer every tick), with a safety-net read
   every ~5 s.
+- **Queued** by gBASIC (after a widget-set increment and the terminal's
+  no-stop rule): `removed` as text, several edits as an ordered list with an
+  overflow flag meaning "read the whole text".
 
 ## Asked 2026-12-01 -- a box inside a `cells` cell (a defect, then an ask)
 
@@ -92,6 +95,12 @@ The ASKING table block is built and NOT used, for the reason below.
   label against its box and centre Up / Down under the inputs -- Matthew's
   Find window polish -- or at least refuse it by name. *Meanwhile:* the Find
   window keeps its left-aligned grid, which `ui.capture` shows drawn.
+- **Fixed** in gBASIC 02225d7d (unpushed until its daily push): a `row` or
+  `column` in a cells row takes the next column, on Qt and the terminal. A
+  part's x/y are now measured from the window corner on every backend (Studio
+  reads none). `ui.at` answers for a NAMED box, not for a part inside it.
+  Studio's change, once it is installed (Matthew: "go ahead when it lands"):
+  right-justified captions, Up/Down centred, radios -- checked by a capture.
 
 ## Asked 2026-12-01 -- a radio group (a `choice` drawn as radios)
 
