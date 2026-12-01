@@ -1,0 +1,12 @@
+{
+  "ok": true,
+  "diagnostics": [],
+  "sections": [
+    {"kind":"function","name":"mean","ancestry":"top","start_line":3,"start_column":1,"end_line":5,"end_column":13,"start_offset":39,"end_offset":95,"member_kinds":["function"],"step_break":false,"header_fp":781245156,"body_fp":774216268},
+    {"kind":"statements","name":null,"ancestry":"top","start_line":7,"start_column":1,"end_line":7,"end_column":22,"start_offset":123,"end_offset":144,"member_kinds":["statement"],"step_break":false,"header_fp":478351265,"body_fp":478351265}
+  ],
+  "prose": [
+    {"start_line":1,"end_line":2,"text":"@exercise 1 Mean\nWrite the mean."},
+    {"start_line":6,"end_line":6,"text":"@hint use sum and count"}
+  ]
+}

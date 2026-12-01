@@ -1,0 +1,13 @@
+{
+  "ok": true,
+  "diagnostics": [],
+  "sections": [
+    {"kind":"statements","name":null,"ancestry":"top","start_line":1,"start_column":1,"end_line":2,"end_column":18,"start_offset":0,"end_offset":34,"member_kinds":["statement","statement"],"step_break":false,"header_fp":80066236,"body_fp":454700854},
+    {"kind":"statements","name":null,"ancestry":"top","start_line":4,"start_column":1,"end_line":6,"end_column":5,"start_offset":42,"end_offset":77,"member_kinds":["for_each"],"step_break":true,"header_fp":691064156,"body_fp":320219050},
+    {"kind":"statements","name":null,"ancestry":"top","start_line":9,"start_column":1,"end_line":9,"end_column":13,"start_offset":134,"end_offset":146,"member_kinds":["statement"],"step_break":false,"header_fp":798191483,"body_fp":798191483}
+  ],
+  "prose": [
+    {"start_line":3,"end_line":3,"text":"---"},
+    {"start_line":7,"end_line":8,"text":"---\na note after a break is one paragraph with it"}
+  ]
+}

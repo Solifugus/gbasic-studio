@@ -1,0 +1,13 @@
+{
+  "ok": true,
+  "diagnostics": [],
+  "sections": [
+    {"kind":"statements","name":null,"ancestry":"program:main","start_line":2,"start_column":3,"end_line":3,"end_column":10,"start_offset":21,"end_offset":36,"member_kinds":["statement","statement"],"step_break":false,"header_fp":709745554,"body_fp":857684046},
+    {"kind":"function","name":"helper","ancestry":"program:main","start_line":5,"start_column":3,"end_line":7,"end_column":15,"start_offset":40,"end_offset":86,"member_kinds":["function"],"step_break":false,"header_fp":844440894,"body_fp":11802911},
+    {"kind":"statements","name":null,"ancestry":"program:main","start_line":9,"start_column":3,"end_line":9,"end_column":16,"start_offset":112,"end_offset":125,"member_kinds":["statement"],"step_break":false,"header_fp":556577407,"body_fp":556577407},
+    {"kind":"function","name":"outside","ancestry":"top","start_line":12,"start_column":1,"end_line":14,"end_column":13,"start_offset":139,"end_offset":182,"member_kinds":["function"],"step_break":false,"header_fp":777983067,"body_fp":905395692}
+  ],
+  "prose": [
+    {"start_line":8,"end_line":8,"text":"prose in the body"}
+  ]
+}

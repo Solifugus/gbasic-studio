@@ -103,7 +103,7 @@ directory with `GBASIC_PATH=lib`.
 ## Tests
 
 ```sh
-tests/run_studio.sh            # 233 cases, headless; honours GBASIC / GBASIC_STDLIB
+tests/run_studio.sh            # 234 cases, headless; honours GBASIC / GBASIC_STDLIB
 tests/run_studio_agent.sh      # 30 cases, headless AND offline (scripted transport)
 ```
 
@@ -3662,6 +3662,18 @@ One coupling to know: gBASIC's `tests/run_pre_registration.sh` is a tripwire on
 the set of declarations its interpreter pre-registers, and it names
 `lib/studio_session.bas`'s `_hoistable_kind()` as what must change with it. If
 that test fails over there, the fix is probably here.
+
+**THE SECTION RULE IS SHARED (2026-12-01).** gBASIC is to grow
+`source_sections(text)` -- the derivation only -- so its terminal notebook
+and web console split a file exactly as Studio does. `tests/sections_fixtures/`
+is the oracle both repositories test against: each `NAME.bas` with its
+`NAME.expected.json`, generated from `studio_sections.derive`
+(`tests/drivers/sections_fixtures.bas write`), its README stating the rule,
+the fields and the Studio commit. The `sections_fixtures` tier fails when
+Studio's derivation stops giving those answers (measured red with one answer
+changed); a deliberate change regenerates them and names the new commit.
+gBASIC copies them by hand. Once the builtin exists, Studio switches to it
+only after a tier shows the two agree, keeping its own derive as the fallback.
 
 **It is TWO lists here, not one.** `_hoistable_kind` says what may be hoisted,
 but only a node `studio_sections._is_decl` admits becomes a section of its own

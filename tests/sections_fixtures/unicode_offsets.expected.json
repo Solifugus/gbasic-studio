@@ -1,0 +1,11 @@
+{
+  "ok": true,
+  "diagnostics": [],
+  "sections": [
+    {"kind":"statements","name":null,"ancestry":"top","start_line":1,"start_column":1,"end_line":1,"end_column":20,"start_offset":0,"end_offset":19,"member_kinds":["statement"],"step_break":false,"header_fp":921480767,"body_fp":921480767},
+    {"kind":"function","name":"shout","ancestry":"top","start_line":4,"start_column":1,"end_line":6,"end_column":13,"start_offset":36,"end_offset":77,"member_kinds":["function"],"step_break":false,"header_fp":130276907,"body_fp":695298400}
+  ],
+  "prose": [
+    {"start_line":2,"end_line":2,"text":"café notes"}
+  ]
+}

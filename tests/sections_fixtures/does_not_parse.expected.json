@@ -1,0 +1,11 @@
+{
+  "ok": false,
+  "diagnostics": [
+    {"severity":"error","message":"line 6 ends in '+', which continues the statement, but the file ended","start_offset":120,"end_offset":120,"start_line":8,"start_column":1,"end_line":8,"end_column":1}
+  ],
+  "sections": [],
+  "prose": [
+    {"start_line":2,"end_line":2,"text":"a paragraph above the error"},
+    {"start_line":7,"end_line":7,"text":"prose after the error is scanned as text"}
+  ]
+}

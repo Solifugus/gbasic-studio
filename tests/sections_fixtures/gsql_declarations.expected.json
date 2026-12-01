@@ -1,0 +1,11 @@
+{
+  "ok": true,
+  "diagnostics": [],
+  "sections": [
+    {"kind":"database","name":"shop","ancestry":"top","start_line":1,"start_column":1,"end_line":1,"end_column":47,"start_offset":0,"end_offset":46,"member_kinds":["database"],"step_break":false,"header_fp":629143137,"body_fp":0},
+    {"kind":"sql","name":"items","ancestry":"top","start_line":3,"start_column":1,"end_line":5,"end_column":8,"start_offset":48,"end_offset":89,"member_kinds":["sql"],"step_break":false,"header_fp":463426578,"body_fp":26055620},
+    {"kind":"shape","name":"point","ancestry":"top","start_line":7,"start_column":1,"end_line":10,"end_column":10,"start_offset":91,"end_offset":144,"member_kinds":["shape"],"step_break":false,"header_fp":707046242,"body_fp":933346370},
+    {"kind":"statements","name":null,"ancestry":"top","start_line":12,"start_column":1,"end_line":13,"end_column":18,"start_offset":146,"end_offset":178,"member_kinds":["statement","statement"],"step_break":false,"header_fp":228562728,"body_fp":68655595}
+  ],
+  "prose": []
+}

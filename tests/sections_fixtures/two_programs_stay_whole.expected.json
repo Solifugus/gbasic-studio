@@ -1,0 +1,9 @@
+{
+  "ok": true,
+  "diagnostics": [],
+  "sections": [
+    {"kind":"program","name":"a","ancestry":"top","start_line":1,"start_column":1,"end_line":3,"end_column":12,"start_offset":0,"end_offset":37,"member_kinds":["program"],"step_break":false,"header_fp":661212222,"body_fp":548283100},
+    {"kind":"program","name":"b","ancestry":"top","start_line":5,"start_column":1,"end_line":7,"end_column":12,"start_offset":39,"end_offset":76,"member_kinds":["program"],"step_break":false,"header_fp":574321125,"body_fp":233296068}
+  ],
+  "prose": []
+}

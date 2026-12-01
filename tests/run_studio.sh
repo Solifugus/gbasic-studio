@@ -883,6 +883,17 @@ else
     fail "find_engine (output diff)"
 fi
 
+# The SHARED ORACLE for a document's sections (tests/sections_fixtures/), which
+# gBASIC's source_sections is held to: Studio's own derivation must still give
+# every file's committed answer. A difference means the rule moved -- then
+# regenerate (`write`), say so, and name the commit in the README.
+: >"$stdout_file"
+if timeout 60 "$GBASIC" tests/drivers/sections_fixtures.bas check tests/sections_fixtures >"$stdout_file" 2>&1; then
+    printf 'PASS sections_fixtures (%s files, the shared oracle)\n' "$(grep -c '^same' "$stdout_file")"
+else
+    cat "$stdout_file"; fail "sections_fixtures (Studio's derivation differs from the shared oracle)"
+fi
+
 SQLD=tests/drivers/sql.bas
 for m in scan edges verbs gen catalog; do
     : >"$stdout_file"

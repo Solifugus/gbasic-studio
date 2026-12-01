@@ -1,0 +1,11 @@
+{
+  "ok": true,
+  "diagnostics": [],
+  "sections": [
+    {"kind":"statements","name":null,"ancestry":"top","start_line":1,"start_column":1,"end_line":2,"end_column":6,"start_offset":0,"end_offset":11,"member_kinds":["statement","statement"],"step_break":false,"header_fp":709745554,"body_fp":781156293},
+    {"kind":"function","name":"add","ancestry":"top","start_line":4,"start_column":1,"end_line":6,"end_column":13,"start_offset":13,"end_offset":59,"member_kinds":["function"],"step_break":false,"header_fp":830299213,"body_fp":91615838},
+    {"kind":"statements","name":null,"ancestry":"top","start_line":8,"start_column":1,"end_line":8,"end_column":16,"start_offset":61,"end_offset":76,"member_kinds":["statement"],"step_break":false,"header_fp":386128928,"body_fp":386128928},
+    {"kind":"function","name":"mul","ancestry":"top","start_line":10,"start_column":1,"end_line":12,"end_column":13,"start_offset":78,"end_offset":124,"member_kinds":["function"],"step_break":false,"header_fp":971436630,"body_fp":598414917}
+  ],
+  "prose": []
+}

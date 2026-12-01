@@ -1,0 +1,8 @@
+{
+  "ok": true,
+  "diagnostics": [],
+  "sections": [
+    {"kind":"statements","name":null,"ancestry":"top","start_line":1,"start_column":1,"end_line":10,"end_column":12,"start_offset":0,"end_offset":148,"member_kinds":["statement","for_each","while","statement"],"step_break":false,"header_fp":774975374,"body_fp":740761937}
+  ],
+  "prose": []
+}
