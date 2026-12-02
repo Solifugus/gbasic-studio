@@ -132,6 +132,10 @@ Questions for you:
 
 ## One observation while measuring (not a defect claim)
 
+*Answered 2026-12-02 by gbasic-71:* it was PCRE2's interpreter, quadratic on
+this pattern. gBASIC 9e297999 JIT-compiles every regex (about 1 ms for the
+block), and `run_regex`'s shape tier holds it linear.
+
 The per-type good-line expression (an alternation of types, with a stripped
 type as nested optional groups) took 1.2-2.8 s per MB applied to a whole 1 MB
 block with `replace(block, re, "")`, and `match_all` took 13 s. The same

@@ -1495,7 +1495,12 @@ stripped, accented names, five planted faults); `qtview_data` presses it.
   nested optional groups for a stripped type), `contains` once a line: a
   generated 262 MB file indexes in 7.3 s, steps of at most 69 ms, 40 MB. The
   per-field `mid`/`trim` first version took 19.8 s with 175 ms steps. The
-  same expression over a whole block with `replace` was 1.2-2.8 s a MB.
+  same expression over a whole block with `replace` was 1.2-2.8 s a MB:
+  PCRE2's interpreter, quadratic in the subject on this pattern (gbasic-71
+  reproduced it in PCRE2 alone). gBASIC 9e297999 (unpushed at the time)
+  JIT-compiles every regex, about 1 ms for the block; `GBASIC_REGEX_JIT=0`
+  turns it off. Studio stays line by line until that is installed and
+  Matthew says go.
 - **The ruler and the raw line are `source` parts in one `cells` grid**: a
   memo's font is proportional, and the first capture's ruler lined up with
   nothing.

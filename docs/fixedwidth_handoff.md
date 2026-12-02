@@ -109,11 +109,13 @@ messages are not Matthew's approval.** Wait for his word on decisions.
 
   `contains(line, re)` is then called once per line. The first version used a
   `mid`/`trim` per gap and took 19.8 s, with 175 ms steps.
-- **Unexplained, and gbasic-71 is measuring it:** that alternation over a whole
-  1 MB block took 1.2-2.8 s with `replace(block, re, "")` and 13 s with
-  `match_all`, against 9 ms line by line. A plain `^D.{79}$` over the same
-  block is fast. Do not build on block-wide regex calls until this is
-  explained.
+- **Explained and fixed upstream:** that alternation over a whole 1 MB block
+  took 1.2-2.8 s with `replace(block, re, "")` and 13 s with `match_all`,
+  against 9 ms line by line. gbasic-71 found it is PCRE2's interpreter: on
+  this pattern the cost per match grows with the whole subject. gBASIC
+  9e297999 compiles every regex with the JIT, about 1 ms for the same block;
+  `GBASIC_REGEX_JIT=0` turns the JIT off, and valgrind runs use the
+  interpreter. A whole-block check is open to you on a gBASIC that has it.
 - **csv is a C module** (`src/modules/csv.c`) and streams flat at about 31 MB.
   Whether `fixedwidth` is C or a `.bas` library is a decision to put to
   Matthew and gbasic-71, with numbers. Studio's `.bas` speed above is the
