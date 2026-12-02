@@ -1933,6 +1933,30 @@ program main(args)
     print "  count / folder with Replace ticked counts, changes nothing: " + studio_ui.action_notice(d.action, d.detail)
   end if
 
+  ' A LARGE FILE is asked about before the editor loads it (Matthew,
+  ' 2026-12-01): `activate_row` answers `big-file` and opens nothing; a file
+  ' just under the line opens as ever; the assistant is told it did not open.
+  if mode = "bigfile" then
+    bf{file} = projdir + "/big.log"
+    write(bf, repeat("2026-12-01 10:00:00 INFO a line of a large log, padded to sixty\n", 340000))
+    sf{file} = projdir + "/under.log"
+    write(sf, repeat("x", studio_ui.big_file_bytes() - 1))
+    rows = studio_ui.nav_rows(app)
+    r = studio_ui.activate_row(app, rows, row_index(rows, "file", "big.log"))
+    app = r.app
+    print "big.log clicked: " + r.action + ", tabs open: " + count(app.dm.docs)
+    print "  the question: " + replace(studio_ui.big_file_question(r.detail), "\n", " / ")
+    print "  the notice after No: " + studio_ui.action_notice(r.action, r.detail)
+    r = studio_ui.activate_row(app, rows, row_index(rows, "file", "under.log"))
+    app = r.app
+    print "under.log, one byte under the line: " + r.action
+    o = studio_ui.open_anyway(app, r["project_id"], projdir + "/big.log")
+    app = o.app
+    print "Yes, open it anyway: " + o.action + ", tabs open: " + count(app.dm.docs)
+    r = studio_ui.activate_row(app, studio_ui.nav_rows(app), row_index(studio_ui.nav_rows(app), "file", "big.log"))
+    print "clicked again, already in a tab: " + r.action
+  end if
+
   if mode = "steps" then
     sf{file} = projdir + "/flow.bas"
     write(sf, "rows = [3, 1, 2]\nprint count(rows)\nfor each r in rows\n    print r\nnext\nprint \"done\"\n\nfunction twice(x)\n    return x * 2\nend function\n")

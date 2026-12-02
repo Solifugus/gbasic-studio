@@ -24,3 +24,5 @@ Find ^9000\t as a regular expression: found at line 9001
 Delimiter Comma: orders.tsv -- comma, header -- 10001 lines -- 5 problems
 Header off: the first column is Column 1
 File ▸ Open Data File…: small.csv -- comma, header -- 3 lines -- 1 problems
+a 21 MB file clicked, answered No: "message", big.log is large -- opened in the data view, data view open: true, tabs: ["(no document)"]
+clicked again, answered Yes: open, in a tab: true

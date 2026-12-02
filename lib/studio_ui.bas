@@ -549,7 +549,47 @@ library studio_ui
         ws = app.model.workspace
         ws = studio_model.set_selected_path(ws, row.path)
         app = studio.set_workspace(app, ws)
+        ' A LARGE FILE IS ASKED ABOUT FIRST: the editor holds a file whole
+        ' (measured: 1.25 GB for 193 MB, 2 GB with edit events), and the data
+        ' view reads it a window at a time. `big-file` opens nothing; the
+        ' window asks, then calls `open_anyway` or opens the data view. A
+        ' file already in a tab is just shown.
+        if studio_docs.find_open(app.dm, row.path) = "" then
+            if studio_ui.is_big_file(row.path) then
+                return { app: app, action: "big-file", detail: row.path, project_id: row.project_id }
+            end if
+        end if
         opened = studio.open_from_browser(app, row.project_id, row.path)
+        return { app: opened.app, action: "open", detail: opened.status + " " + opened.id }
+    end function
+
+    ' Where the editor stops being the right place for a file. Twenty
+    ' megabytes: a code file is kilobytes, and past this the editor's memory
+    ' (about ten times the file, measured) and a whole-text read per change
+    ' both start to show.
+    function big_file_bytes()
+        return 20000000
+    end function
+
+    function is_big_file(path)
+        f{file} = path
+        if not exists(f) then
+            return false
+        end if
+        return file_size(f) > studio_ui.big_file_bytes()
+    end function
+
+    ' The question the window asks, worded so the DEFAULT answer (No, which a
+    ' Return without reading gives) is the safe one: the data view.
+    function big_file_question(path)
+        f{file} = path
+        mb = round(file_size(f) / 1000000)
+        return studio_ui._leaf(path) + " is " + string(mb) + " MB. Load all of it into the editor? It holds the whole file, roughly ten times its size in memory.\n\nNo opens it in the data view instead: read a window at a time, its rows that will not parse listed, and editable line by line."
+    end function
+
+    ' Yes to the question: open it in the editor after all.
+    function open_anyway(app, project_id, path)
+        opened = studio.open_from_browser(app, project_id, path)
         return { app: opened.app, action: "open", detail: opened.status + " " + opened.id }
     end function
 
@@ -3642,6 +3682,9 @@ library studio_ui
         end if
         if action = "export-exists" then
             return leaf + " is already there and Studio did not write it — rename it to export"
+        end if
+        if action = "big-file" then
+            return studio_ui._leaf(detail) + " is large -- opened in the data view"
         end if
         if action = "data-opened" then
             return "data view: " + detail

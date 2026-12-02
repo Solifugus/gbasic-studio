@@ -103,7 +103,7 @@ directory with `GBASIC_PATH=lib`.
 ## Tests
 
 ```sh
-tests/run_studio.sh            # 236 cases, headless; honours GBASIC / GBASIC_STDLIB
+tests/run_studio.sh            # 237 cases, headless; honours GBASIC / GBASIC_STDLIB
 tests/run_studio_agent.sh      # 30 cases, headless AND offline (scripted transport)
 ```
 
@@ -1450,6 +1450,14 @@ has at 193 MB. Read-write: "sometimes we do need to make edits in place".
   (measured), stdout lost with it -- `--line-buffered` showed where. The
   handler now asks (`qt_data_rebuild_later`) and the next tick rebuilds;
   Save too. 10 runs of 10 clean and identical after.
+- **A LARGE FILE OPENED THE ORDINARY WAY IS ASKED ABOUT** (Matthew, same
+  day): `activate_row` answers `big-file` and opens nothing for a file over
+  `big_file_bytes()` (20 MB) that is not already in a tab, and the window
+  asks with `ui.confirm` -- worded "Load all of it into the editor?", so the
+  DEFAULT, No (a Return without reading), opens the data view. Yes calls
+  `open_anyway`. The assistant's open_document lists `big-file` as a refusal,
+  so it is told the file did not open. `ui_bigfile` and `qtview_data`
+  answer the real dialog both ways.
 - `open_data` and `line_text`, not `open` and `line`: names a builtin could
   take, which would shadow at every load.
 

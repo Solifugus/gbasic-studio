@@ -1,0 +1,6 @@
+big.log clicked: big-file, tabs open: 0
+  the question: big.log is 22 MB. Load all of it into the editor? It holds the whole file, roughly ten times its size in memory. /  / No opens it in the data view instead: read a window at a time, its rows that will not parse listed, and editable line by line.
+  the notice after No: big.log is large -- opened in the data view
+under.log, one byte under the line: open
+Yes, open it anyway: open, tabs open: 2
+clicked again, already in a tab: open

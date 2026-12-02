@@ -34,7 +34,8 @@ The release is cut when that gBASIC is published.
   as Data): read a window at a time, its rows that will not parse listed
   (field counts, quotes, encoding, stray carriage returns), the column under
   the cursor named, Find over the whole file, and lines fixed in place and
-  saved through a stream.
+  saved through a stream. A file over 20 MB opened the ordinary way asks
+  first, and opens in the data view unless you say otherwise.
 
 ### Running code
 

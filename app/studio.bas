@@ -204,6 +204,9 @@ function on_qt_nav_clicked()
     end if
     rows = studio_ui.nav_rows(G.app)
     r = studio_ui.activate_row(G.app, rows, idx)
+    if r.action = "big-file" then
+        return qt_big_file(r)
+    end if
     if r.action = "open" then
         qt_note("file_opened", rows[idx].path, "")
     end if
@@ -211,6 +214,22 @@ function on_qt_nav_clicked()
         qt_note("project_opened", rows[idx].path, rows[idx].label)
     end if
     return qt_took(r)
+end function
+
+' A LARGE FILE, opened from the browser: asked about first. Yes loads it into
+' the editor after all; No -- the default, so Return without reading is the
+' safe answer -- opens the data view (`studio_ui.big_file_question`).
+function qt_big_file(r)
+    yes = ui.confirm(G.win, studio_ui.big_file_question(r.detail))
+    if yes then
+        res = studio_ui.open_anyway(G.app, r.project_id, r.detail)
+        qt_note("file_opened", r.detail, "")
+        return qt_took(res)
+    end if
+    z = qt_data_show(r.detail, 0)
+    G.last_action = "big-file"
+    G.last_detail = r.detail
+    return qt_redraw()
 end function
 
 ' ---- the browser's right-click menu ---------------------------------------
@@ -268,6 +287,9 @@ function on_qt_ctx_open()
         return nothing
     end if
     res = studio_ui.activate_row(G.app, studio_ui.nav_rows(G.app), G.ctx_index)
+    if res.action = "big-file" then
+        return qt_big_file(res)
+    end if
     if res.action = "open" then
         qt_note("file_opened", r.path, "")
     end if
@@ -3165,10 +3187,15 @@ function qt_answer_dialog()
         return nothing
     end if
     G.dialog_seen = d
-    if G.answer = "" then
-        ok = ui.answer(false)
-    else
+    ' A path answers a chooser; `true` / `false` a question; "" cancels.
+    if is_boolean(G.answer) then
         ok = ui.answer(G.answer)
+    else
+        if G.answer = "" then
+            ok = ui.answer(false)
+        else
+            ok = ui.answer(G.answer)
+        end if
     end if
     return nothing
 end function
@@ -4269,10 +4296,27 @@ program main(args)
         end watch
         G.answer = args[2] + "/small.csv"
         z = ui.invoke(win, qt_item("open-data"), "press")
-        x = timer.cancel(answering)
         z = qt_data_tick()
         print "File ▸ Open Data File…: " + ui.read(G.datawin, "dw_title", "text")
+        ' A LARGE FILE CLICKED IN THE BROWSER is asked about: No (the default)
+        ' opens the data view, Yes the editor. 21 MB, just past the line.
         z = ui.close(G.datawin)
+        bf{file} = args[2] + "/big.log"
+        write(bf, repeat("2026-12-01 10:00:00 INFO a line of a large log, padded to sixty\n", 340000))
+        rows = studio_ui.nav_rows(G.app)
+        G.answer = false
+        G.dialog_seen = nothing
+        z = ui.click(win, studio_shell_qt.part_browser(), studio_qt_row_index(rows, "file", "big.log"))
+        z = qt_data_tick()
+        print "a 21 MB file clicked, answered No: " + json_encode(G.dialog_seen.kind) + ", " + studio_ui.action_notice(G.last_action, G.last_detail) + ", data view open: " + string(qt_data_open()) + ", tabs: " + string(ui.tabs(win, studio_shell_qt.part_tabs()))
+        z = ui.close(G.datawin)
+        G.answer = true
+        z = ui.click(win, studio_shell_qt.part_browser(), studio_qt_row_index(studio_ui.nav_rows(G.app), "file", "big.log"))
+        print "clicked again, answered Yes: " + G.last_action + ", in a tab: " + string(studio_docs.find_open(G.app.dm, args[2] + "/big.log") != "")
+        x = timer.cancel(answering)
+        if qt_data_open() then
+            z = ui.close(G.datawin)
+        end if
         z = ui.close(win)
         return nothing
     end if

@@ -225,7 +225,8 @@ library studio_tools
         ' rather than folded into `refused` so the model is told which of the
         ' six to fix, the same way the status line is.
         return contains(["refused", "no-doc", "no-section", "no-parse", "not-gbasic", "no-table", "out-of-range", "armed", "armed-save", "none", "missing", "invalid", "exists", "error", "unknown",
-                         "file-no-project", "no-databases", "no-database", "unknown-database", "bad-database", "bad-password"], action)
+                         "file-no-project", "no-databases", "no-database", "unknown-database", "bad-database", "bad-password",
+                         "big-file"], action)
     end function
 
     function _fail(app, name, why)
