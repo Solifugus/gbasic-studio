@@ -95,10 +95,17 @@ The ASKING table block is built and NOT used, for the reason below.
   Matthew's working files reach 193 MB. *Meanwhile:* Studio reads the whole
   text once per `changed` (no longer every tick), with a safety-net read
   every ~5 s.
-- **Next** in gBASIC (Matthew moved it ahead of the widgets): opt-in
-  `edits: true` on a part and `ui.edits(win, part)` -> `{ edits, lost }`.
-  Studio told them its model holds the text, so a lighter form carrying
-  `removed_length` without a second copy of the buffer would serve it fully.
+- **Built** in gBASIC cbf06535 (unpushed until its gated push): `edits:
+  true` on a source/memo, `ui.edits(win, part)` -> `{ edits, lost }`, each
+  `{ line, column, line2, column2, removed, inserted }` in codepoints, before
+  that edit; `lost` past 10,000 edits or 16 MB. A lighter form without the
+  copy was ruled out by gBASIC, rightly: Qt counts UTF-16 units, so without
+  the removed text the positions are wrong for text outside the BMP.
+  Measured by gBASIC: a key 0.41 ms at 193 MB (0.03 without); memory 2.0 GB
+  against 1.25 GB there, 697 MB against 355 MB at 50 MB -- the copy doubles
+  the buffer. Studio adopts it once installed and Matthew says so: an
+  editor's `changed` then applies `ui.edits` to the model, and reads the
+  whole text only on `lost`.
 
 ## Asked 2026-12-01 -- a box inside a `cells` cell (a defect, then an ask)
 
