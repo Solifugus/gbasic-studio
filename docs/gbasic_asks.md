@@ -103,9 +103,10 @@ The ASKING table block is built and NOT used, for the reason below.
   the removed text the positions are wrong for text outside the BMP.
   Measured by gBASIC: a key 0.41 ms at 193 MB (0.03 without); memory 2.0 GB
   against 1.25 GB there, 697 MB against 355 MB at 50 MB -- the copy doubles
-  the buffer. Studio adopts it once installed and Matthew says so: an
-  editor's `changed` then applies `ui.edits` to the model, and reads the
-  whole text only on `lost`.
+  the buffer. **Matthew chose (2026-12-01): every editor**, since code files
+  are small and a large file now goes to the data view by default. Studio
+  adopts it once the push is installed: an editor's `changed` applies
+  `ui.edits` to the model, and reads the whole text only on `lost`.
 
 ## Asked 2026-12-01 -- a box inside a `cells` cell (a defect, then an ask)
 
