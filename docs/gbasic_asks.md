@@ -161,6 +161,16 @@ The ASKING table block is built and NOT used, for the reason below.
 
 ## Proposed 2026-12-01 -- fixed-width records (Matthew: "build it in Studio and send gbasic the proposal")
 
+- **Ruled (as reported by gbasic-71, 2026-12-01): option (b)**, a stdlib
+  `fixedwidth` library, AFTER 1.0, and not a records mode in ari (ari reads
+  print-image reports; here position is the meaning). Shaped like `csv`:
+  `fixedwidth.records(f, layout)`, `fixedwidth.columns(...)`, values text
+  until a shape converts them, a layout a plain value, inference answering a
+  proposal plus questions where a boundary was guessed. Studio's rules kept.
+  First a tier holding theirs to `studio_fixed` on shared fixtures, as for
+  `source_sections`; Studio keeps its copy until then. They are measuring
+  the PCRE2 block timing sooner.
+
 - **A record mode for `ari_discover`, or a small stdlib library**, from
   Studio's `lib/studio_fixed.bas` (a column profile: record types by a
   leading code, fields by alignment, gaps that must stay blank, padded or
