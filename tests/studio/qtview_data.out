@@ -24,5 +24,31 @@ Find ^9000\t as a regular expression: found at line 9001
 Delimiter Comma: orders.tsv -- comma, header -- 10001 lines -- 5 problems
 Header off: the first column is Column 1
 File ▸ Open Data File…: small.csv -- comma, header -- 3 lines -- 1 problems
+Fixed width: records.txt -- fixed width, 4 record types -- 10002 lines -- 5 problems
+  shown: delimiter Fixed width, Record code: 1st character, positions in Characters; header box false, layout row true
+  columns: type | number | text | number 2 | date | text 2
+  row 1: [] H DR 20261130 ACME SUPPLY CO BATCH 000123 (more: )
+    line 1001  "1" in the gap at columns 50-50
+    line 2001  a tab, in a fixed-width line
+    line 3001  an unknown record type "X"
+    line 4001  bytes that are not UTF-8, from byte 16
+    line 7001  a blank line
+  the shifted line, row 1000: [gap] D 0000101000 JOSÉ PETROVÁ X    79190.0 2026112 OK (more: 1 | 1)
+  the ruler over line 2:
+    t[number  ] [text                   ][number 2  ] [date  ] [text 2             ]
+    ----+----1----+----2----+----3----+----4----+----5----+----6----+----7----+----8
+    D0000100001 OLGA GARCÍA                     79.20 20261102 OK                   
+  caret at 61: line 2 of 10002 · type "D" · column 61 "text 2" (60-80, text) = OK · byte 81
+Split at 63: a new field starts at the caret -- re-indexing by the new layout; columns type | number | text | number 2 | date | text 2 | text
+Renamed at 61 and (Enter) at 20: field renamed; columns type | number | name | number 2 | date | status | text
+  t[number  ] [name                   ][number 2  ] [date  ] [s][text            ]
+Merge at 70, the last field: that is the last field -- there is no next one to join
+Merge at 61: joined with the next field -- re-indexing by the new layout; columns type | number | name | number 2 | date | status
+Save Layout: layout saved as acme batch; saved: ["acme batch"]
+Positions in Bytes: positions now counted in bytes -- the layout was guessed again -- records.txt -- fixed width, 4 record types, in bytes -- 10002 lines -- 4 problems
+Use acme batch: reading the file by the saved layout acme batch -- records.txt -- fixed width, 4 record types -- 10002 lines -- 5 problems; columns type | number | name | number 2 | date | status
+No record code: records.txt -- fixed width -- 10002 lines -- 3 problems
+Delimiter Tab: records.txt -- tab -- 10002 lines -- 3 problems; header box true, layout row false
+Fixed width again: records.txt -- fixed width, 4 record types -- 10002 lines -- 5 problems
 a 21 MB file clicked, answered No: "message", big.log is large -- opened in the data view, data view open: true, tabs: ["(no document)"]
 clicked again, answered Yes: open, in a tab: true

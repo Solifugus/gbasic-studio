@@ -914,6 +914,24 @@ else
     cat "$stdout_file"; fail "data_engine (nonzero exit)"
 fi
 
+# THE DATA VIEW'S FIXED-WIDTH HALF, headless: a layout guessed from a
+# generated file (fwgen.bas: four record types, one with its trailing spaces
+# stripped, accented names) and its planted faults found; cells, the status
+# line, a layout corrected at a column, a save that keeps it, bytes, and the
+# two files that must NOT be called typed or fixed.
+fd="$tmproot/fixed_engine"; rm -rf "$fd"; mkdir -p "$fd"
+: >"$stdout_file"
+if timeout 60 "$GBASIC" tests/drivers/fwgen.bas 10000 "$fd/records.txt" >"$stdout_file" 2>&1 \
+   && timeout 120 "$GBASIC" tests/drivers/fixed.bas "$fd/records.txt" "$fd" >"$stdout_file" 2>&1; then
+    if diff -u tests/studio/fixed_engine.out "$stdout_file"; then
+        printf 'PASS fixed_engine\n'
+    else
+        fail "fixed_engine (output diff)"
+    fi
+else
+    cat "$stdout_file"; fail "fixed_engine (nonzero exit)"
+fi
+
 SQLD=tests/drivers/sql.bas
 for m in scan edges verbs gen catalog; do
     : >"$stdout_file"
@@ -1275,6 +1293,7 @@ fi
     rm -rf "$qh" "$qp"; mkdir -p "$qh"; mkproj_ui "$qp"
     timeout 60 "$GBASIC" tests/drivers/datagen.bas 10000 "$qp/orders.tsv"
     printf 'name,qty\napple,3\npear,x,1\n' > "$qp/small.csv"
+    timeout 60 "$GBASIC" tests/drivers/fwgen.bas 10000 "$qp/records.txt"
     qt_mode_tier qtview_data data "$qh" "$qp" "a large file opened, indexed, inspected, fixed, saved and searched"
 
     # STUDIO ON A SMALLER BACKEND (gBASIC 0.12.0's capability groups): Qt

@@ -159,6 +159,17 @@ The ASKING table block is built and NOT used, for the reason below.
   no tier can assert either. A `current` (or a `visible` that is false for a
   tab behind another) would let it.
 
+## Proposed 2026-12-01 -- fixed-width records (Matthew: "build it in Studio and send gbasic the proposal")
+
+- **A record mode for `ari_discover`, or a small stdlib library**, from
+  Studio's `lib/studio_fixed.bas` (a column profile: record types by a
+  leading code, fields by alignment, gaps that must stay blank, padded or
+  stripped, characters or bytes, corrections at a column, one regular
+  expression per good line). Measured and argued in
+  `docs/gbasic_proposal_fixed_records.md`, sent to gbasic-71.
+  *Meanwhile:* Studio uses its own copy, and moves to the stdlib's only
+  after a tier shows the two agree.
+
 ## Landed upstream 2026-11-28/29 -- waiting for Matthew's word before Studio moves
 
 Seen on gBASIC HEAD 29272d32, NOT yet adopted (the rule: Matthew says a piece

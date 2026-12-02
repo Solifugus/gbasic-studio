@@ -103,7 +103,7 @@ directory with `GBASIC_PATH=lib`.
 ## Tests
 
 ```sh
-tests/run_studio.sh            # 237 cases, headless; honours GBASIC / GBASIC_STDLIB
+tests/run_studio.sh            # 238 cases, headless; honours GBASIC / GBASIC_STDLIB
 tests/run_studio_agent.sh      # 30 cases, headless AND offline (scripted transport)
 ```
 
@@ -335,6 +335,10 @@ lib/studio_data.bas     a LARGE data file read a window at a time: its shape
                         guessed, an index built in timer-sized steps, what
                         will not parse found on the way, and edits as an
                         overlay saved through a stream. Toolkit-free
+lib/studio_fixed.bas    a FIXED-WIDTH file's layout: guessed by a column
+                        profile of samples across the file, read and
+                        checked by it, corrected at a column. Toolkit-free;
+                        proposed to gBASIC for `ari_discover` or the stdlib
 lib/studio_paths.bas    a path from the OS in Studio's one inside form (`/`),
                         and "is this absolute" for drives and shares -- the
                         boundary on Windows. Toolkit-free
@@ -1460,6 +1464,49 @@ has at 193 MB. Read-write: "sometimes we do need to make edits in place".
   answer the real dialog both ways.
 - `open_data` and `line_text`, not `open` and `line`: names a builtin could
   take, which would shadow at every load.
+
+#### Fixed-width files in the data view (2026-12-01)
+
+Matthew's ask: fixed-width files are "chaos" -- record types, sections laid
+out differently, trailing spaces stripped in some, vendor specs sometimes but
+mostly "look at the file and figure it out". `lib/studio_fixed.bas` guesses;
+`studio_data` reads, checks, edits and saves by the guess; the window shows a
+ruler and takes corrections at the raw line's caret. `fixed_engine` asserts
+the engine headlessly over `tests/drivers/fwgen.bas`'s file (four types, one
+stripped, accented names, five planted faults); `qtview_data` presses it.
+
+- **`ari_discover` was measured first and does not fit**: it models
+  print-image REPORTS (anchors, tokens, families across sources); on a
+  fixed-width file it refused at default support and split families by the
+  words in the values. Its own design notes say columns inferred from where
+  values sit was a defect; the profile answers that with ALIGNMENT (text
+  owns the blanks after it, a number those before it, a column blank between
+  two fixed ends is a GAP that must stay blank) and keeps values as text.
+- **A boundary between ragged text and a right-aligned number is unknowable**
+  from data: put halfway and marked `guessed`, shown in the status line.
+- **Record types only when the groups really differ**: each sizeable group's
+  lines are read by every other's layout; if nine in ten fit, the code is not
+  a type (a file of account numbers split by its first digit -- whose groups'
+  layouts still LOOKED different, one's amounts all four digits wide).
+- **0.5% of lines may break a column's pattern** (one tab, one shifted line),
+  and a padded type's off-length lines are left out of the profile: they are
+  the faults the view exists to find.
+- **One regular expression per good line** (code, `.{w}` fields, ` {w}` gaps,
+  nested optional groups for a stripped type), `contains` once a line: a
+  generated 262 MB file indexes in 7.3 s, steps of at most 69 ms, 40 MB. The
+  per-field `mid`/`trim` first version took 19.8 s with 175 ms steps. The
+  same expression over a whole block with `replace` was 1.2-2.8 s a MB.
+- **The ruler and the raw line are `source` parts in one `cells` grid**: a
+  memo's font is proportional, and the first capture's ruler lined up with
+  nothing.
+- A layout change re-indexes (every problem depends on it) and rebuilds the
+  window on the next tick (the rebuild rule); the notice rides across the
+  rebuild (`qt_data_rebuild_saying`). Saved layouts are `<home>/layouts.json`,
+  name -> layout, in the home because a data file's folder is often not
+  Studio's to write in.
+- `finish`, not `end`, is a field's last column: `end` is reserved.
+- **Not done:** a grid filtered to one record type; a vendor spec imported;
+  "Discover with ARI" for report-like stretches.
 
 #### The Run menu and its keys (2026-12-01)
 

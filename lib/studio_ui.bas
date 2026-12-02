@@ -593,6 +593,64 @@ library studio_ui
         return { app: opened.app, action: "open", detail: opened.status + " " + opened.id }
     end function
 
+    ' ---- saved fixed-width layouts -------------------------------------------
+    '
+    ' A layout worked out for one file is kept by NAME, to read the next file
+    ' from the same vendor: `<home>/layouts.json`, one record of name ->
+    ' layout. In the home, not beside the data: a data file is often not
+    ' Studio's to write next to, and the same layout reads files in many
+    ' places. A file that will not decode is read as none, and Save writes a
+    ' new one rather than raise.
+
+    function layouts_path(app)
+        return app.paths.home + "/layouts.json"
+    end function
+
+    function saved_layouts(app)
+        f{file} = studio_ui.layouts_path(app)
+        if not exists(f) then
+            return {}
+        end if
+        d = try_decode(read(f))
+        if not d.ok then
+            return {}
+        end if
+        if not is_record(d.value) then
+            return {}
+        end if
+        return d.value
+    end function
+
+    function layout_names(app)
+        return sort(keys(studio_ui.saved_layouts(app)))
+    end function
+
+    ' Answers { why, detail }: "layout-saved", "layout-unnamed" or
+    ' "layout-not-fixed".
+    function save_layout(app, name, layout)
+        name = trim(default(name, ""))
+        if name = "" then
+            return { why: "layout-unnamed", detail: "" }
+        end if
+        if layout = nothing then
+            return { why: "layout-not-fixed", detail: "" }
+        end if
+        all = studio_ui.saved_layouts(app)
+        all[name] = layout
+        f{file} = studio_ui.layouts_path(app)
+        write(f, json_encode(all))
+        return { why: "layout-saved", detail: name }
+    end function
+
+    ' The layout saved under `name`, or `nothing`.
+    function load_layout(app, name)
+        all = studio_ui.saved_layouts(app)
+        if name = nothing or not has(all, default(name, "")) then
+            return nothing
+        end if
+        return all[name]
+    end function
+
     ' ---- the tab row model --------------------------------------------------
 
     ' The notebook's pages, in tab order: { doc_id, label }. The welcome page that
@@ -3712,6 +3770,67 @@ library studio_ui
         end if
         if action = "data-not-found" then
             return "not found in the lines indexed so far"
+        end if
+        ' ---- a fixed-width layout, corrected at a column
+        if action = "layout-split" then
+            return "a new field starts at the caret -- re-indexing by the new layout"
+        end if
+        if action = "layout-merged" then
+            return "joined with the next field -- re-indexing by the new layout"
+        end if
+        if action = "layout-renamed" then
+            return "field renamed"
+        end if
+        if action = "layout-split-start" then
+            return "a field already starts at the caret -- put the caret where the new one should start"
+        end if
+        if action = "layout-split-code" then
+            return "that is the record code -- change its width with the record-code choice"
+        end if
+        if action = "layout-split-outside" then
+            return "the caret is past this record type's last column"
+        end if
+        if action = "layout-merge-gap" then
+            return "the caret is in a gap -- put it in the field to join with the next"
+        end if
+        if action = "layout-merge-last" then
+            return "that is the last field -- there is no next one to join"
+        end if
+        if action = "layout-merge-code" then
+            return "the record code is not joined to a field -- change its width with the record-code choice"
+        end if
+        if action = "layout-rename-gap" then
+            return "the caret is in a gap -- put it in the field to name"
+        end if
+        if action = "layout-no-name" then
+            return "type the field's name first"
+        end if
+        if action = "layout-no-type" then
+            return "this line's record type is not in the layout"
+        end if
+        if action = "layout-no-caret" then
+            return "select a line and put the caret in it first"
+        end if
+        if action = "layout-not-fixed" then
+            return "this file is not being read as fixed-width"
+        end if
+        if action = "layout-unnamed" then
+            return "type a name for the layout first"
+        end if
+        if action = "layout-saved" then
+            return "layout saved as " + detail
+        end if
+        if action = "layout-used" then
+            return "reading the file by the saved layout " + detail
+        end if
+        if action = "layout-none" then
+            return "no saved layout chosen"
+        end if
+        if action = "data-units" then
+            return "positions now counted in " + detail + " -- the layout was guessed again"
+        end if
+        if action = "data-code" then
+            return "record code: " + detail + " -- the layout was guessed again"
         end if
         if action = "folder-cancelled" then
             return "no folder chosen -- nothing opened"

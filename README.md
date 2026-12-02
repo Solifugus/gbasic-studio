@@ -69,10 +69,14 @@ writes into a project of yours unless you ask it to.
   so a million rows do not fill memory. Under a section, a table's corner
   turns it tall (each field a row, the records across) and its title opens
   the full grid.
-- **Large data files.** File ▸ Open Data File… shows a delimited file of
-  hundreds of megabytes as a grid read a window at a time, lists the rows
-  that will not parse, names the column under your cursor, finds across the
-  whole file, and saves a fixed line without loading the rest.
+- **Large data files.** File ▸ Open Data File… shows a delimited or
+  fixed-width file of hundreds of megabytes as a grid read a window at a
+  time, lists the rows that will not parse, names the column under your
+  cursor, finds across the whole file, and saves a fixed line without
+  loading the rest. A fixed-width file's layout is guessed from the file --
+  record types, fields, padded or stripped -- shown as a ruler over the
+  line, corrected at the cursor (split, merge, rename) and saved by name
+  for the next file like it.
 - **SQL.** A `.sql` file is a notebook of statements against SQLite,
   PostgreSQL, G-SQL or any ODBC database named in the project, with a schema browser
   and statement builders that write the SQL into your file. gBASIC's own

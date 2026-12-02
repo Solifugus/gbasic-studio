@@ -1,0 +1,85 @@
+== guessed: record types, and each type's fields ==
+  kind fixed, units chars, code width 1, non-ASCII true
+  "H": 1 sampled, padded to 80, 6 fields
+  "D": 1915 sampled, padded to 80, 6 fields
+  "E": 483 sampled, trailing spaces stripped, at most 67, 5 fields
+  "T": 1 sampled, padded to 80, 3 fields
+  -- "H"
+     type  1-1  code fixed
+     code  2-3  code fixed
+     date  4-11  date fixed
+     text  12-25  text fixed
+     text 2  43-47  text fixed
+     number  48-53  number fixed
+  -- "D"
+     type  1-1  code fixed
+     number  2-11  number fixed
+     text  13-37  text left  (guessed)
+     number 2  38-49  number right  (guessed)
+     date  51-58  date fixed
+     text 2  60-80  text left
+  -- "E"
+     type  1-1  code fixed
+     text  2-13  text fixed
+     number  14-21  number right
+     number 2  22-31  number right
+     text 2  34-67  text left
+  -- "T"
+     type  1-1  code fixed
+     code  2-3  code fixed
+     number  4-13  number fixed
+  grid columns: type | number | text | number 2 | date | text 2
+== the D ruler ==
+t[number  ] [text                   ][number 2  ] [date  ] [text 2             ]
+----+----1----+----2----+----3----+----4----+----5----+----6----+----7----+----8
+== indexed: the planted faults, and nothing else ==
+  10002 lines
+  line 1001  "1" in the gap at columns 50-50
+  line 2001  a tab, in a fixed-width line
+  line 3001  an unknown record type "X"
+  line 4001  bytes that are not UTF-8, from byte 16
+  line 7001  a blank line
+== cells: a D row, an E row, the header, an unknown type ==
+  row 1: ["","D","0000100001","OLGA GARCÍA","79.20","20261102","OK",""]
+  row 4500: ["","E","SKU-00004500","9514","2501.95","GASKET","",""]
+  row 0: ["","H","DR","20261130","ACME SUPPLY CO","BATCH","000123",""]
+  row 3000: ["type","? X","","","","","",""]
+  row 1000: ["gap","D","0000101000","JOSÉ PETROVÁ","X    79190.0","2026112","OK","1 | 1"]
+== the status line along a D line and an E line ==
+  line 2 of 10002 · type "D" · column 1 "type" (1-1, code) = D · byte 81
+  line 2 of 10002 · type "D" · column 5 "number" (2-11, number) = 0000100001 · byte 81
+  line 2 of 10002 · type "D" · column 20 "text" (13-37, text, guessed) = OLGA GARCÍA · byte 81
+  line 2 of 10002 · type "D" · column 40 "number 2" (38-49, number, guessed) = 79.20 · byte 81
+  line 2 of 10002 · type "D" · column 50, in a gap -- it should be blank · byte 81
+  line 2 of 10002 · type "D" · column 55 "date" (51-58, date) = 20261102 · byte 81
+  line 2 of 10002 · type "D" · column 61 "text 2" (60-80, text) = OK · byte 81
+  line 2 of 10002 · type "D" · column 85, past the layout's end (80) · byte 81
+  line 4501 of 10002 · type "E" · column 3 "text" (2-13, text) = SKU-00004500 · byte 350341
+  line 4501 of 10002 · type "E" · column 40 "text 2" (34-end, text) = GASKET · byte 350341
+== corrected at a column: split, merge, rename ==
+  split the status at 60 (its start): layout-split-start
+  split the D status at 63: layout-split
+  merge the account into the name: layout-merged (not kept)
+  merge the record code: layout-merge-code
+  merge the last field: layout-merge-last
+  rename a gap: layout-rename-gap
+     type  1-1  code fixed
+     number  2-11  number fixed
+     name  13-37  text left  (guessed)
+     amount  38-49  number right  (guessed)
+     date  51-58  date fixed
+     status  60-62  text left
+     text  63-80  text left
+t[number  ] [name                   ][amount    ] [date  ] [s][text            ]
+----+----1----+----2----+----3----+----4----+----5----+----6----+----7----+----8
+  grid columns: type | number | name | amount | date | status | text
+  problems after: 5
+  merged back: layout-merged, columns type | number | name | amount | date | status
+== an edit fixes the shifted line; Save keeps the layout ==
+  data-saved 1, still fixed, problems at lines [2001,3001,4001,7001]
+== bytes, when asked: the accented names are wider ==
+  fw.txt -- fixed width, 4 record types, in bytes -- 10002 lines -- 4 problems
+== a numeric record start is not a record type ==
+  kind fixed, code width 0, columns number | text | number 2
+== prose and one-column files stay one column ==
+  words.txt: delimited, none (one column)

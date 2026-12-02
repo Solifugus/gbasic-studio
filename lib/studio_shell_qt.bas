@@ -630,7 +630,27 @@ function data_problems_subject()
 end function
 
 function data_delimiter_labels()
-    return ["Tab", "Comma", "Pipe", "Semicolon", "None (one column)"]
+    return ["Tab", "Comma", "Pipe", "Semicolon", "Fixed width", "None (one column)"]
+end function
+
+' A fixed-width file's record code: none, or the first 1-4 characters.
+function data_code_labels()
+    return ["No record code", "Record code: 1st character", "Record code: first 2", "Record code: first 3", "Record code: first 4"]
+end function
+
+function data_units_labels()
+    return ["Characters", "Bytes"]
+end function
+
+' The parts only a fixed-width file shows, and only a delimited one; the
+' window holds both and the entry point hides one set, so a handler is
+' never wired to a part that is not there.
+function data_fixed_parts()
+    return ["dw_code", "dw_units", "dw_ruler_label", "dw_ruler", "dw_layout_row"]
+end function
+
+function data_delimited_parts()
+    return ["dw_header"]
 end function
 
 ' A named container given a height it may not exceed -- the Problems list,
@@ -656,15 +676,41 @@ function data_window(src)
                      part("text", "dw_title", { label: "", bold: true, wrap: false }),
                      bare("stretch"),
                      part("choice", "dw_delim", { label: "Delimiter" }),
-                     part("check", "dw_header", { label: "Header row" }) ]),
+                     part("check", "dw_header", { label: "Header row" }),
+                     part("choice", "dw_code", { label: "",
+                          tip: "Where a line says which kind of record it is. Studio guessed; say otherwise and the layout is guessed again." }),
+                     part("choice", "dw_units", { label: "Positions in",
+                          tip: "Count columns in characters, or in bytes as a vendor's specification may." }) ]),
                  { kind: "container", word: "table", name: "dw_grid",
                    direction: "ask", subject: studio_shell_qt.data_cell_fn(),
                    options: { grow: 3 }, items: cols },
-                 box("row", { margin: 0, spacing: u }, [
-                     part("text", "dw_line_label", { label: "Line", wrap: false }),
-                     part("memo", "dw_line", { max_height: 60,
-                          tip: "The selected row as it is in the file. Move the caret along it and the status line names the column; edit it and Apply line." }) ]),
+                 ' THE RULER OVER THE LINE, one grid so the two start in the same
+                 ' column, and both `source` parts: a source is drawn in the
+                 ' system's monospaced font, a memo is not, and a ruler in a
+                 ' proportional font lines up with nothing (seen in a capture).
+                 studio_shell_qt._grid([
+                     [ part("text", "dw_ruler_label", { label: "Layout", wrap: false }),
+                       part("source", "dw_ruler", { max_height: 60, read_only: true,
+                            tip: "The selected line's record type: each field as [name], and a column scale. Put the caret in the line below to name a column." }) ],
+                     [ part("text", "dw_line_label", { label: "Line", wrap: false }),
+                       part("source", "dw_line", { max_height: 60,
+                            tip: "The selected row as it is in the file. Move the caret along it and the status line names the column; edit it and Apply line." }) ] ]),
                  part("text", "dw_status", { label: "", wrap: false }),
+                 named("row", "dw_layout_row", [
+                     part("button", "dw_split", { label: "Split at caret",
+                          tip: "Start a new field at the caret's column, for this line's record type." }),
+                     part("button", "dw_merge", { label: "Merge with next",
+                          tip: "Join the field at the caret with the one after it." }),
+                     part("field", "dw_fname", { hint: "Field name" }),
+                     part("button", "dw_rename", { label: "Rename",
+                          tip: "Name the field at the caret." }),
+                     bare("stretch"),
+                     part("field", "dw_lname", { hint: "Layout name" }),
+                     part("button", "dw_lsave", { label: "Save Layout",
+                          tip: "Keep this layout under a name, to read another file like this one." }),
+                     part("choice", "dw_lchoice", { label: "" }),
+                     part("button", "dw_luse", { label: "Use",
+                          tip: "Read this file by the saved layout chosen." }) ]),
                  box("row", { margin: 0, spacing: u }, [
                      part("button", "dw_apply", { label: "Apply line" }),
                      part("button", "dw_revert", { label: "Revert line" }),

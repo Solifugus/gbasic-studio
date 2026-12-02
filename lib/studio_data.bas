@@ -27,10 +27,19 @@
 ' mid-save leaves the original whole. Line ends are kept: a CRLF file is
 ' written CRLF.
 '
+' FIXED-WIDTH files (2026-12-01) go through the same index, read, edit,
+' save and find; what differs is how a line is cut into fields and what is
+' wrong with one. The layout is `studio_fixed`'s: guessed from the file when
+' no delimiter splits it, corrected by a person at a column (`edit_layout`),
+' and checked on every line by the index pass -- an unknown record type, a
+' line of the wrong length, a tab, something written in a gap.
+'
 ' Toolkit-free; the window is `app/studio.bas`'s. Line numbers are FILE lines,
 ' 1-based; a header, when there is one, is line 1.
 
 library studio_data
+
+    load studio_fixed
 
     function block_lines()
         return 256
@@ -102,12 +111,303 @@ library studio_data
         end for
         d = studio_data.sniff_delimiter(sample)
         src = { ok: true, why: "", path: path, size: size, crlf: crlf,
+                kind: "delimited", layout: nothing, fx: nothing,
                 delim: d, quote: "\"", header: false, cols: [], expected: 0,
                 offsets: [], lines: 0, pos: 0, carry: "", done: false,
                 ends_with_newline: true,
                 problems: [], more_problems: 0, plines: {}, edits: {}, cache: [] }
+        ' NO DELIMITER SPLITS IT: perhaps fixed-width. Profiled from samples
+        ' across the whole file, and taken when the profile finds columns.
+        if d = "" and count(sample) >= studio_fixed.min_lines() then
+            lay = studio_fixed.profile(studio_fixed.sample(path), {})
+            if studio_data.looks_fixed(lay) then
+                return studio_data.set_layout(src, lay)
+            end if
+        end if
         src = studio_data.set_shape(src, d, studio_data.sniff_header(sample, d))
         return src
+    end function
+
+    ' A layout that found columns: its commonest type has two fields or more
+    ' besides a record code. A file of prose profiles to one.
+    function looks_fixed(lay)
+        t = studio_data.main_type(lay)
+        if t = nothing then
+            return false
+        end if
+        n = 0
+        for each f in t.fields
+            if not studio_data._is_code(lay, f) then
+                n = n + 1
+            end if
+        end for
+        return n >= 2
+    end function
+
+    ' The type most sampled lines are: the grid's columns are named by it.
+    function main_type(lay)
+        best = nothing
+        for each t in lay.types
+            if best = nothing then
+                best = t
+            else if t.lines > best.lines then
+                best = t
+            end if
+        end for
+        return best
+    end function
+
+    function _is_code(lay, f)
+        return lay.key_width > 0 and f.start = 1 and f.name = "type"
+    end function
+
+    ' Read the file by a fixed-width layout: the grid's columns are the
+    ' record code (when there is one) and the main type's fields; a type
+    ' with more fields than that shows the rest as `field N`. Re-indexes,
+    ' since every problem depends on the layout.
+    function set_layout(src, lay)
+        src.kind = "fixed"
+        src.layout = lay
+        src.delim = ""
+        src.header = false
+        cols = []
+        if lay.key_width > 0 then
+            cols = append(cols, "type")
+        end if
+        most = 0
+        for each t in lay.types
+            k = 0
+            for each f in t.fields
+                if not studio_data._is_code(lay, f) then
+                    k = k + 1
+                end if
+            end for
+            if k > most then
+                most = k
+            end if
+        end for
+        mt = studio_data.main_type(lay)
+        if mt != nothing then
+            for each f in mt.fields
+                if not studio_data._is_code(lay, f) then
+                    cols = append(cols, f.name)
+                end if
+            end for
+        end if
+        i = count(cols)
+        want = most
+        if lay.key_width > 0 then
+            want = most + 1
+        end if
+        while i < want
+            cols = append(cols, "field " + string(i + 1))
+            i = i + 1
+        end while
+        src.cols = cols
+        src.expected = count(cols)
+        src.fx = studio_data._fx(lay)
+        return studio_data._restart(src)
+    end function
+
+    ' What the index pass's inline check needs, by record code: a type's
+    ' width, whether it is padded, and its gaps as 0-based (start, width).
+    function _fx(lay)
+        types = {}
+        for each t in lay.types
+            gs = []
+            for each g in studio_fixed.gaps(t)
+                gs = append(gs, { s0: g.start - 1, w: g.finish - g.start + 1 })
+            end for
+            types[t.key] = { width: t.width, padded: t.padded, gaps: gs }
+        end for
+        re = nothing
+        if lay.units = "chars" and count(lay.types) > 0 then
+            alts = []
+            for each t in lay.types
+                alts = append(alts, studio_data._line_re(t, lay.key_width))
+            end for
+            re = regex("^(?:" + join(alts, "|") + ")\\r?$", "m")
+        end if
+        return { kw: lay.key_width, bytes: lay.units = "bytes", types: types, re: re }
+    end function
+
+    ' A GOOD LINE OF ONE TYPE AS A REGULAR EXPRESSION: its code, then each
+    ' field as any `w` characters and each gap as `w` spaces. A padded type
+    ' is exactly its width; a stripped one may end anywhere, so each piece
+    ' is the whole piece and the rest, or a part of it and the line's end.
+    ' One such expression over a whole block is how the index pass checks a
+    ' megabyte in one call (`_fixed_lines`).
+    function _line_re(t, kw)
+        segs = []
+        at = kw + 1
+        for each f in t.fields
+            if not (kw > 0 and f.start = 1 and f.name = "type") then
+                if f.start > at then
+                    segs = append(segs, { w: f.start - at, gap: true })
+                end if
+                segs = append(segs, { w: f.finish - f.start + 1, gap: false })
+                at = f.finish + 1
+            end if
+        end for
+        if t.padded and at <= t.width then
+            segs = append(segs, { w: t.width - at + 1, gap: true })
+        end if
+        if not t.padded and count(segs) > 0 then
+            ' The last field runs to the widest line seen.
+            z = segs[count(segs) - 1]
+            z.w = z.w + t.width - (at - 1)
+            segs[count(segs) - 1] = z
+        end if
+        body = ""
+        if t.padded then
+            for each g in segs
+                if g.gap then
+                    body = body + " {" + string(g.w) + "}"
+                else
+                    body = body + ".{" + string(g.w) + "}"
+                end if
+            end for
+        else
+            i = count(segs) - 1
+            while i >= 0
+                g = segs[i]
+                ch = "."
+                if g.gap then
+                    ch = " "
+                end if
+                if i = count(segs) - 1 then
+                    body = ch + "{0," + string(g.w) + "}"
+                else
+                    part = ""
+                    if g.w > 1 then
+                        part = ch + "{0," + string(g.w - 1) + "}"
+                    end if
+                    body = "(?:" + ch + "{" + string(g.w) + "}" + body + "|" + part + ")"
+                end if
+                i = i - 1
+            end while
+        end if
+        code = ""
+        if kw > 0 then
+            code = "\\Q" + t.key + "\\E"
+        end if
+        return code + body
+    end function
+
+    ' The fixed-width index of one step's complete lines. ONE REGULAR
+    ' EXPRESSION A LINE (the record code, the length and every gap at once),
+    ' in C: 12,000 lines in 9 ms, measured. Tested over the whole block
+    ' instead -- `replace` every good line away and see whether only line
+    ' breaks are left -- this expression took 1.2-2.8 s a megabyte, and
+    ' `match_all` 13 s; a plain `^D.{79}$` is fast over the same block, so
+    ' it is this alternation, not regular expressions over a block. Only a
+    ' line the expression does not take, or one in a block with a tab, a CR
+    ' or a bad byte in it, goes to `_check`. The offsets of every
+    ' `block_lines()`-th line come from the lengths of the lines between,
+    ' joined.
+    function _fixed_lines(src, lines, upto, start, cr, u8)
+        if upto = 0 then
+            return src
+        end if
+        nl = src.lines
+        bl = studio_data.block_lines()
+        fx = src.fx
+        body = lines
+        if upto < count(lines) then
+            body = slice(lines, 0, upto)
+        end if
+        plain = not cr and u8 and not contains(join(body, "\n"), "\t")
+        re = fx.re
+        i = 0
+        for each raw in body
+            ok = raw != "" and raw != "\r"
+            if ok and not plain then
+                ok = not contains(raw, "\t")
+                if ok and not u8 then
+                    ok = valid_utf8(raw)
+                end if
+                if ok and cr then
+                    ok = not contains(left(raw, len(raw) - 1), "\r")
+                end if
+            end if
+            if ok then
+                ok = contains(raw, re)
+            end if
+            if not ok then
+                ln = raw
+                if src.crlf and right(ln, 1) = "\r" then
+                    ln = left(ln, len(ln) - 1)
+                end if
+                src = studio_data._check(src, nl + i + 1, ln, false, cr, u8)
+            end if
+            i = i + 1
+        end for
+        need = bl - (nl - floor(nl / bl) * bl)
+        if need = bl then
+            need = 0
+        end if
+        at = start
+        i = 0
+        while need < upto
+            if need > i then
+                at = at + byte_count(join(slice(body, i, need - i), "\n")) + 1
+                i = need
+            end if
+            src.offsets = append(src.offsets, at)
+            need = need + bl
+        end while
+        src.lines = nl + upto
+        return src
+    end function
+
+    ' A person's correction to the layout, at a column of a line: "split"
+    ' starts a field there, "merge" joins the field there with the next,
+    ' "rename" names it. The line says which record type is meant. Answers
+    ' { ok, why, src } -- re-indexed when the layout changed.
+    function edit_layout(src, op, text, column, name)
+        if src.kind != "fixed" then
+            return { ok: false, why: "layout-not-fixed", src: src }
+        end if
+        if text = nothing or column < 1 then
+            return { ok: false, why: "layout-no-caret", src: src }
+        end if
+        t = studio_fixed.type_of(src.layout, text)
+        if t = nothing then
+            return { ok: false, why: "layout-no-type", src: src }
+        end if
+        r = nothing
+        if op = "split" then
+            r = studio_fixed.split_at(src.layout, t.key, column)
+        else if op = "merge" then
+            r = studio_fixed.merge_next(src.layout, t.key, column)
+        else
+            r = studio_fixed.rename(src.layout, t.key, column, name)
+        end if
+        if not r.ok then
+            return { ok: false, why: r.why, src: src }
+        end if
+        return { ok: true, why: r.why, src: studio_data.set_layout(src, r.layout) }
+    end function
+
+    ' Positions counted in characters or bytes: the layout is guessed again
+    ' in the units asked for, keeping the record code's width.
+    function set_units(src, units)
+        if src.kind != "fixed" then
+            return src
+        end if
+        lay = studio_fixed.profile(studio_fixed.sample(src.path),
+                                   { units: units, key_width: src.layout.key_width })
+        return studio_data.set_layout(src, lay)
+    end function
+
+    ' The record code's width (0, none): guessed again with it.
+    function set_code_width(src, kw)
+        units = ""
+        if src.layout != nothing then
+            units = src.layout.units
+        end if
+        lay = studio_fixed.profile(studio_fixed.sample(src.path), { units: units, key_width: kw })
+        return studio_data.set_layout(src, lay)
     end function
 
     ' The delimiter that splits the sample most CONSISTENTLY: the same count
@@ -172,6 +472,9 @@ library studio_data
     ' field count. Changing either after indexing re-indexes, since every
     ' field-count problem depends on both.
     function set_shape(src, delim, header)
+        src.kind = "delimited"
+        src.layout = nothing
+        src.fx = nothing
         src.delim = delim
         src.header = header
         f{file} = src.path
@@ -244,6 +547,16 @@ library studio_data
         ' goes through `_check` -- a call per line doubled the pass (measured,
         ' 8.7 s to 15.9 s on 207 MB).
         simple = not q and not cr and u8
+        fixed = src.kind = "fixed"
+        if fixed then
+            ' A quote means nothing in a fixed-width file; a tab does.
+            simple = not cr and u8 and not contains(chunk, "\t")
+            fx = src.fx
+            crl = 0
+            if src.crlf then
+                crl = 1
+            end if
+        end if
         d = src.delim
         want = src.expected - 1
         bl = studio_data.block_lines()
@@ -251,6 +564,13 @@ library studio_data
         next_off = bl - (nl - floor(nl / bl) * bl)
         if next_off = bl then
             next_off = 0
+        end if
+        if fixed then
+            if fx.re != nothing then
+                src = studio_data._fixed_lines(src, lines, upto, start, cr, u8)
+                nl = src.lines
+                upto = 0
+            end if
         end if
         at = start
         i = 0
@@ -265,6 +585,38 @@ library studio_data
             ok = simple and raw != "" and raw != "\r"
             if ok and d != "" then
                 ok = byte_count(raw) - byte_count(replace(raw, d, "")) = want * byte_count(d)
+            end if
+            ' FIXED-WIDTH, INLINE for the same reason: the record code, the
+            ' length, and every gap blank. Anything else goes to `_check`,
+            ' which says what it is.
+            if ok and fixed then
+                if fx.bytes then
+                    k = byte_slice(raw, 0, fx.kw)
+                    l = byte_count(raw) - crl
+                else
+                    k = left(raw, fx.kw)
+                    l = len(raw) - crl
+                end if
+                ok = has(fx.types, k)
+                if ok then
+                    ft = fx.types[k]
+                    if ft.padded then
+                        ok = l = ft.width
+                    else
+                        ok = l <= ft.width
+                    end if
+                    if ok then
+                        for each g in ft.gaps
+                            if ok and g.s0 < l then
+                                if fx.bytes then
+                                    ok = trim(byte_slice(raw, g.s0, g.w)) = ""
+                                else
+                                    ok = trim(mid(raw, g.s0, g.w)) = ""
+                                end if
+                            end if
+                        end for
+                    end if
+                end if
             end if
             if not ok then
                 ln = raw
@@ -289,6 +641,19 @@ library studio_data
     function _check(src, n, ln, q, cr, u8)
         if ln = "" then
             return studio_data._problem(src, n, "blank", "a blank line")
+        end if
+        if src.kind = "fixed" then
+            if cr and contains(ln, "\r") then
+                src = studio_data._problem(src, n, "cr", "a carriage return inside the line")
+            end if
+            if not u8 and not valid_utf8(ln) then
+                src = studio_data._problem(src, n, "encoding", "bytes that are not UTF-8, from byte " + string(first_invalid_utf8(ln) + 1))
+            end if
+            p = studio_fixed.check(src.layout, ln)
+            if p != nothing then
+                src = studio_data._problem(src, n, p.kind, p.detail)
+            end if
+            return src
         end if
         if src.delim != "" then
             k = studio_data._count_of(ln, src.delim) + 1
@@ -677,7 +1042,11 @@ library studio_data
         n_edits = studio_data.edited_count(src)
         atomic_replace(tmp, src.path)
         again = studio_data.open_data(src.path)
-        again = studio_data.set_shape(again, src.delim, src.header)
+        if src.kind = "fixed" then
+            again = studio_data.set_layout(again, src.layout)
+        else
+            again = studio_data.set_shape(again, src.delim, src.header)
+        end if
         return { ok: true, src: again, why: "data-saved", written: n_edits }
     end function
 
@@ -724,6 +1093,9 @@ library studio_data
         if r.text = nothing then
             return { src: src, text: "" }
         end if
+        if src.kind = "fixed" then
+            return { src: src, text: studio_data._fixed_cell(src, r.text, column) }
+        end if
         fs = studio_data.split_fields(r.text, src.delim, src.quote)
         k = column - 1
         if k < src.expected then
@@ -739,6 +1111,88 @@ library studio_data
             i = i + 1
         end while
         return { src: src, text: join(extra, " | ") }
+    end function
+
+    ' A fixed-width cell: the record code, then the line's OWN type's fields
+    ' in order (the headings are the main type's), then what stands outside
+    ' every field.
+    function _fixed_cell(src, text, column)
+        v = studio_fixed.values(src.layout, text)
+        kw = src.layout.key_width
+        if column > src.expected then
+            return v.extra
+        end if
+        if kw > 0 and column = 1 then
+            if v.type = nothing then
+                u = studio_fixed._units_for(text, src.layout.units)
+                return "? " + studio_fixed._cut(text, 0, kw, u)
+            end if
+            return v.type.key
+        end if
+        if v.type = nothing then
+            return ""
+        end if
+        vals = []
+        i = 0
+        for each f in v.type.fields
+            if not studio_data._is_code(src.layout, f) then
+                vals = append(vals, v.values[i])
+            end if
+            i = i + 1
+        end for
+        j = column - 1
+        if kw > 0 then
+            j = column - 2
+        end if
+        if j < count(vals) then
+            return vals[j]
+        end if
+        return ""
+    end function
+
+    ' The fixed-width status words for a caret column: the record type, and
+    ' the field there with its columns, or that it is a gap.
+    function _fixed_where(src, text, column)
+        lay = src.layout
+        a = studio_fixed.at_column(lay, text, column)
+        if a.index = -3 then
+            return "column " + string(column) + ", an unknown record type"
+        end if
+        t = a.type
+        typ = ""
+        if t.key != "" then
+            typ = "type \"" + t.key + "\" · "
+        end if
+        if a.index = -2 then
+            return typ + "column " + string(column) + ", past the layout's end (" + string(t.fields[count(t.fields) - 1].finish) + ")"
+        end if
+        if a.index = -1 then
+            return typ + "column " + string(column) + ", in a gap -- it should be blank"
+        end if
+        f = a.field
+        v = studio_fixed.values(lay, text).values[a.index]
+        span = string(f.start) + "-" + string(f.finish)
+        if a.index = count(t.fields) - 1 and not t.padded then
+            span = string(f.start) + "-end"
+        end if
+        guess = ""
+        if f.guessed then
+            guess = ", guessed"
+        end if
+        return typ + "column " + string(column) + " \"" + f.name + "\" (" + span + ", " + f.kind + guess + ") = " + v
+    end function
+
+    ' The ruler over the selected line, for its record type.
+    function ruler_of(src, text)
+        if src.kind != "fixed" or text = nothing then
+            return ""
+        end if
+        t = studio_fixed.type_of(src.layout, text)
+        if t = nothing then
+            return "(an unknown record type -- no layout for it)"
+        end if
+        l = studio_fixed._len(text, studio_fixed._units_for(text, src.layout.units))
+        return studio_fixed.ruler(t, l)
     end function
 
     ' One Problems row.
@@ -760,6 +1214,9 @@ library studio_data
         parts = append(parts, "line " + string(line) + " of " + string(src.lines))
         if src.header and line > 1 then
             parts = append(parts, "row " + string(line - 1))
+        end if
+        if text != nothing and caret_col > 0 and src.kind = "fixed" then
+            parts = append(parts, studio_data._fixed_where(src, text, caret_col))
         end if
         if text != nothing and caret_col > 0 and src.delim != "" then
             k = studio_data.field_at(text, src.delim, src.quote, caret_col)
@@ -783,6 +1240,16 @@ library studio_data
     ' The title: the file, its shape, and how far indexing has got.
     function title_of(src, leaf)
         shape = studio_data.delimiter_name(src.delim)
+        if src.kind = "fixed" then
+            shape = "fixed width"
+            n = count(src.layout.types)
+            if src.layout.key_width > 0 then
+                shape = shape + ", " + string(n) + " record types"
+            end if
+            if src.layout.units = "bytes" then
+                shape = shape + ", in bytes"
+            end if
+        end if
         if src.header then
             shape = shape + ", header"
         end if
@@ -797,6 +1264,9 @@ library studio_data
 
     ' The delimiter choice's words and the character each means.
     function delimiter_of_label(label)
+        if label = "Fixed width" then
+            return "fixed"
+        end if
         if label = "Tab" then
             return "\t"
         end if
@@ -813,6 +1283,9 @@ library studio_data
     end function
 
     function label_of_delimiter(d)
+        if d = "fixed" then
+            return "Fixed width"
+        end if
         if d = "\t" then
             return "Tab"
         end if

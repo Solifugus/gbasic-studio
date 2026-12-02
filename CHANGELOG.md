@@ -36,6 +36,13 @@ The release is cut when that gBASIC is published.
   the cursor named, Find over the whole file, and lines fixed in place and
   saved through a stream. A file over 20 MB opened the ordinary way asks
   first, and opens in the data view unless you say otherwise.
+- Fixed-width files in the data view: the layout guessed from samples across
+  the file (record types by a leading code, each type's fields and gaps,
+  padded or with trailing spaces stripped, characters or bytes), a ruler
+  over the selected line, the field under the cursor named, lines checked
+  for an unknown type, the wrong length, a tab or anything in a gap, and the
+  layout corrected at the cursor -- Split, Merge with next, Rename -- and
+  saved by name to read the next file like it.
 
 ### Running code
 

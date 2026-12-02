@@ -1197,6 +1197,14 @@ function qt_data_build(src, line)
     w = qt_on(w, "dw_find_up", "pressed", on_qt_data_find_up)
     w = qt_on(w, "dw_delim", "changed", on_qt_data_shape)
     w = qt_on(w, "dw_header", "changed", on_qt_data_shape)
+    w = qt_on(w, "dw_code", "changed", on_qt_data_code)
+    w = qt_on(w, "dw_units", "changed", on_qt_data_units)
+    w = qt_on(w, "dw_split", "pressed", on_qt_data_split)
+    w = qt_on(w, "dw_merge", "pressed", on_qt_data_merge)
+    w = qt_on(w, "dw_rename", "pressed", on_qt_data_rename)
+    w = qt_on(w, "dw_fname", "entered", on_qt_data_rename)
+    w = qt_on(w, "dw_lsave", "pressed", on_qt_data_layout_save)
+    w = qt_on(w, "dw_luse", "pressed", on_qt_data_layout_use)
     G.datawin = w
     z = ui.open(G.datawin)
     ' The raw line shows its tabs and spaces: a stray tab or a trailing space
@@ -1208,15 +1216,41 @@ function qt_data_build(src, line)
         error.clear()
     end if
     on error stop
+    fixed = G.data_src.kind = "fixed"
     G.redrawing = true
     z = ui.options(G.datawin, "dw_delim", studio_shell_qt.data_delimiter_labels())
-    z = ui.write(G.datawin, "dw_delim", studio_data.label_of_delimiter(G.data_src.delim))
+    shown = G.data_src.delim
+    if fixed then
+        shown = "fixed"
+    end if
+    z = ui.write(G.datawin, "dw_delim", studio_data.label_of_delimiter(shown))
     z = ui.set(G.datawin, "dw_header", "checked", G.data_src.header)
+    z = ui.options(G.datawin, "dw_code", studio_shell_qt.data_code_labels())
+    z = ui.options(G.datawin, "dw_units", studio_shell_qt.data_units_labels())
+    z = ui.options(G.datawin, "dw_lchoice", qt_data_layout_choices())
+    if fixed then
+        z = ui.write(G.datawin, "dw_code", studio_shell_qt.data_code_labels()[G.data_src.layout.key_width])
+        units = "Characters"
+        if G.data_src.layout.units = "bytes" then
+            units = "Bytes"
+        end if
+        z = ui.write(G.datawin, "dw_units", units)
+    end if
+    for each pn in studio_shell_qt.data_fixed_parts()
+        z = ui.set(G.datawin, pn, "visible", fixed)
+    end for
+    for each pn in studio_shell_qt.data_delimited_parts()
+        z = ui.set(G.datawin, pn, "visible", not fixed)
+    end for
     G.redrawing = false
     z = qt_data_refresh()
     z = ui.invoke(G.datawin, "dw_grid", "fit_columns")
     G.last_action = "data-opened"
     G.last_detail = studio_ui._leaf(src.path)
+    if G.data_after != nothing then
+        z = qt_data_note(G.data_after.action, G.data_after.detail)
+        G.data_after = nothing
+    end if
     if line > 0 then
         while G.data_src.lines < line and not G.data_src.done
             G.data_src = studio_data.index_step(G.data_src)
@@ -1262,6 +1296,15 @@ end function
 function qt_data_rebuild_later(src, line)
     G.data_pending = { src: src, line: line }
     return nothing
+end function
+
+' The same, with the notice the rebuilt window is to show: a note written
+' into the window being replaced would go with it.
+function qt_data_rebuild_saying(src, line, action, detail)
+    G.data_after = { action: action, detail: detail }
+    G.last_action = action
+    G.last_detail = detail
+    return qt_data_rebuild_later(src, line)
 end function
 
 ' One step of indexing, from the window's timer (and a tier's loop).
@@ -1311,6 +1354,9 @@ function qt_data_show_line(line)
         t = ""
     end if
     z = ui.write(G.datawin, "dw_line", t)
+    if G.data_src.kind = "fixed" then
+        z = ui.write(G.datawin, "dw_ruler", studio_data.ruler_of(G.data_src, r.text))
+    end if
     G.data_caret = -1
     return qt_data_status(0)
 end function
@@ -1352,6 +1398,44 @@ function qt_data_caret_poll()
         z = qt_data_status(c.column)
     end if
     return nothing
+end function
+
+' The tier's helpers: a pending rebuild done and the file indexed; the
+' caret put in the raw line and read by the poll, as a person's would be;
+' the grid's headings and one row's cells.
+function qt_data_index_all()
+    z = qt_data_tick()
+    deadline = monotonic() + 60
+    while not G.data_src.done and monotonic() < deadline
+        z = qt_data_tick()
+    end while
+    return nothing
+end function
+
+function qt_data_caret_at(col)
+    z = ui.caret_to(G.datawin, "dw_line", 1, col)
+    return qt_data_tick()
+end function
+
+function qt_data_headings()
+    out = []
+    i = 1
+    while i <= G.data_src.expected
+        out = append(out, ui.heading(G.datawin, "dw_grid", i))
+        i = i + 1
+    end while
+    return join(out, " | ")
+end function
+
+function qt_data_row_cells(row)
+    out = ["[" + ui.cell(G.datawin, "dw_grid", row, "flag") + "]"]
+    i = 0
+    while i < G.data_src.expected
+        out = append(out, ui.cell(G.datawin, "dw_grid", row, "c" + string(i)))
+        i = i + 1
+    end while
+    out = append(out, "(more: " + ui.cell(G.datawin, "dw_grid", row, "more") + ")")
+    return join(out, " ")
 end function
 
 function on_qt_data_problem()
@@ -1449,8 +1533,105 @@ function on_qt_data_shape()
     end if
     d = studio_data.delimiter_of_label(ui.read(G.datawin, "dw_delim", "text"))
     h = ui.read(G.datawin, "dw_header", "checked")
+    if d = "fixed" then
+        if G.data_src.kind = "fixed" then
+            return nothing
+        end if
+        return qt_data_rebuild_later(studio_data.set_code_width(G.data_src, -1), G.data_line)
+    end if
     src = studio_data.set_shape(G.data_src, d, h)
     return qt_data_rebuild_later(src, G.data_line)
+end function
+
+' ---- the data view's fixed-width layout: every decision `studio_data`'s and
+' `studio_fixed`'s; the caret in the raw line is the pointer.
+
+function qt_data_layout_choices()
+    names = studio_ui.layout_names(G.app)
+    if count(names) = 0 then
+        return ["(no saved layouts)"]
+    end if
+    return names
+end function
+
+function on_qt_data_code()
+    if G.redrawing then
+        return nothing
+    end if
+    label = ui.read(G.datawin, "dw_code", "text")
+    labels = studio_shell_qt.data_code_labels()
+    kw = 0
+    i = 0
+    for each l in labels
+        if l = label then
+            kw = i
+        end if
+        i = i + 1
+    end for
+    return qt_data_rebuild_saying(studio_data.set_code_width(G.data_src, kw), G.data_line, "data-code", label)
+end function
+
+function on_qt_data_units()
+    if G.redrawing then
+        return nothing
+    end if
+    units = "chars"
+    if ui.read(G.datawin, "dw_units", "text") = "Bytes" then
+        units = "bytes"
+    end if
+    return qt_data_rebuild_saying(studio_data.set_units(G.data_src, units), G.data_line, "data-units", studio_fixed.unit_word(units))
+end function
+
+' Split, merge or rename at the raw line's caret. The line's record type is
+' read from the FILE's line, not the editor's text, which may be mid-edit.
+function qt_data_layout(op, name)
+    r = studio_data.line_text(G.data_src, G.data_line)
+    G.data_src = r.src
+    col = G.data_caret
+    if G.data_line < 1 then
+        col = 0
+    end if
+    e = studio_data.edit_layout(G.data_src, op, r.text, col, name)
+    if not e.ok then
+        return qt_data_note(e.why, "")
+    end if
+    if op = "rename" then
+        ' The columns' names are the record's: a rebuild, as for a split.
+        z = ui.write(G.datawin, "dw_fname", "")
+    end if
+    return qt_data_rebuild_saying(e.src, G.data_line, e.why, "")
+end function
+
+function on_qt_data_split()
+    return qt_data_layout("split", "")
+end function
+
+function on_qt_data_merge()
+    return qt_data_layout("merge", "")
+end function
+
+function on_qt_data_rename()
+    return qt_data_layout("rename", ui.read(G.datawin, "dw_fname", "text"))
+end function
+
+function on_qt_data_layout_save()
+    r = studio_ui.save_layout(G.app, ui.read(G.datawin, "dw_lname", "text"), G.data_src.layout)
+    if r.why = "layout-saved" then
+        G.redrawing = true
+        z = ui.options(G.datawin, "dw_lchoice", qt_data_layout_choices())
+        z = ui.write(G.datawin, "dw_lchoice", r.detail)
+        G.redrawing = false
+    end if
+    return qt_data_note(r.why, r.detail)
+end function
+
+function on_qt_data_layout_use()
+    name = ui.read(G.datawin, "dw_lchoice", "text")
+    lay = studio_ui.load_layout(G.app, name)
+    if lay = nothing then
+        return qt_data_note("layout-none", "")
+    end if
+    return qt_data_rebuild_saying(studio_data.set_layout(G.data_src, lay), G.data_line, "layout-used", name)
 end function
 
 ' File ▸ Open Data File…: Qt's file chooser, starting at the active project.
@@ -3242,6 +3423,7 @@ program main(args)
     load studio_find
     load studio_paths
     load studio_data
+    load studio_fixed
     load studio_branches
     load studio_overlays
     load studio_drafts
@@ -3320,7 +3502,7 @@ program main(args)
           ' The data view (`studio_data`): its window, the source, the file line
           ' selected, the raw line's caret last seen, and the problem count the
           ' list was last filled with.
-          datawin: nothing, data_src: nothing, data_line: 0, data_caret: -1, data_nprob: -1,
+          datawin: nothing, data_src: nothing, data_line: 0, data_caret: -1, data_nprob: -1, data_after: nothing,
           ' A rebuild asked for from INSIDE the data window's own handler, done
           ' on the next tick -- see `qt_data_rebuild_later`.
           data_pending: nothing,
@@ -4298,6 +4480,74 @@ program main(args)
         z = ui.invoke(win, qt_item("open-data"), "press")
         z = qt_data_tick()
         print "File ▸ Open Data File…: " + ui.read(G.datawin, "dw_title", "text")
+        ' A FIXED-WIDTH FILE (fwgen.bas): no delimiter splits it, so its
+        ' layout is guessed, shown over the selected line, and corrected at
+        ' the caret -- split, rename, merge -- then saved by name and used.
+        z = ui.close(G.datawin)
+        z = ui.right_click(win, studio_shell_qt.part_browser(), qt_row_of("file", "records.txt"))
+        z = ui.invoke(win, qt_ctx("open-data"), "press")
+        z = qt_data_index_all()
+        print "Fixed width: " + ui.read(G.datawin, "dw_title", "text")
+        print "  shown: delimiter " + ui.read(G.datawin, "dw_delim", "text") + ", " + ui.read(G.datawin, "dw_code", "text") + ", positions in " + ui.read(G.datawin, "dw_units", "text") + "; header box " + string(ui.read(G.datawin, "dw_header", "visible")) + ", layout row " + string(ui.read(G.datawin, "dw_layout_row", "visible"))
+        print "  columns: " + qt_data_headings()
+        print "  row 1: " + qt_data_row_cells(0)
+        n = count(G.data_src.problems)
+        i = 0
+        while i < n
+            print "    " + ui.cell(G.datawin, "dw_problems", i, "label")
+            i = i + 1
+        end while
+        z = ui.select(G.datawin, "dw_problems", 0)
+        print "  the shifted line, row " + ui.selected(G.datawin, "dw_grid") + ": " + qt_data_row_cells(ui.selected(G.datawin, "dw_grid"))
+        z = qt_data_select(2)
+        print "  the ruler over line 2:"
+        for each rl in split(ui.read(G.datawin, "dw_ruler", "text"), chr(10))
+            print "    " + rl
+        end for
+        print "    " + ui.read(G.datawin, "dw_line", "text")
+        z = qt_data_caret_at(61)
+        print "  caret at 61: " + ui.read(G.datawin, "dw_status", "text")
+        z = qt_data_caret_at(63)
+        z = ui.invoke(G.datawin, "dw_split", "press")
+        z = qt_data_index_all()
+        print "Split at 63: " + ui.read(G.datawin, "dw_note", "text") + "; columns " + qt_data_headings()
+        z = qt_data_caret_at(61)
+        z = ui.write(G.datawin, "dw_fname", "status")
+        z = ui.invoke(G.datawin, "dw_rename", "press")
+        z = qt_data_index_all()
+        z = qt_data_caret_at(20)
+        z = ui.write(G.datawin, "dw_fname", "name")
+        z = ui.key(G.datawin, "dw_fname", "Return")
+        z = qt_data_index_all()
+        print "Renamed at 61 and (Enter) at 20: " + ui.read(G.datawin, "dw_note", "text") + "; columns " + qt_data_headings()
+        print "  " + split(ui.read(G.datawin, "dw_ruler", "text"), chr(10))[0]
+        z = qt_data_caret_at(70)
+        z = ui.invoke(G.datawin, "dw_merge", "press")
+        z = qt_data_tick()
+        print "Merge at 70, the last field: " + ui.read(G.datawin, "dw_note", "text")
+        z = qt_data_caret_at(61)
+        z = ui.invoke(G.datawin, "dw_merge", "press")
+        z = qt_data_index_all()
+        print "Merge at 61: " + ui.read(G.datawin, "dw_note", "text") + "; columns " + qt_data_headings()
+        z = ui.write(G.datawin, "dw_lname", "acme batch")
+        z = ui.invoke(G.datawin, "dw_lsave", "press")
+        print "Save Layout: " + ui.read(G.datawin, "dw_note", "text") + "; saved: " + json_encode(studio_ui.layout_names(G.app))
+        z = ui.write(G.datawin, "dw_units", "Bytes")
+        z = qt_data_index_all()
+        print "Positions in Bytes: " + ui.read(G.datawin, "dw_note", "text") + " -- " + ui.read(G.datawin, "dw_title", "text")
+        z = ui.write(G.datawin, "dw_lchoice", "acme batch")
+        z = ui.invoke(G.datawin, "dw_luse", "press")
+        z = qt_data_index_all()
+        print "Use acme batch: " + ui.read(G.datawin, "dw_note", "text") + " -- " + ui.read(G.datawin, "dw_title", "text") + "; columns " + qt_data_headings()
+        z = ui.write(G.datawin, "dw_code", "No record code")
+        z = qt_data_index_all()
+        print "No record code: " + ui.read(G.datawin, "dw_title", "text")
+        z = ui.write(G.datawin, "dw_delim", "Tab")
+        z = qt_data_index_all()
+        print "Delimiter Tab: " + ui.read(G.datawin, "dw_title", "text") + "; header box " + string(ui.read(G.datawin, "dw_header", "visible")) + ", layout row " + string(ui.read(G.datawin, "dw_layout_row", "visible"))
+        z = ui.write(G.datawin, "dw_delim", "Fixed width")
+        z = qt_data_index_all()
+        print "Fixed width again: " + ui.read(G.datawin, "dw_title", "text")
         ' A LARGE FILE CLICKED IN THE BROWSER is asked about: No (the default)
         ' opens the data view, Yes the editor. 21 MB, just past the line.
         z = ui.close(G.datawin)
