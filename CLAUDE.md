@@ -103,7 +103,7 @@ directory with `GBASIC_PATH=lib`.
 ## Tests
 
 ```sh
-tests/run_studio.sh            # 238 cases, headless; honours GBASIC / GBASIC_STDLIB
+tests/run_studio.sh            # 239 cases, headless; honours GBASIC / GBASIC_STDLIB
 tests/run_studio_agent.sh      # 30 cases, headless AND offline (scripted transport)
 ```
 
@@ -755,6 +755,26 @@ were written as the port went; "under GTK" in them is history.
   read nothing; `qtview_reopen` that `changed` arrives from editors built
   all three ways. Still a whole-text read per CHANGE: gBASIC is asked for
   edit events carrying the range (docs/gbasic_asks.md).
+- **AND FROM THE EDIT LOG (gBASIC cbf06535, 2026-12-02).** Every editor
+  declares `edits: true` (Matthew's choice); `qt_editor_now` takes
+  `ui.edits` and applies it to a MIRROR of the editor's text
+  (`studio_ui.apply_edits`), which is then synced to the model as a read was.
+  The mirror and not the model, because Studio's own writes into an editor
+  (`ui.write`, `ui.replace_text`) are in the log too; keyed by the PAGE name,
+  which carries the theme, so a rebuilt editor starts from one whole read.
+  A whole read also on `lost`, on an edit that does not fit (its `removed`
+  is not there: `edit-drift`; a line past the end; a walk from the last
+  edit's line over `edit_walk_limit()` lines: `edit-far`) and on the safety
+  net. An INSERTION removes nothing, so drift there is not caught by the
+  check -- the oracle in `qtview_press` (six real edits, typing, a replace
+  across lines, accented text, undo; the model compared with the editor
+  after each) went red on a planted off-by-one, and the net bounds it in a
+  real window. **Measured at 49 MB: 57 ms a keystroke, against 140 ms for a
+  whole read** -- the rest is rebuilding one 49 MB string per edit, which
+  the model's one-string text makes inherent. `ui_edits` asserts
+  `apply_edits` headlessly. The launcher refuses a gBASIC whose window lacks
+  `edits:` or `radios:` (`ui_new_enough`, which also asks for `tone:`).
+
 - **(History) THE BUFFER SYNC WAS A POLL.** It was built when a per-editor `textChanged`
   could NOT be connected — the reconcile built a new child's widget without
   connecting its handler records. gBASIC fixed that (3d3f7d9; Ctrl+wheel uses
@@ -1446,8 +1466,13 @@ has at 193 MB. Read-write: "sometimes we do need to make edits in place".
   (`scroll_to` takes a row on a table). Indexing runs a step per tick of
   the window's timer. The grid takes `grow: 3` and the Problems list
   `max_height`, found by looking at a capture.
-- **An asking table takes no `chosen`** (refused by name at open), so the
-  grid's selection is READ each tick, as the caret is.
+- **THE CURRENT CELL (gBASIC 0ebbce30, 2026-12-02).** The grid's `chosen`
+  (an asking table has one now) reads `ui.current` -> `{ row, column }`,
+  shows that row's line and puts the raw line's caret on that field's start
+  (`studio_data.caret_of_cell`), so the status line names the column by the
+  caret's one rule; the arrows along a row move it. Until then an asking
+  table had no `chosen` and the selection was READ each tick. `qtview_data`
+  selects cells in a delimited and a fixed-width file and presses Right.
 - **NEVER REBUILD A WINDOW FROM ITS OWN HANDLER.** The delimiter choice's
   `changed` closed and rebuilt the data window, deleting the widget whose
   signal Qt was still delivering: a segmentation fault in 9 runs of 10
@@ -1565,9 +1590,16 @@ a folder, filters (`*.bas *.md !test_*`), sub-folders and hidden.
   unticks Replace, Ctrl+H ticks it, Ctrl+Shift+F chooses Files in a folder,
   whose fields show only then. F3/Shift+F3 are always a plain Next. The two
   text boxes line up because they are one `cells` grid (`ui.at` reads both in
-  column 1). Search mode and Do are DROP-DOWNS until gBASIC's radio group
-  lands (asked 2026-12-01); a `form` needs a subject to bind, so the parts
-  are read one by one (`qt_find_opts`) and the layout is `cells` grids.
+  column 1). **Polished 2026-12-02 (gBASIC db1a7e00, 02225d7d):** Search mode
+  and Do are RADIOS (`radios: true`); every caption is right-justified
+  against its part by a stretch in a box in the cell (`_caption`); Up and Down
+  are centred under the column by a stretch either side. `qtview_find` reads
+  the radios back and asserts the layout from parts' `x`/`width` (measured
+  from the window's corner): the captions' right edges agree, the pair's
+  middle is the column's -- both red with the stretches taken out. `ui.at`
+  answers only for a cells grid's DIRECT parts, not one inside a box. A
+  `form` needs a subject to bind, so the parts are read one by one
+  (`qt_find_opts`).
 - **One engine, one matcher**: `studio_find` compiles every mode to a PCRE2
   regex (Normal is `\Q...\E`, whole word is a lookaround pair rather than
   `\b`), so positions are always `match_all`'s codepoints, and come back as

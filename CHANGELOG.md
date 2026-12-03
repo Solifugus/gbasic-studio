@@ -19,6 +19,8 @@ The release is cut when that gBASIC is published.
   Folder… (a folder chooser), Open Samples. A project file (`.gstudio.json`) only when you ask.
 - Unsaved work survives closing the window. A file changed on disk is
   reloaded, or flagged when you have edits of your own.
+- Typing in a large file costs the edit, not a read of the whole text:
+  Studio follows each editor's own record of what changed.
 - Themes: follow the desktop, or Studio's dark; a print theme for book
   figures. Editor text size, and a one-press toggle for invisible characters.
 - Line endings and paths are kept as they are on disk, on Linux and Windows.
@@ -28,14 +30,17 @@ The release is cut when that gBASIC is published.
   one Up and one Down button running Next, All, Count or Mark over the
   current file, every open file or a folder (with filters), Replace as one
   box (every replace one Ctrl+Z). Results in a Search results pane; Ctrl+F,
-  Ctrl+H, Ctrl+Shift+F, F3, Shift+F3.
+  Ctrl+H, Ctrl+Shift+F, F3, Shift+F3. Search mode and Do are radio buttons,
+  the captions right-aligned against their boxes.
 
 - A data view for large delimited files (File ▸ Open Data File…, or Open
   as Data): read a window at a time, its rows that will not parse listed
   (field counts, quotes, encoding, stray carriage returns), the column under
   the cursor named, Find over the whole file, and lines fixed in place and
   saved through a stream. A file over 20 MB opened the ordinary way asks
-  first, and opens in the data view unless you say otherwise.
+  first, and opens in the data view unless you say otherwise. A cell clicked
+  or arrowed to in the grid names its column and puts the raw line's cursor
+  on that field.
 - Fixed-width files in the data view: the layout guessed from samples across
   the file (record types by a leading code, each type's fields and gaps,
   padded or with trailing spaces stripped, characters or bytes), a ruler

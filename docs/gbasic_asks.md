@@ -73,72 +73,6 @@ The ASKING table block is built and NOT used, for the reason below.
   an export a window at a time. With the id, the editor's table can fetch as
   it scrolls, which is the last part of the user's table design.
 
-## Asked 2026-12-01 -- a table's current cell (queued)
-
-- **`ui.current(win, table)` -> `{ row, column }`**, and an event when it
-  moves, for the data view's "which column is my cursor on". `ui.selected`
-  answers the row only, and an ASKING table takes no `chosen` at all
-  (refused at open), so Studio reads the selection each tick. *Meanwhile:*
-  the column is named from the caret in the selected row's raw line.
-- **Built** in gBASIC 0ebbce30 (unpushed until its gated push):
-  `ui.current(win, table)` -> `{ row, column }`, `ui.select(win, table, row,
-  column)`, and `chosen` on a cell move -- on an ASKING table too, which had
-  no `chosen` before. Studio adopts it once installed and Matthew says so:
-  `chosen` replaces the per-tick read, the column named with `ui.heading`.
-
-## Asked 2026-12-01 -- editor change events that carry the edit
-
-- **What changed, not just that it did**: on a `source`/`memo` `changed`, the
-  edit's range and text (`{ line, column, line2, column2, removed, inserted }`,
-  positions before the edit; a list of them between deliveries). Measured:
-  one whole-text read is 0.14 s at 50 MB, and Studio does one per change.
-  Matthew's working files reach 193 MB. *Meanwhile:* Studio reads the whole
-  text once per `changed` (no longer every tick), with a safety-net read
-  every ~5 s.
-- **Built** in gBASIC cbf06535 (unpushed until its gated push): `edits:
-  true` on a source/memo, `ui.edits(win, part)` -> `{ edits, lost }`, each
-  `{ line, column, line2, column2, removed, inserted }` in codepoints, before
-  that edit; `lost` past 10,000 edits or 16 MB. A lighter form without the
-  copy was ruled out by gBASIC, rightly: Qt counts UTF-16 units, so without
-  the removed text the positions are wrong for text outside the BMP.
-  Measured by gBASIC: a key 0.41 ms at 193 MB (0.03 without); memory 2.0 GB
-  against 1.25 GB there, 697 MB against 355 MB at 50 MB -- the copy doubles
-  the buffer. **Matthew chose (2026-12-01): every editor**, since code files
-  are small and a large file now goes to the data view by default. Studio
-  adopts it once the push is installed: an editor's `changed` applies
-  `ui.edits` to the model, and reads the whole text only on `lost`.
-
-## Asked 2026-12-01 -- a box inside a `cells` cell (a defect, then an ask)
-
-- **A container in a `cells` row is accepted and silently not drawn**
-  (measured on 6328f0f6 with `ui.capture`: labels, checks and buttons inside
-  a `row` box, or a `column` holding one, vanish, and the field after them
-  slides into column 0). Asked: draw it, so a `stretch` can right-justify a
-  label against its box and centre Up / Down under the inputs -- Matthew's
-  Find window polish -- or at least refuse it by name. *Meanwhile:* the Find
-  window keeps its left-aligned grid, which `ui.capture` shows drawn.
-- **Fixed** in gBASIC 02225d7d (unpushed until its daily push): a `row` or
-  `column` in a cells row takes the next column, on Qt and the terminal. A
-  part's x/y are now measured from the window corner on every backend (Studio
-  reads none). `ui.at` answers for a NAMED box, not for a part inside it.
-  Studio's change, once it is installed (Matthew: "go ahead when it lands"):
-  right-justified captions, Up/Down centred, radios -- checked by a capture.
-
-## Asked 2026-12-01 -- a radio group (a `choice` drawn as radios)
-
-- **Exclusive radio buttons**: a `choice` drawn as a row of radios, with the
-  same list (`ui.options`), the same value (the item's text), the same
-  `changed` event and the same form binding. For the Find window's Search
-  mode and operation (Matthew's redesign). *Meanwhile:* both are ordinary
-  drop-downs, switched to radios when the part lands -- one option in
-  `studio_shell_qt.find_window`.
-- **Built** in gBASIC db1a7e00 (2026-12-01, unpushed until its next gated
-  push): `radios: true` / `"across"` / `"down"` on a `choice`. The value
-  stays the item's text; readback `ui.read(win, part, "checked")` (the
-  checked item; one line means exactly one) and `"direction"`. Studio
-  switches when it is pushed, installed and Matthew says so: `radios: true`
-  on `mode`, `"down"` or `true` on `op`, and `qtview_find` reads `checked`.
-
 ## Queued -- a window shortcut over an editor's own key (2026-12-01)
 
 - **Shift+Enter cannot be a shortcut while a `source` has focus**: Qt's text
@@ -214,6 +148,73 @@ Not asks -- Studio's own follow-ups.
   docs/ai/ERRORS.md §3). Nothing in Studio needs one today.
 
 ## Done -- removed from the asks
+
+### Adopted 2026-12-02 (installed 0.12.0+036fb19b), asked 2026-12-01 -- a table's current cell (queued)
+
+- **`ui.current(win, table)` -> `{ row, column }`**, and an event when it
+  moves, for the data view's "which column is my cursor on". `ui.selected`
+  answers the row only, and an ASKING table takes no `chosen` at all
+  (refused at open), so Studio reads the selection each tick. *Meanwhile:*
+  the column is named from the caret in the selected row's raw line.
+- **Built** in gBASIC 0ebbce30 (unpushed until its gated push):
+  `ui.current(win, table)` -> `{ row, column }`, `ui.select(win, table, row,
+  column)`, and `chosen` on a cell move -- on an ASKING table too, which had
+  no `chosen` before. Studio adopts it once installed and Matthew says so:
+  `chosen` replaces the per-tick read, the column named with `ui.heading`.
+
+### Adopted 2026-12-02 (installed 0.12.0+036fb19b), asked 2026-12-01 -- editor change events that carry the edit
+
+- **What changed, not just that it did**: on a `source`/`memo` `changed`, the
+  edit's range and text (`{ line, column, line2, column2, removed, inserted }`,
+  positions before the edit; a list of them between deliveries). Measured:
+  one whole-text read is 0.14 s at 50 MB, and Studio does one per change.
+  Matthew's working files reach 193 MB. *Meanwhile:* Studio reads the whole
+  text once per `changed` (no longer every tick), with a safety-net read
+  every ~5 s.
+- **Built** in gBASIC cbf06535 (unpushed until its gated push): `edits:
+  true` on a source/memo, `ui.edits(win, part)` -> `{ edits, lost }`, each
+  `{ line, column, line2, column2, removed, inserted }` in codepoints, before
+  that edit; `lost` past 10,000 edits or 16 MB. A lighter form without the
+  copy was ruled out by gBASIC, rightly: Qt counts UTF-16 units, so without
+  the removed text the positions are wrong for text outside the BMP.
+  Measured by gBASIC: a key 0.41 ms at 193 MB (0.03 without); memory 2.0 GB
+  against 1.25 GB there, 697 MB against 355 MB at 50 MB -- the copy doubles
+  the buffer. **Matthew chose (2026-12-01): every editor**, since code files
+  are small and a large file now goes to the data view by default. Studio
+  adopts it once the push is installed: an editor's `changed` applies
+  `ui.edits` to the model, and reads the whole text only on `lost`.
+
+### Adopted 2026-12-02 (installed 0.12.0+036fb19b), asked 2026-12-01 -- a box inside a `cells` cell (a defect, then an ask)
+
+- **A container in a `cells` row is accepted and silently not drawn**
+  (measured on 6328f0f6 with `ui.capture`: labels, checks and buttons inside
+  a `row` box, or a `column` holding one, vanish, and the field after them
+  slides into column 0). Asked: draw it, so a `stretch` can right-justify a
+  label against its box and centre Up / Down under the inputs -- Matthew's
+  Find window polish -- or at least refuse it by name. *Meanwhile:* the Find
+  window keeps its left-aligned grid, which `ui.capture` shows drawn.
+- **Fixed** in gBASIC 02225d7d (unpushed until its daily push): a `row` or
+  `column` in a cells row takes the next column, on Qt and the terminal. A
+  part's x/y are now measured from the window corner on every backend (Studio
+  reads none). `ui.at` answers for a NAMED box, not for a part inside it.
+  Studio's change, once it is installed (Matthew: "go ahead when it lands"):
+  right-justified captions, Up/Down centred, radios -- checked by a capture.
+
+### Adopted 2026-12-02 (installed 0.12.0+036fb19b), asked 2026-12-01 -- a radio group (a `choice` drawn as radios)
+
+- **Exclusive radio buttons**: a `choice` drawn as a row of radios, with the
+  same list (`ui.options`), the same value (the item's text), the same
+  `changed` event and the same form binding. For the Find window's Search
+  mode and operation (Matthew's redesign). *Meanwhile:* both are ordinary
+  drop-downs, switched to radios when the part lands -- one option in
+  `studio_shell_qt.find_window`.
+- **Built** in gBASIC db1a7e00 (2026-12-01, unpushed until its next gated
+  push): `radios: true` / `"across"` / `"down"` on a `choice`. The value
+  stays the item's text; readback `ui.read(win, part, "checked")` (the
+  checked item; one line means exactly one) and `"direction"`. Studio
+  switches when it is pushed, installed and Matthew says so: `radios: true`
+  on `mode`, `"down"` or `true` on `op`, and `qtview_find` reads `checked`.
+
 
 - **Standard input for `process.run`**, spelled `input:` (gBASIC f2d1d92b;
   `stdin:` in `process.start` is a mode). Studio's measured and lesson runs

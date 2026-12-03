@@ -1185,6 +1185,71 @@ library studio_data
         return typ + "column " + string(column) + " \"" + f.name + "\" (" + span + ", " + f.kind + guess + ") = " + v
     end function
 
+    ' THE CURRENT CELL AS A CARET: where in the raw line (1-based columns)
+    ' the field shown in grid column `column` starts -- so a cell chosen in
+    ' the grid puts the raw line's caret on its field, and the status line
+    ' names it by the one rule the caret already uses. 0 for the flag column
+    ' or a field the line does not have; past the end for "(more)".
+    function caret_of_cell(src, text, column)
+        if text = nothing or column < 1 then
+            return 0
+        end if
+        if src.kind = "fixed" then
+            t = studio_fixed.type_of(src.layout, text)
+            if t = nothing then
+                return 0
+            end if
+            kw = src.layout.key_width
+            if column > src.expected then
+                return t.fields[count(t.fields) - 1].finish + 1
+            end if
+            if kw > 0 and column = 1 then
+                return 1
+            end if
+            j = column - 1
+            if kw > 0 then
+                j = column - 2
+            end if
+            i = 0
+            for each f in t.fields
+                if not studio_data._is_code(src.layout, f) then
+                    if i = j then
+                        return f.start
+                    end if
+                    i = i + 1
+                end if
+            end for
+            return 0
+        end if
+        if src.delim = "" then
+            return 1
+        end if
+        want = column - 1
+        if column > src.expected then
+            want = src.expected
+        end if
+        if want = 0 then
+            return 1
+        end if
+        k = 0
+        inq = false
+        n = len(text)
+        i = 0
+        while i < n
+            ch = mid(text, i, 1)
+            if ch = src.quote then
+                inq = not inq
+            else if ch = src.delim and not inq then
+                k = k + 1
+                if k = want then
+                    return i + 2
+                end if
+            end if
+            i = i + 1
+        end while
+        return 0
+    end function
+
     ' The ruler over the selected line, for its record type.
     function ruler_of(src, text)
         if src.kind != "fixed" or text = nothing then

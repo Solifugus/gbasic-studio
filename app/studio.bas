@@ -1189,6 +1189,7 @@ function qt_data_build(src, line)
     dproblems = []
     w = studio_shell_qt.data_window(G.data_src)
     w = qt_on(w, "dw_problems", "chosen", on_qt_data_problem)
+    w = qt_on(w, "dw_grid", "chosen", on_qt_data_cell)
     w = qt_on(w, "dw_apply", "pressed", on_qt_data_apply)
     w = qt_on(w, "dw_revert", "pressed", on_qt_data_revert)
     w = qt_on(w, "dw_save", "pressed", on_qt_data_save)
@@ -1369,20 +1370,37 @@ function qt_data_status(col)
     return ui.set(G.datawin, "dw_status", "text", st.text)
 end function
 
-' THE COLUMN UNDER THE CARET, from the raw line's editor: a table answers
-' only its selected ROW (asked of gBASIC: the current cell), so the column is
-' named from where the caret is in the line itself.
-function qt_data_caret_poll()
-    ' THE GRID'S SELECTION IS FOLLOWED HERE TOO: an asking table takes no
-    ' `chosen` handler (refused by name at open, measured), so the row a
-    ' person clicks or arrows to is read off it, one cheap read a tick.
-    sel = ui.selected(G.datawin, "dw_grid")
-    if not is_unknown(sel) then
-        line = studio_data.row_line(G.data_src, sel)
-        if line != G.data_line then
-            z = qt_data_show_line(line)
-        end if
+' THE CURRENT CELL (gBASIC 0ebbce30, asked for Matthew's "deep down in the
+' rows, I cannot easily tell what column my cursor is on"): a cell chosen
+' in the grid, by a click or the arrows along a row, shows its line and puts
+' the raw line's caret on that field, so the status line names the column
+' by the caret's own rule. Until then the grid's selection was POLLED a tick
+' at a time, an asking table having had no `chosen`.
+function on_qt_data_cell()
+    if G.redrawing or not qt_data_open() then
+        return nothing
     end if
+    c = ui.current(G.datawin, "dw_grid")
+    if is_unknown(c) then
+        return nothing
+    end if
+    line = studio_data.row_line(G.data_src, c.row)
+    if line != G.data_line then
+        z = qt_data_show_line(line)
+    end if
+    r = studio_data.line_text(G.data_src, line)
+    G.data_src = r.src
+    col = studio_data.caret_of_cell(G.data_src, r.text, c.column)
+    if col > 0 then
+        z = ui.caret_to(G.datawin, "dw_line", 1, col)
+    end if
+    G.data_caret = col
+    return qt_data_status(col)
+end function
+
+' THE COLUMN UNDER THE CARET, from the raw line's editor, as the caret moves
+' along the line itself.
+function qt_data_caret_poll()
     if G.data_line < 1 then
         return nothing
     end if
@@ -1398,6 +1416,30 @@ function qt_data_caret_poll()
         z = qt_data_status(c.column)
     end if
     return nothing
+end function
+
+' Where a part is drawn, from its window's corner (gBASIC 02225d7d): the
+' Find window's tier asserts its layout by these, since a caption right-
+' justified or a pair centred is otherwise only seen in a capture.
+function qt_right_edges_agree(w, parts)
+    edges = []
+    for each p in parts
+        edges = append(edges, ui.read(w, p, "x") + ui.read(w, p, "width"))
+    end for
+    for each e in edges
+        if abs(e - edges[0]) > 1 then
+            return false
+        end if
+    end for
+    return true
+end function
+
+function qt_centred_under(w, a, b, column_part)
+    left = ui.read(w, a, "x")
+    right = ui.read(w, b, "x") + ui.read(w, b, "width")
+    mid_pair = (left + right) / 2
+    mid_col = ui.read(w, column_part, "x") + ui.read(w, column_part, "width") / 2
+    return abs(mid_pair - mid_col) <= 2
 end function
 
 ' The tier's helpers: a pending rebuild done and the file indexed; the
@@ -3529,6 +3571,7 @@ program main(args)
           ' ticks to the safety-net read; `buffer_reads` counts reads, for the
           ' tier that asserts an idle window does none.
           buffer_dirty: true, sync_tick: 0, buffer_reads: 0,
+          mirrors: {}, edit_applies: 0, edit_misses: [],
           ' The MCP session's plan while `./studio mcp` serves -- see
           ' `qt_mcp_line`; `nothing` in every other mode.
           mcp: nothing }
@@ -4328,6 +4371,8 @@ program main(args)
         took = ui.key(win, ed, "Ctrl+F")
         print "Ctrl+F in the editor: took=" + string(took) + ", Find what holds the selection: [" + ui.read(G.findwin, "what", "text") + "], Replace ticked: " + string(ui.read(G.findwin, "replace", "checked"))
         print "  Search mode " + ui.read(G.findwin, "mode", "text") + ", Do " + ui.read(G.findwin, "op", "text") + ", Apply to " + ui.read(G.findwin, "apply_to", "text") + ", the folder fields shown: " + string(ui.read(G.findwin, "fw_files_box", "visible"))
+        print "  radios: Search mode " + ui.read(G.findwin, "mode", "direction") + " [" + replace(ui.read(G.findwin, "mode", "checked"), chr(10), "|") + "], Do " + ui.read(G.findwin, "op", "direction") + " [" + replace(ui.read(G.findwin, "op", "checked"), chr(10), "|") + "]"
+        print "  the captions end where their parts begin: " + string(qt_right_edges_agree(G.findwin, ["fw_what_cap", "fw_mode_cap", "fw_op_cap", "fw_apply_cap", "replace"])) + "; Up and Down centred under the column: " + string(qt_centred_under(G.findwin, "fw_up", "fw_down", "what"))
         print "  the two text boxes line up: " + json_encode(ui.at(G.findwin, "what")) + " " + json_encode(ui.at(G.findwin, "with"))
         z = ui.set(G.findwin, "whole_word", "checked", true)
         z = ui.caret_to(win, ed, 1, 1)
@@ -4442,6 +4487,15 @@ program main(args)
         z = ui.caret_to(G.datawin, "dw_line", 1, 40)
         z = qt_data_tick()
         print "the caret at column 40 of the line: " + ui.read(G.datawin, "dw_status", "text")
+        ' THE CURRENT CELL: a cell chosen in the grid names its column, and
+        ' the arrow along the row moves it.
+        z = ui.select(G.datawin, "dw_grid", 2009, 6)
+        print "the cell at row 2010, column 6: " + ui.read(G.datawin, "dw_status", "text") + "; the raw line's caret at " + string(ui.caret(G.datawin, "dw_line").column)
+        z = ui.key(G.datawin, "dw_grid", "Right")
+        print "  Right: " + ui.read(G.datawin, "dw_status", "text")
+        z = ui.select(G.datawin, "dw_grid", 1999, 9)
+        print "  the (more) column of row 2000: " + ui.read(G.datawin, "dw_status", "text")
+        z = ui.select(G.datawin, "dw_grid", 1999, 0)
         fixed = ui.read(G.datawin, "dw_line", "text") + chr(9) + "ok"
         z = ui.write(G.datawin, "dw_line", fixed)
         z = ui.invoke(G.datawin, "dw_apply", "press")
@@ -4548,6 +4602,10 @@ program main(args)
         z = ui.write(G.datawin, "dw_delim", "Fixed width")
         z = qt_data_index_all()
         print "Fixed width again: " + ui.read(G.datawin, "dw_title", "text")
+        z = ui.select(G.datawin, "dw_grid", 4, 3)
+        print "  the cell at row 5, column 3: " + ui.read(G.datawin, "dw_status", "text")
+        z = ui.select(G.datawin, "dw_grid", 4499, 4)
+        print "  an E row, column 4: " + ui.read(G.datawin, "dw_status", "text")
         ' A LARGE FILE CLICKED IN THE BROWSER is asked about: No (the default)
         ' opens the data view, Yes the editor. 21 MB, just past the line.
         z = ui.close(G.datawin)
@@ -5454,14 +5512,40 @@ program main(args)
         print "  twenty idle ticks read the editor " + string(G.buffer_reads - before_reads) + " times"
         z = ui.write(win, red, "xy")
         print "  a change raised the editor's changed: " + string(G.buffer_dirty)
+        before_applies = G.edit_applies
         G.app = qt_sync_when_changed(G.app)
-        print "  the next tick read it: " + string(G.buffer_reads - before_reads) + " read, the model holds [" + studio_docs.active_doc(G.app.dm).content + "]"
+        print "  the next tick took it from the edit log: " + string(G.buffer_reads - before_reads) + " whole reads, " + string(G.edit_applies - before_applies) + " applied, the model holds [" + studio_docs.active_doc(G.app.dm).content + "]"
         k = 0
         while k < qt_sync_net_ticks()
             G.app = qt_sync_when_changed(G.app)
             k = k + 1
         end while
         print "  and the safety net, " + qt_sync_net_ticks() + " idle ticks later: " + string(G.buffer_reads - before_reads) + " reads"
+        ' THE EDIT LOG'S ORACLE: real edits -- typing, a replace across lines,
+        ' accented text, the editor's own undo -- each synced from the log, and
+        ' the model compared with the editor's whole text, read here only to
+        ' check. A mirror that drifted would disagree, or fall back to reads.
+        z = ui.write(win, red, "alpha" + chr(10) + "béta" + chr(10) + "gamma")
+        G.app = qt_sync_buffer(G.app)
+        before_reads = G.buffer_reads
+        before_applies = G.edit_applies
+        G.edit_misses = []
+        agree = true
+        z = ui.caret_to(win, red, 2, 3)
+        z = ui.key(win, red, "x")
+        agree = agree and qt_model_is_editor(red)
+        z = ui.replace_text(win, red, { line: 1, column: 3, line2: 3, column2: 2, text: "PH" + chr(10) + "é" + chr(10) + "G" })
+        agree = agree and qt_model_is_editor(red)
+        z = ui.caret_to(win, red, 3, 1)
+        z = ui.key(win, red, "Return")
+        agree = agree and qt_model_is_editor(red)
+        z = ui.key(win, red, "Ctrl+Z")
+        agree = agree and qt_model_is_editor(red)
+        z = ui.key(win, red, "Ctrl+Z")
+        agree = agree and qt_model_is_editor(red)
+        z = ui.replace_text(win, red, { line: 1, column: 1, line2: 1, column2: 1, text: repeat("ü", 40) + chr(10) })
+        agree = agree and qt_model_is_editor(red)
+        print "  six edits through the log: the model is the editor every time: " + string(agree) + "; whole reads " + string(G.buffer_reads - before_reads) + ", applied " + string(G.edit_applies - before_applies) + ", misses " + json_encode(G.edit_misses)
         print "  title: " + studio_qt_scrub(ui.read(win, studio_shell_qt.window_name(), "title"), G.app)
         ' Two sections, so "which one" is a question with a wrong answer.
         G.app.dm = studio_docs.edit(G.app.dm, rdoc.id,
@@ -5999,6 +6083,13 @@ function qt_sync_caret(app)
     return app
 end function
 
+' The tier's check of the edit-log sync: one tick's sync, then the model's
+' text against the editor's own, read whole only to compare.
+function qt_model_is_editor(part)
+    G.app = qt_sync_when_changed(G.app)
+    return studio_docs.active_doc(G.app.dm).content = ui.read(G.win, part, "text")
+end function
+
 ' Whether an editor's `changed` reaches Studio: a character typed and taken
 ' back, with no tick between, so the model never sees it. An editor built by
 ' a path that did not connect its handlers would answer false, and its edits
@@ -6024,9 +6115,10 @@ function qt_sync_when_changed(app)
     if not G.buffer_dirty and G.sync_tick < qt_sync_net_ticks() then
         return app
     end if
+    net = not G.buffer_dirty
     G.buffer_dirty = false
     G.sync_tick = 0
-    return qt_sync_buffer(app)
+    return qt_sync_editor(app, net)
 end function
 
 function qt_sync_net_ticks()
@@ -6034,13 +6126,50 @@ function qt_sync_net_ticks()
 end function
 
 function qt_sync_buffer(app)
+    return qt_sync_editor(app, false)
+end function
+
+' THE EDITOR'S TEXT FROM ITS EDIT LOG (gBASIC cbf06535). Each editor keeps a
+' log of what changed; the window keeps a MIRROR of each editor's text and
+' applies the log to it (`studio_ui.apply_edits`), so a keystroke costs the
+' edit, not a whole-text read (0.14 s at 50 MB). The mirror and not the
+' model, because Studio's own writes into an editor are in the log too.
+'
+' Keyed by the editor's PAGE name, which carries the theme: a theme change
+' rebuilds the editors (a new widget, a new log), and a new key means one
+' whole read to start from. The whole text is also read when the log says
+' edits were lost, when an edit does not fit the mirror (`removed` is not
+' what it holds there, or its line is too far to walk to), and by the
+' safety net (`force`). `G.edit_applies` counts the reads avoided.
+function qt_editor_now(app, doc, force)
+    part = studio_shell_qt.part_editor(doc.id)
+    key = studio_shell_qt.part_page_for(doc.id, studio_style.qt_source_theme(app.model.settings.theme))
+    log = ui.edits(G.win, part)
+    if not force and has(G.mirrors, key) and not log.lost then
+        m = G.mirrors[key]
+        if count(log.edits) = 0 then
+            return m.text
+        end if
+        r = studio_ui.apply_edits(m.text, log.edits, m.hint)
+        if r.ok then
+            G.mirrors[key] = { text: r.text, hint: r.hint }
+            G.edit_applies = G.edit_applies + 1
+            return r.text
+        end if
+        G.edit_misses = append(G.edit_misses, r.why)
+    end if
+    G.buffer_reads = G.buffer_reads + 1
+    t = ui.read(G.win, part, "text")
+    G.mirrors[key] = { text: t, hint: nothing }
+    return t
+end function
+
+function qt_sync_editor(app, force)
     doc = studio_docs.active_doc(app.dm)
     if doc = nothing then
         return app
     end if
-    part = studio_shell_qt.part_editor(doc.id)
-    G.buffer_reads = G.buffer_reads + 1
-    have = ui.read(G.win, part, "text")
+    have = qt_editor_now(app, doc, force)
     if have = doc.content then
         return app
     end if

@@ -16,6 +16,9 @@ a problem clicked: the grid on row 1999, scrolled to 1996
   the raw line: 2000\t2026-11-13\tcustomer 1000\tSKU-12000\t3\t21.00\tnorth
   line 2001 of 10001 · row 2000 · byte 111673
 the caret at column 40 of the line: line 2001 of 10001 · row 2000 · column 4 "sku" = SKU-12000 · byte 111673
+the cell at row 2010, column 6: line 2011 of 10001 · row 2010 · column 6 "price" = 24.70 · byte 112236; the raw line's caret at 43
+  Right: line 2011 of 10001 · row 2010 · column 7 "region" = east · byte 112236
+  the (more) column of row 2000: line 2001 of 10001 · row 2000 · byte 111673
 Apply line: line 2001 edited -- Save writes it; flag [edited] note [ok], 1 line(s) edited
 Save: saved 1 edited line(s), streamed through a temporary file -- Problems (7), still on line 2001
   on disk, line 2001: 2000\t2026-11-13\tcustomer 1000\tSKU-12000\t3\t21.00\tnorth\tok
@@ -50,5 +53,7 @@ Use acme batch: reading the file by the saved layout acme batch -- records.txt -
 No record code: records.txt -- fixed width -- 10002 lines -- 3 problems
 Delimiter Tab: records.txt -- tab -- 10002 lines -- 3 problems; header box true, layout row false
 Fixed width again: records.txt -- fixed width, 4 record types -- 10002 lines -- 5 problems
+  the cell at row 5, column 3: line 5 of 10002 · type "D" · column 13 "text" (13-37, text, guessed) = SAM DUBOIS · byte 325
+  an E row, column 4: line 4500 of 10002 · type "E" · column 22 "number 2" (22-31, number) = 2488.95 · byte 350288
 a 21 MB file clicked, answered No: "message", big.log is large -- opened in the data view, data view open: true, tabs: ["(no document)"]
 clicked again, answered Yes: open, in a tab: true

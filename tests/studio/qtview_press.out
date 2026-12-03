@@ -28,8 +28,9 @@
   editor over four ticks: [x] [x] [x] [x]
   twenty idle ticks read the editor 0 times
   a change raised the editor's changed: true
-  the next tick read it: 1 read, the model holds [xy]
-  and the safety net, 80 idle ticks later: 2 reads
+  the next tick took it from the edit log: 0 whole reads, 1 applied, the model holds [xy]
+  and the safety net, 80 idle ticks later: 1 reads
+  six edits through the log: the model is the editor every time: true; whole reads 0, applied 6, misses []
   title: * main.bas — gBASIC Studio — workspace
   caret at line 1 — strip says: section: sec-2 function one
   caret at line 6 — strip says: section: sec-3 function two

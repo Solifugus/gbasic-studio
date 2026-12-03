@@ -881,30 +881,37 @@ function find_window()
              options: { title: "gBASIC Studio — find and replace",
                         width: 640, height: 460 },
              items: [ box("column", { margin: u * 2, spacing: u }, [
-                 ' THE TWO TEXT BOXES LINE UP: a `cells` grid, where a field's
-                 ' label takes a cell of its own and the Replace box sits in
-                 ' that same column, so both boxes start at one x and run to
-                 ' one width. Search mode's label is in the column too.
+                 ' ONE `cells` GRID (Matthew's design, 2026-12-01): the captions
+                 ' in column 0, right-justified against what they name by a
+                 ' stretch before them (a box in a cell, gBASIC 02225d7d); the
+                 ' two text boxes, the radios and the drop-down in column 1, so
+                 ' they start at one x; Up and Down centred under that column
+                 ' by a stretch either side. Search mode and Do are radios
+                 ' (gBASIC db1a7e00): every choice in view, one click each.
                  studio_shell_qt._grid([
-                     [ part("field", "what", { label: "Find what" }) ],
-                     [ part("check", "replace", { label: "Replace with",
-                            tip: "Up and Down replace as well as find: Next replaces the match shown and moves on, All replaces every one." }),
+                     [ studio_shell_qt._caption("fw_what_cap", "Find what"),
+                       part("field", "what", {}) ],
+                     [ box("row", { margin: 0, spacing: 0 }, [
+                           bare("stretch"),
+                           part("check", "replace", { label: "Replace with",
+                                tip: "Up and Down replace as well as find: Next replaces the match shown and moves on, All replaces every one." }) ]),
                        part("field", "with",
                             { tip: "In Regular expression mode, $1 or \\1 is a group, ${name} a named one, $0 the whole match; \\n \\t a line end and a tab." }) ],
-                     ' THE CHOICES. Drop-downs until gBASIC has a radio group
-                     ' (asked 2026-12-01); then each becomes a row of radios,
-                     ' the value staying the item's text.
-                     [ part("choice", "mode", { label: "Search mode",
-                            tip: "Normal: as typed. Extended: \\n \\r \\t \\0 \\xNN \\uNNNN. Regular expression: PCRE2, ^ and $ at every line." }) ] ]),
-                 box("row", { margin: 0, spacing: u }, [
-                     part("button", "fw_up", { label: "▲ Up" }),
-                     part("button", "fw_down", { label: "▼ Down" }),
-                     bare("stretch") ]),
-                 studio_shell_qt._grid([
-                     [ part("choice", "op", { label: "Do",
+                     [ studio_shell_qt._caption("fw_mode_cap", "Search mode"),
+                       part("choice", "mode", { radios: true,
+                            tip: "Normal: as typed. Extended: \\n \\r \\t \\0 \\xNN \\uNNNN. Regular expression: PCRE2, ^ and $ at every line." }) ],
+                     [ part("text", "fw_go_cap", { label: "", wrap: false }),
+                       box("row", { margin: 0, spacing: u }, [
+                           bare("stretch"),
+                           part("button", "fw_up", { label: "▲ Up" }),
+                           part("button", "fw_down", { label: "▼ Down" }),
+                           bare("stretch") ]) ],
+                     [ studio_shell_qt._caption("fw_op_cap", "Do"),
+                       part("choice", "op", { radios: true,
                             tip: "Next: the next match (Up: the previous). All: every match, listed in Search results -- or replaced, with Replace ticked. Count: how many. Mark: highlight them in the editor." }) ],
-                     [ part("choice", "apply_to", { label: "Apply to",
-                            tip: "Where All and Count look. Next and Mark are always about the current file." }) ] ]),
+                     [ studio_shell_qt._caption("fw_apply_cap", "Apply to"),
+                       part("choice", "apply_to",
+                            { tip: "Where All and Count look. Next and Mark are always about the current file." }) ] ]),
                  box("row", { margin: 0, spacing: u }, [
                      part("check", "match_case", { label: "Match case" }),
                      part("check", "whole_word", { label: "Match whole word only" }),
@@ -932,6 +939,13 @@ function find_window()
                      bare("stretch"),
                      part("button", "fw_unmark", { label: "Clear Marks" }),
                      part("button", "fw_close", { label: "Close" }) ]) ]) ] }
+end function
+
+' A caption right-justified in its cell, against the part to its right.
+function _caption(name, words)
+    return box("row", { margin: 0, spacing: 0 }, [
+        bare("stretch"),
+        part("text", name, { label: words, wrap: false }) ])
 end function
 
 ' A `cells` grid of rows, each a list of parts; a field's or choice's label
@@ -1414,7 +1428,10 @@ function _overlay_editor_options(app)
 end function
 
 function _editor_options(app, doc_id)
-    opts = { line_numbers: true, marks: true }
+    ' `edits: true` (gBASIC cbf06535): the editor keeps a log of what changed,
+    ' so the buffer sync applies edits instead of reading the whole text on
+    ' every keystroke -- 0.14 s at 50 MB (Matthew's choice: every editor).
+    opts = { line_numbers: true, marks: true, edits: true }
     ' A source's `language:` and `theme:` belong to the `highlighting` group:
     ' on a backend without it, a plain editor is the editor.
     if not studio_ui.ui_can(app, "highlighting") then

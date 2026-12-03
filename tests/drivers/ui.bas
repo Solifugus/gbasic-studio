@@ -1933,6 +1933,39 @@ program main(args)
     print "  count / folder with Replace ticked counts, changes nothing: " + studio_ui.action_notice(d.action, d.detail)
   end if
 
+  ' AN EDITOR'S EDIT LOG applied to a copy of its text
+  ' (`studio_ui.apply_edits`): what the window does instead of reading the
+  ' whole text per keystroke. Each answer is checked against the text the
+  ' same edit gives by plain string surgery.
+  if mode = "edits" then
+    t = "first line" + chr(10) + "naïve café" + chr(10) + "third" + chr(10) + "fourth"
+    steps = [
+      ["type x at 2:7", [{ line: 2, column: 7, removed: "", inserted: "x" }]],
+      ["delete a line break", [{ line: 1, column: 11, removed: chr(10), inserted: "" }]],
+      ["replace across lines", [{ line: 1, column: 13, removed: "ïve xcafé" + chr(10) + "th", inserted: "IVE" + chr(10) + "TH" }]],
+      ["two edits, in order", [{ line: 3, column: 1, removed: "", inserted: "> " }, { line: 3, column: 3, removed: "fo", inserted: "FO" }]],
+      ["at the very end", [{ line: 3, column: 9, removed: "", inserted: chr(10) + "fifth" }]] ]
+    hint = nothing
+    for each s in steps
+      r = studio_ui.apply_edits(t, s[1], hint)
+      print s[0] + ": ok " + string(r.ok) + ", hint " + json_encode(r.hint)
+      print "  " + json_encode(r.text)
+      t = r.text
+      hint = r.hint
+    end for
+    r = studio_ui.apply_edits(t, [{ line: 2, column: 1, removed: "zzz", inserted: "" }], hint)
+    print "removed text that is not there (drift): ok " + string(r.ok) + ", " + r.why + ", text kept " + string(r.text = t)
+    r = studio_ui.apply_edits(t, [{ line: 9, column: 1, removed: "", inserted: "x" }], nothing)
+    print "a line past the end: ok " + string(r.ok) + ", " + r.why
+    r = studio_ui.apply_edits(t, [{ line: 1, column: 40, removed: "", inserted: "x" }], nothing)
+    print "a column past its line: ok " + string(r.ok) + ", " + r.why
+    big = repeat("line" + chr(10), studio_ui.edit_walk_limit() + 10)
+    r = studio_ui.apply_edits(big, [{ line: studio_ui.edit_walk_limit() + 5, column: 1, removed: "", inserted: "x" }], nothing)
+    print "a line too far to walk to from the top: ok " + string(r.ok) + ", " + r.why
+    r = studio_ui.apply_edits(big, [{ line: studio_ui.edit_walk_limit() + 5, column: 1, removed: "", inserted: "x" }], { line: studio_ui.edit_walk_limit(), at: 5 * (studio_ui.edit_walk_limit() - 1) })
+    print "  the same from a hint near it: ok " + string(r.ok) + ", the line now " + json_encode(split(r.text, chr(10))[studio_ui.edit_walk_limit() + 4])
+  end if
+
   ' A LARGE FILE is asked about before the editor loads it (Matthew,
   ' 2026-12-01): `activate_row` answers `big-file` and opens nothing; a file
   ' just under the line opens as ever; the assistant is told it did not open.

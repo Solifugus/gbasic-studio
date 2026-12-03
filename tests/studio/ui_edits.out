@@ -1,0 +1,15 @@
+type x at 2:7: ok true, hint {"line":2,"at":11}
+  "first line\nnaïve xcafé\nthird\nfourth"
+delete a line break: ok true, hint {"line":1,"at":0}
+  "first linenaïve xcafé\nthird\nfourth"
+replace across lines: ok true, hint {"line":1,"at":0}
+  "first linenaIVE\nTHird\nfourth"
+two edits, in order: ok true, hint {"line":3,"at":22}
+  "first linenaIVE\nTHird\n> FOurth"
+at the very end: ok true, hint {"line":3,"at":22}
+  "first linenaIVE\nTHird\n> FOurth\nfifth"
+removed text that is not there (drift): ok false, edit-drift, text kept true
+a line past the end: ok false, edit-no-line
+a column past its line: ok false, edit-past-line
+a line too far to walk to from the top: ok false, edit-far
+  the same from a hint near it: ok true, the line now "xline"

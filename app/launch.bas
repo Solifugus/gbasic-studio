@@ -66,28 +66,34 @@ function too_old()
         return "this gBASIC (" + have + ") has no process.run input: option; gBASIC Studio " + studio_model.studio_version() + " needs a newer gBASIC"
     end if
     on error stop
-    if not tone_ok() then
-        return "this gBASIC (" + have + ") has no tone: on ui.blocks; gBASIC Studio " + studio_model.studio_version() + " needs a newer gBASIC"
+    if not ui_new_enough() then
+        return "this gBASIC (" + have + ") lacks what Studio's window uses (tone: on ui.blocks, radio choices, edit events); gBASIC Studio " + studio_model.studio_version() + " needs a newer gBASIC"
     end if
     return ""
 end function
 
-' Does this gBASIC's ui.blocks take `tone:` (2026-11-30)? A window is the only
-' place that can be asked -- a window that is not open answers "not open"
-' before it looks at a block -- so a tiny program opens one OFFSCREEN, in a
-' child, and says. Nothing reaches the screen. A gBASIC with no GUI backend
-' passes: it cannot draw a block at all, and Studio's headless modes still run.
-function tone_ok()
+' Does this gBASIC's window have what Studio's uses: ui.blocks' `tone:`
+' (2026-11-30), a choice drawn as radios (db1a7e00) and an editor's edit
+' events (cbf06535)? A window is the only place that can be asked -- a
+' window that is not open answers "not open" before it looks at a block --
+' so a tiny program opens one OFFSCREEN, in a child, and says. Nothing
+' reaches the screen. An older gBASIC refuses the window's options at open,
+' and the child says nothing. A gBASIC with no GUI backend passes: it cannot
+' draw a block at all, and Studio's headless modes still run.
+function ui_new_enough()
     t = temp_file({ prefix: "gbasic-studio-probe-" })
     lines = ["program main(args)",
              "    if is_unknown(ui.backend()) then",
              "        print \"no-ui\"",
              "        exit(0)",
              "    end if",
-             "    w = { kind: \"window\", name: \"p\", options: { title: \"p\" }, items: [{ kind: \"part\", word: \"source\", name: \"e\", options: {} }] }",
+             "    w = { kind: \"window\", name: \"p\", options: { title: \"p\" }, items: [{ kind: \"part\", word: \"source\", name: \"e\", options: { edits: true } }, { kind: \"part\", word: \"choice\", name: \"c\", options: { radios: true } }] }",
              "    z = ui.open(w)",
              "    on error goto next",
              "    z = ui.blocks(w, \"e\", [{ id: \"p\", line: 1, kind: \"text\", content: \"\", tone: \"output\" }])",
+             "    if not error then",
+             "        z = ui.edits(w, \"e\")",
+             "    end if",
              "    if error then",
              "        print \"no-tone\"",
              "    else",

@@ -839,6 +839,82 @@ library studio_ui
         return { app: app, action: "synced", detail: join(moved, ","), moved: count(moved) > 0 }
     end function
 
+    ' ---- an editor's edit log, applied to a copy of its text -----------------
+    '
+    ' gBASIC's `ui.edits` (cbf06535) answers what changed in an editor since it
+    ' was last asked: { line, column, removed, inserted }, 1-based codepoints
+    ' in the text as it was just before that edit. The window keeps a MIRROR
+    ' of each editor's text and applies the log to it, rather than reading the
+    ' whole text per keystroke (0.14 s at 50 MB). The mirror, not the model:
+    ' Studio's own writes into an editor are in the log too.
+    '
+    ' FINDING A LINE is the cost: a walk from a HINT (the line where the last
+    ' edit was, and the byte it starts at), forward, one `byte_find` a line.
+    ' Typing stays near the hint; a walk past `edit_walk_limit()` lines gives
+    ' up, and the window reads the whole text once instead -- cheaper than
+    ' walking a million lines in gBASIC.
+
+    function edit_walk_limit()
+        return 50000
+    end function
+
+    ' Apply `edits` to `text` from `hint` ({ line, at }, or nothing). Answers
+    ' { ok, text, hint, why }: `ok` false, with the text untouched, when an
+    ' edit's `removed` is not what the text holds there (the copy has drifted
+    ' from the editor), or its line is too far to find. The caller then reads
+    ' the editor whole.
+    function apply_edits(text, edits, hint)
+        h = hint
+        for each e in edits
+            r = studio_ui._line_start(text, e.line, h)
+            if r.at < 0 then
+                return { ok: false, text: text, hint: hint, why: r.why }
+            end if
+            le = byte_find(text, "\n", r.at)
+            if is_unknown(le) or le = nothing then
+                le = byte_count(text)
+            end if
+            ln = byte_slice(text, r.at, le - r.at)
+            if e.column - 1 > len(ln) then
+                return { ok: false, text: text, hint: hint, why: "edit-past-line" }
+            end if
+            a = r.at + byte_count(left(ln, e.column - 1))
+            rb = byte_count(e.removed)
+            if byte_slice(text, a, rb) != e.removed then
+                return { ok: false, text: text, hint: hint, why: "edit-drift" }
+            end if
+            total = byte_count(text)
+            text = byte_slice(text, 0, a) + e.inserted + byte_slice(text, a + rb, total - a - rb)
+            h = { line: e.line, at: r.at }
+        end for
+        return { ok: true, text: text, hint: h, why: "" }
+    end function
+
+    ' The byte where 1-based `line` starts: { at, why }, `at` -1 when the
+    ' text has fewer lines or the walk would be too long.
+    function _line_start(text, line, hint)
+        cur = 1
+        at = 0
+        if hint != nothing then
+            if hint.line <= line then
+                cur = hint.line
+                at = hint.at
+            end if
+        end if
+        if line - cur > studio_ui.edit_walk_limit() then
+            return { at: -1, why: "edit-far" }
+        end if
+        while cur < line
+            nl = byte_find(text, "\n", at)
+            if is_unknown(nl) or nl = nothing then
+                return { at: -1, why: "edit-no-line" }
+            end if
+            at = nl + 1
+            cur = cur + 1
+        end while
+        return { at: at, why: "" }
+    end function
+
     ' Save the active document. Returns { app, action, detail } with action
     ' "saved" | "error" | "unknown" | "none" (nothing open).
     ' Save the active document. `armed` is the document id a previous Save

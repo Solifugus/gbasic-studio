@@ -1,6 +1,8 @@
 Search results share the console's dock area: bottom, tabbed with 1
 Ctrl+F in the editor: took=true, Find what holds the selection: [total], Replace ticked: false
   Search mode Normal, Do Next, Apply to Current file, the folder fields shown: false
+  radios: Search mode across [Normal], Do across [Next]
+  the captions end where their parts begin: true; Up and Down centred under the column: true
   the two text boxes line up: {"row":0,"column":1,"across":1,"down":1} {"row":1,"column":1,"across":1,"down":1}
 Down: found at 1:1, selected {"line":1,"column":1,"line2":1,"column2":6,"text":"total"}
 Down: found at 3:3
