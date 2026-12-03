@@ -3855,18 +3855,24 @@ the set of declarations its interpreter pre-registers, and it names
 `lib/studio_session.bas`'s `_hoistable_kind()` as what must change with it. If
 that test fails over there, the fix is probably here.
 
-**THE SECTION RULE IS SHARED (2026-12-01).** gBASIC is to grow
-`source_sections(text)` -- the derivation only -- so its terminal notebook
-and web console split a file exactly as Studio does. `tests/sections_fixtures/`
-is the oracle both repositories test against: each `NAME.bas` with its
-`NAME.expected.json`, generated from `studio_sections.derive`
-(`tests/drivers/sections_fixtures.bas write`), its README stating the rule,
-the fields and the Studio commit. The `sections_fixtures` tier fails when
-Studio's derivation stops giving those answers (measured red with one answer
-changed, and `prose_after_the_error` red with the scan past a parse error
-switched off); a deliberate change regenerates them and names the new commit.
-gBASIC copies them by hand. Once the builtin exists, Studio switches to it
-only after a tier shows the two agree, keeping its own derive as the fallback.
+**THE SECTION RULE IS gBASIC'S (2026-12-02).** `studio_sections.refresh`
+calls `source_sections(text)` -- one parse -- and adds what is Studio's: ids,
+status, the anchor that re-finds a section across edits (`derive(b)` maps
+the builtin's sections; `kinds_sig` is its `member_kinds` joined).
+`prose_runs` is the builtin's `prose`, with a lesson's `@` markers read by
+`studio_lesson.prose_line` on top. Studio's own derivation (`_ancestry`,
+`_decl_section`, `_statements_section`, `_prose_breaks`) was REMOVED, not
+kept as a fallback -- Matthew, the same day: "We are not worrying about
+backward compatibility. gBASIC 1.0 is forthcoming and that's where the
+language will hold." So were the `source_comments` probes (`prose_possible`,
+`export-old-gbasic`, the suite's skip of `ui_prose`/`ui_export`).
+`tests/sections_fixtures/` (Studio's derivation wrote them; the builtin gave
+all 14 byte for byte) is the contract the `sections_fixtures` tier holds the
+builtin to. `scope_starts` -- where a step break may go -- still walks
+`source_outline` with `_scope_nodes`: it asks where top-level NODES start,
+which `source_sections` does not answer. Whether a SECTION already starts
+there is the builtin's (`starts_section`), so the declaration list
+(`_is_decl`) went with the derivation.
 
 **It is TWO lists here, not one.** `_hoistable_kind` says what may be hoisted,
 but only a node `studio_sections._is_decl` admits becomes a section of its own

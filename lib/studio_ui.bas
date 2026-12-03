@@ -4026,9 +4026,6 @@ library studio_ui
         if action = "export-not-gbasic" then
             return "only a gBASIC file can be exported as Markdown"
         end if
-        if action = "export-old-gbasic" then
-            return "this gBASIC cannot say which lines are comments, so it cannot export (source_comments, after 0.10.0)"
-        end if
         if action = "export-no-parse" then
             return "this file does not parse — fix it before exporting, so its results can be placed"
         end if
@@ -7610,13 +7607,6 @@ library studio_ui
     ' WHICH LINES ARE COMMENTS is the parser's answer (`source_comments`), not
     ' a text scan, so a `''` inside a string or an `sql` body is not prose.
 
-    ' And only on a gBASIC that can say which lines are comments
-    ' (`source_comments`, after 0.10.0). Without it there is no prose, rather
-    ' than a guess from the text: the menu item still shows the setting.
-    function prose_possible()
-        return has_builtin("source_comments")
-    end function
-
     function shows_prose(app)
         v = app.model.settings["show_doc_prose"]
         if is_unknown(v) then
@@ -7690,9 +7680,6 @@ library studio_ui
         if not studio_ui.shows_prose(app) then
             return { app: app, at: 0 }
         end if
-        if not studio_ui.prose_possible() then
-            return { app: app, at: 0 }
-        end if
         if not studio_ui.is_gbasic(doc.path) then
             return { app: app, at: 0 }
         end if
@@ -7708,9 +7695,6 @@ library studio_ui
             return { app: app, doc_id: "", entries: [], open: 0 }
         end if
         if not studio_ui.shows_prose(app) then
-            return { app: app, doc_id: doc.id, entries: [], open: 0 }
-        end if
-        if not studio_ui.prose_possible() then
             return { app: app, doc_id: doc.id, entries: [], open: 0 }
         end if
         if not studio_ui.is_gbasic(doc.path) then
@@ -7883,10 +7867,10 @@ library studio_ui
         if at < 0 then
             return { app: app, action: "break-not-here", detail: string(line1), line: 0 }
         end if
-        if at = 0 or starts[at].decl or starts[at - 1].decl then
-            return { app: app, action: "break-already", detail: string(line1), line: 0 }
-        end if
-        if studio_sections._break_between(studio_sections._prose_breaks(doc.content), starts[at - 1].end_line, line1) then
+        ' A section already starting here -- a declaration, the first
+        ' statement, one after a declaration or a paragraph -- is gBASIC's
+        ' answer (`source_sections`), not a second copy of its rule.
+        if studio_sections.starts_section(doc.content, line1) then
             return { app: app, action: "break-already", detail: string(line1), line: 0 }
         end if
         raw = lines[line1 - 1]
@@ -8082,9 +8066,6 @@ library studio_ui
         end if
         if not studio_ui.is_gbasic(doc.path) then
             return { app: app, ok: false, why: "export-not-gbasic", text: "", results: 0, left_out: 0 }
-        end if
-        if not studio_ui.prose_possible() then
-            return { app: app, ok: false, why: "export-old-gbasic", text: "", results: 0, left_out: 0 }
         end if
         v = studio_ui.view_for(app)
         app = v.app

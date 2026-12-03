@@ -4979,7 +4979,6 @@ program main(args)
         did = studio_docs.active_doc(G.app.dm).id
         ed = studio_shell_qt.part_editor(did)
         text0 = ui.read(win, ed, "text")
-        print "this gBASIC reads comments: " + string(studio_ui.prose_possible())
         G.app = qt_sync_caret(G.app)
         c = ui.caret(win, ed)
         print "opened, the caret on line " + string(c.line) + ", in the first run: " + qt_prose_report(win, ed)

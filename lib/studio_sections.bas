@@ -98,43 +98,6 @@ library studio_sections
 
     ' ---- structure -> sections --------------------------------------------
 
-    function _is_decl(kind)
-        if kind = "program" then
-            return true
-        end if
-        if kind = "library" then
-            return true
-        end if
-        if kind = "function" then
-            return true
-        end if
-        if kind = "modifier" then
-            return true
-        end if
-        ' The blocks the interpreter pre-registers (see
-        ' `studio_session._hoistable_kind`) are declarations here too. Without
-        ' that a `server`, `window`, `database` or `sql` block was folded into
-        ' a "statements" section, and a statements section is never hoisted --
-        ' so `server` sat in the hoisting list for a phase and was never once
-        ' hoisted.
-        if kind = "server" then
-            return true
-        end if
-        if kind = "window" then
-            return true
-        end if
-        if kind = "database" then
-            return true
-        end if
-        if kind = "sql" then
-            return true
-        end if
-        if kind = "shape" then
-            return true
-        end if
-        return false
-    end function
-
     ' The scope-level outline nodes, in source order: the outline roots, EXCEPT that
     ' when the file has exactly one top-level `program` block its wrapper is dropped
     ' and its direct children become scope-level (design §6.2: sections come from the
@@ -176,91 +139,6 @@ library studio_sections
         return { nodes: scope, prog_id: prog_id, prog_count: prog_count }
     end function
 
-    ' Ancestry label for a scope node: the enclosing program's name, or "top".
-    function _ancestry(node, scope_info, outline)
-        if scope_info.prog_count = 1 then
-            if node.parent_id = scope_info.prog_id then
-                pname = ""
-                for each n in outline.nodes
-                    if n.id = scope_info.prog_id then
-                        if n.name != nothing then
-                            pname = n.name
-                        end if
-                    end if
-                end for
-                return "program:" + pname
-            end if
-        end if
-        return "top"
-    end function
-
-    function _decl_section(node, source, ancestry)
-        nl = studio_sections._first_nl(source, node.start_offset, node.end_offset)
-        header_fp = studio_sections._norm_hash(source, node.start_offset, nl)
-        body_fp = studio_sections._norm_hash(source, nl, node.end_offset)
-        return {
-            id: "",
-            kind: node.kind,
-            name: node.name,
-            status: "active",
-            start_offset: node.start_offset,
-            end_offset: node.end_offset,
-            start_line: node.start_line,
-            start_column: node.start_column,
-            end_line: node.end_line,
-            end_column: node.end_column,
-            member_kinds: [node.kind],
-            anchor: {
-                kind: node.kind,
-                name: node.name,
-                ancestry: ancestry,
-                ordinal: 0,
-                header_fp: header_fp,
-                body_fp: body_fp,
-                kinds_sig: node.kind,
-                start_offset_hint: node.start_offset,
-                end_offset_hint: node.end_offset
-            }
-        }
-    end function
-
-    function _statements_section(run, source, ancestry)
-        first = run[0]
-        last = run[count(run) - 1]
-        kinds = []
-        for each n in run
-            kinds = append(kinds, n.kind)
-        end for
-        sig = join(kinds, ",")
-        first_nl = studio_sections._first_nl(source, first.start_offset, first.end_offset)
-        header_fp = studio_sections._norm_hash(source, first.start_offset, first_nl)
-        body_fp = studio_sections._norm_hash(source, first.start_offset, last.end_offset)
-        return {
-            id: "",
-            kind: "statements",
-            name: nothing,
-            status: "active",
-            start_offset: first.start_offset,
-            end_offset: last.end_offset,
-            start_line: first.start_line,
-            start_column: first.start_column,
-            end_line: last.end_line,
-            end_column: last.end_column,
-            member_kinds: kinds,
-            anchor: {
-                kind: "statements",
-                name: nothing,
-                ancestry: ancestry,
-                ordinal: 0,
-                header_fp: header_fp,
-                body_fp: body_fp,
-                kinds_sig: sig,
-                start_offset_hint: first.start_offset,
-                end_offset_hint: last.end_offset
-            }
-        }
-    end function
-
     ' Assign a per-(kind,ancestry) source-ordered ordinal to each section's anchor.
     function _assign_ordinals(sections)
         seen = {}
@@ -295,91 +173,29 @@ library studio_sections
         return "''"
     end function
 
-    ' One comment line's prose: the marker and ONE space after it removed, so
-    ' `''   - item` keeps the indentation Markdown reads as nesting.
-    function _prose_line(raw_line)
-        m = studio_sections.doc_marker()
-        t = mid(raw_line, len(m), len(raw_line) - len(m))
-        if starts_with(t, " ") then
-            t = mid(t, 1, len(t) - 1)
-        end if
-        ' A lesson's markers (`@exercise`, `@hint`, `@tutor`) read as a heading
-        ' and two notes rather than as a sentence beginning with `@`.
-        lm = studio_lesson.prose_line(t)
-        if lm != nothing then
-            return lm
-        end if
-        return t
-    end function
-
-    function _is_doc_line(raw_line)
-        return starts_with(raw_line, studio_sections.doc_marker())
-    end function
-
     ' The prose runs in a gBASIC text: `[{ start_line, end_line, markdown }]`,
-    ' 1-based and inclusive. The parser groups consecutive comment lines into
-    ' one comment; a run of prose is the consecutive `''` lines within it, so
-    ' an ordinary `'` line between two paragraphs splits them, and stays a
-    ' comment. A comment after code on its line is never prose.
+    ' 1-based and inclusive. gBASIC's `source_sections` finds them (the rule
+    ' Studio wrote and the two share: consecutive `''` lines in one comment, a
+    ' plain `'` line between two paragraphs splitting them, a trailing comment
+    ' never prose, and past a parse error the text scanned). Its `text` is the
+    ' lines with the marker and one space removed; a lesson's `@` markers are
+    ' Studio's own reading, applied here.
     function prose_runs(text)
-        r = source_comments(text)
+        r = source_sections(text)
         runs = []
-        last = 0
-        for each c in r.comments
-            if c.end_line > last then
-                last = c.end_line
-            end if
-            if not c.trailing then
-                lines = split(c.raw, "\n")
-                i = 0
-                n = count(lines)
-                while i < n
-                    if studio_sections._is_doc_line(lines[i]) then
-                        first = i
-                        md = []
-                        while i < n
-                            if not studio_sections._is_doc_line(lines[i]) then
-                                break
-                            end if
-                            md = append(md, studio_sections._prose_line(lines[i]))
-                            i = i + 1
-                        end while
-                        runs = append(runs, { start_line: c.start_line + first,
-                                              end_line: c.start_line + i - 1,
-                                              markdown: join(md, "\n") })
-                    else
-                        i = i + 1
-                    end if
-                end while
-            end if
-        end for
-        ' A TEXT THAT DOES NOT PARSE answers only the comments read before the
-        ' error, so without this, half a statement typed near the top would
-        ' turn every paragraph below it back into comments until the line was
-        ' finished. Past the last comment the parser read, the lines are
-        ' scanned as TEXT instead -- right for every `''` line but one inside
-        ' a string or an `sql` body, and only until the file parses again.
-        if not r.ok then
-            lines = split(text, "\n")
-            n = count(lines)
-            i = last
-            while i < n
-                if studio_sections._is_doc_line(trim(lines[i])) then
-                    first = i
-                    md = []
-                    while i < n
-                        if not studio_sections._is_doc_line(trim(lines[i])) then
-                            break
-                        end if
-                        md = append(md, studio_sections._prose_line(trim(lines[i])))
-                        i = i + 1
-                    end while
-                    runs = append(runs, { start_line: first + 1, end_line: i, markdown: join(md, "\n") })
-                else
-                    i = i + 1
+        for each p in r.prose
+            md = []
+            for each l in split(p.text, "\n")
+                ' A lesson's markers (`@exercise`, `@hint`, `@tutor`) read as a
+                ' heading and two notes, not a sentence beginning with `@`.
+                lm = studio_lesson.prose_line(l)
+                if lm != nothing then
+                    l = lm
                 end if
-            end while
-        end if
+                md = append(md, l)
+            end for
+            runs = append(runs, { start_line: p.start_line, end_line: p.end_line, markdown: join(md, "\n") })
+        end for
         return { ok: r.ok, runs: runs }
     end function
 
@@ -391,9 +207,8 @@ library studio_sections
         return "'' ---"
     end function
 
-    ' The top-level nodes sections are built from, as `{ line, end_line, decl }`
-    ' (1-based) -- where a step break may go and where a section already starts
-    ' -- or nothing when the source does not parse.
+    ' The top-level nodes, as `{ line, end_line }` (1-based) -- where a step
+    ' break may go -- or nothing when the source does not parse.
     function scope_starts(source)
         o = source_outline(source)
         if not o.ok then
@@ -401,70 +216,61 @@ library studio_sections
         end if
         out = []
         for each n in studio_sections._scope_nodes(o).nodes
-            out = append(out, { line: n.start_line, end_line: n.end_line,
-                                decl: studio_sections._is_decl(n.kind) })
+            out = append(out, { line: n.start_line, end_line: n.end_line })
         end for
         return out
     end function
 
-    ' The lines a prose run STARTS on, where a statements section breaks. None
-    ' on a gBASIC that cannot say which lines are comments: the sections are
-    ' then what they always were.
-    function _prose_breaks(source)
-        if not has_builtin("source_comments") then
-            return []
-        end if
-        out = []
-        for each x in studio_sections.prose_runs(source).runs
-            out = append(out, x.start_line)
-        end for
-        return out
-    end function
-
-    function _break_between(breaks, after_line, before_line)
-        for each b in breaks
-            if b > after_line then
-                if b < before_line then
-                    return true
-                end if
+    ' Whether a section starts on `line` (1-based) of a source that parses.
+    function starts_section(source, line)
+        for each x in source_sections(source).sections
+            if x.start_line = line then
+                return true
             end if
         end for
         return false
     end function
 
-    ' Derive candidate sections (no ids/status yet) from an outline + its source.
-    function derive(outline, source)
-        info = studio_sections._scope_nodes(outline)
-        scope = info.nodes
+    ' THE SECTIONS ARE gBASIC'S (`source_sections`, 2026-12-02): the rule
+    ' Studio derived itself until then, now one answer for Studio, the
+    ' terminal notebook and the web console -- held to the shared fixtures in
+    ' `tests/sections_fixtures/` by the `sections_fixtures` tier. A
+    ' declaration is a section of its own; every other run of top-level
+    ' statements is one `statements` section, split by a declaration or a
+    ' prose run between two statements; one `program` block's wrapper is
+    ' dropped. Studio adds what is ITS: ids, status, and the anchor that
+    ' re-finds a section across edits (its fingerprints are gBASIC's too,
+    ' computed by Studio's `_norm_hash` rule).
+    '
+    ' `b` is `source_sections`' answer; the candidates have no ids yet.
+    function derive(b)
         sections = []
-        run = []
-        breaks = studio_sections._prose_breaks(source)
-        for each n in scope
-            if count(run) > 0 then
-                if not studio_sections._is_decl(n.kind) then
-                    if studio_sections._break_between(breaks, run[count(run) - 1].end_line, n.start_line) then
-                        anc = studio_sections._ancestry(run[0], info, outline)
-                        sections = append(sections, studio_sections._statements_section(run, source, anc))
-                        run = []
-                    end if
-                end if
-            end if
-            if studio_sections._is_decl(n.kind) then
-                if count(run) > 0 then
-                    anc = studio_sections._ancestry(run[0], info, outline)
-                    sections = append(sections, studio_sections._statements_section(run, source, anc))
-                    run = []
-                end if
-                anc = studio_sections._ancestry(n, info, outline)
-                sections = append(sections, studio_sections._decl_section(n, source, anc))
-            else
-                run = append(run, n)
-            end if
+        for each x in b.sections
+            sections = append(sections, {
+                id: "",
+                kind: x.kind,
+                name: x.name,
+                status: "active",
+                start_offset: x.start_offset,
+                end_offset: x.end_offset,
+                start_line: x.start_line,
+                start_column: x.start_column,
+                end_line: x.end_line,
+                end_column: x.end_column,
+                member_kinds: x.member_kinds,
+                anchor: {
+                    kind: x.kind,
+                    name: x.name,
+                    ancestry: x.ancestry,
+                    ordinal: 0,
+                    header_fp: x.header_fp,
+                    body_fp: x.body_fp,
+                    kinds_sig: join(x.member_kinds, ","),
+                    start_offset_hint: x.start_offset,
+                    end_offset_hint: x.end_offset
+                }
+            })
         end for
-        if count(run) > 0 then
-            anc = studio_sections._ancestry(run[0], info, outline)
-            sections = append(sections, studio_sections._statements_section(run, source, anc))
-        end if
         return studio_sections._assign_ordinals(sections)
     end function
 
@@ -643,27 +449,19 @@ library studio_sections
         }
     end function
 
-    ' Refresh sections from source. Parses via source_outline. On ok=true, derives
-    ' candidates and reattaches (preserving ids). On ok=false, RETAINS last-known-good
-    ' sections and ids, records diagnostics, and marks valid=false (never reattaches
-    ' against a failed parse, never deletes sections because parsing failed).
+    ' Refresh sections from source, by `source_sections` (one parse). On ok,
+    ' the candidates are reattached (preserving ids). On a failed parse the
+    ' LAST-KNOWN-GOOD sections and ids are RETAINED, the diagnostics recorded
+    ' and valid=false (never reattached against a failed parse, never deleted
+    ' because parsing failed).
     function refresh(state, source)
-        o = source_outline(source)
-        return studio_sections._apply(state, o, source)
-    end function
-
-    ' Same as refresh but with a pre-computed outline (test seam).
-    function refresh_outline(state, outline, source)
-        return studio_sections._apply(state, outline, source)
-    end function
-
-    function _apply(state, o, source)
-        state.diagnostics = o.diagnostics
-        if not o.ok then
+        b = source_sections(source)
+        state.diagnostics = b.diagnostics
+        if not b.ok then
             state.valid = false
             return state
         end if
-        return studio_sections.attach(state, studio_sections.derive(o, source), source)
+        return studio_sections.attach(state, studio_sections.derive(b), source)
     end function
 
     ' Reattach a candidate list and advance the state. Split out of `_apply`

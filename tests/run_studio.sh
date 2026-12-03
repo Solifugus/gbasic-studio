@@ -883,15 +883,16 @@ else
     fail "find_engine (output diff)"
 fi
 
-# The SHARED ORACLE for a document's sections (tests/sections_fixtures/), which
-# gBASIC's source_sections is held to: Studio's own derivation must still give
-# every file's committed answer. A difference means the rule moved -- then
-# regenerate (`write`), say so, and name the commit in the README.
+# The SHARED ORACLE for a document's sections (tests/sections_fixtures/):
+# gBASIC's source_sections, which Studio's sections ARE since 2026-12-02,
+# must give every file's committed answer. A difference means the rule moved
+# upstream -- agree it with gBASIC, regenerate (`write`), and name both
+# commits in the README.
 : >"$stdout_file"
 if timeout 60 "$GBASIC" tests/drivers/sections_fixtures.bas check tests/sections_fixtures >"$stdout_file" 2>&1; then
     printf 'PASS sections_fixtures (%s files, the shared oracle)\n' "$(grep -c '^same' "$stdout_file")"
 else
-    cat "$stdout_file"; fail "sections_fixtures (Studio's derivation differs from the shared oracle)"
+    cat "$stdout_file"; fail "sections_fixtures (source_sections differs from the shared oracle)"
 fi
 
 # THE DATA VIEW'S ENGINE (lib/studio_data.bas): a 10,000-row tab-delimited
@@ -953,20 +954,9 @@ for m in sqlconn rows open expand project bounds tabs edit save newproj refresh 
 done
 
 # DOCUMENTATION COMMENTS AS PROSE: the runs, the plan, the caret opening one,
-# a file that does not parse, the setting. Needs gBASIC's `source_comments`
-# (after 0.10.0); without it Studio shows no prose and this is skipped.
-prose_probe="$tmproot/prose_probe.bas"
-printf 'program main(args)
-    print has_builtin("source_comments")
-end program
-' > "$prose_probe"
-if [ "$(timeout 60 "$GBASIC" "$prose_probe" 2>/dev/null)" = "true" ]; then
-    run_ui prose
-    run_ui export
-else
-    printf 'SKIP ui_prose (this gBASIC has no source_comments, before ad1cb9dc)\n'
-    printf 'SKIP ui_export (this gBASIC has no source_comments, before ad1cb9dc)\n'
-fi
+# a file that does not parse, the setting; and the Markdown export.
+run_ui prose
+run_ui export
 
 # THE QT SHELL, AS DATA -- and the first tier in this suite that asserts the
 # window's STRUCTURE rather than its text.

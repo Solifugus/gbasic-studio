@@ -1,5 +1,12 @@
 # Sections: the shared oracle
 
+**Since 2026-12-02 Studio's sections ARE gBASIC's `source_sections`** (installed
+gBASIC 0.12.0+036fb19b, which gave all 14 answers below byte for byte).
+Studio's own derivation was removed then; these files are the contract the
+builtin is held to on both sides, and `sections_fixtures.bas write` now
+regenerates them FROM the builtin -- only for a rule change agreed with
+gBASIC, naming both commits here.
+
 Generated from **gBASIC Studio 9846586** (`lib/studio_sections.bas`'s
 `derive` is unchanged since 5923275), by
 `tests/drivers/sections_fixtures.bas write tests/sections_fixtures`. Added
