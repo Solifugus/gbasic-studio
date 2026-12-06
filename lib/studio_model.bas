@@ -181,9 +181,18 @@ library studio_model
             ' the collection were three mechanisms serving a set of size one.
             ' `active_workspace` is kept as a MIGRATION pointer: it names the
             ' old `workspaces/<id>.json` that a pre-existing home still has.
-            workspace: nothing,
+            ' EVERY workspace, and which one is in front. A workspace is the work
+            ' you come back to (docs/ROADMAP.md): its roots, its tabs and where
+            ' you were in each. `active_workspace` names the one in front; in a
+            ' home from before workspaces it named an old `workspaces/<id>.json`,
+            ' which `studio._migrate_workspace` still reads.
+            workspaces: [],
             active_workspace: "",
             next_ws: 1,
+            ' The open BUFFERS, shared by every workspace: a file open in two
+            ' workspaces is one document with one text, so the buffer set
+            ' cannot belong to either. A workspace's tabs name documents here.
+            documents: { open: [], active: "", next_doc: 1 },
             window: studio_model.default_window(),
             panes: studio_model.default_panes(),
             recent_files: []
@@ -212,9 +221,87 @@ library studio_model
             next_seq: 1,
             active_project: "",
             projects: [],
-            nav: { selected_path: "", expanded: [] },
-            docs: { open: [], active: "", next_doc: 1 }
+            ' Single files added beside the roots (the browser shows them in
+            ' a later step; the model carries them now).
+            files: [],
+            ' `focus_path` is the most recent file activation OR tree
+            ' selection, whichever came last. It is what Git follows, and it
+            ' is never where a running agent resolves paths.
+            nav: { selected_path: "", expanded: [], focus_path: "" },
+            ' This workspace's tabs, in order: each names a document in the
+            ' session's shared buffer set, with THIS workspace's caret and
+            ' scroll in it. Two workspaces share a buffer and not a place.
+            tabs: { open: [], active: "" }
         }
+    end function
+
+    ' ---- a workspace's tabs --------------------------------------------------
+
+    function _tab_index(ws, doc_id)
+        i = 0
+        for each t in ws.tabs.open
+            if t.doc = doc_id then
+                return i
+            end if
+            i = i + 1
+        end for
+        return 0 - 1
+    end function
+
+    function has_tab(ws, doc_id)
+        return studio_model._tab_index(ws, doc_id) >= 0
+    end function
+
+    ' Add a tab at the end (idempotent). The caret and scroll are taken from
+    ' the document as it is now. Returns the updated workspace.
+    function add_tab(ws, doc)
+        if studio_model.has_tab(ws, doc.id) then
+            return ws
+        end if
+        tabs = ws.tabs
+        tabs.open = append(tabs.open, { doc: doc.id, path: doc.path,
+                                        cursor: doc.cursor, scroll: doc.scroll })
+        ws.tabs = tabs
+        return ws
+    end function
+
+    function remove_tab(ws, doc_id)
+        tabs = ws.tabs
+        kept = []
+        for each t in tabs.open
+            if t.doc != doc_id then
+                kept = append(kept, t)
+            end if
+        end for
+        tabs.open = kept
+        if tabs.active = doc_id then
+            tabs.active = ""
+        end if
+        ws.tabs = tabs
+        return ws
+    end function
+
+    ' A workspace record from before workspaces held tabs: its open documents
+    ' were `docs`, the buffer set itself. Answers { workspace, documents }:
+    ' EVERY document becomes a tab -- the ones the old active-project filter
+    ' was hiding too, since the filter is gone -- with its caret and scroll,
+    ' and the buffer set moves to the session.
+    function workspace_from_v1(raw)
+        docs = raw["docs"]
+        ws = studio_model.normalize_workspace(raw)
+        if has(ws, "docs") then
+            ws = remove_key(ws, "docs")
+        end if
+        if is_unknown(docs) then
+            return { workspace: ws, documents: { open: [], active: "", next_doc: 1 } }
+        end if
+        tabs = { open: [], active: docs.active }
+        for each m in docs.open
+            tabs.open = append(tabs.open, { doc: m.id, path: m.path,
+                                            cursor: m.cursor, scroll: m.scroll })
+        end for
+        ws.tabs = tabs
+        return { workspace: ws, documents: docs }
     end function
 
     ' ---- a filesystem-safe key for a path -----------------------------------
@@ -430,6 +517,15 @@ library studio_model
     function set_selected_path(ws, path)
         nav = ws.nav
         nav.selected_path = path
+        nav.focus_path = path
+        ws.nav = nav
+        return ws
+    end function
+
+    ' Record what was last activated or selected (see `nav.focus_path`).
+    function set_focus(ws, path)
+        nav = ws.nav
+        nav.focus_path = path
         ws.nav = nav
         return ws
     end function
@@ -541,7 +637,7 @@ library studio_model
         return result
     end function
 
-    ' Same for a workspace record.
+    ' Same for a workspace record, one level into `nav` and `tabs` too.
     function normalize_workspace(raw)
         result = raw
         defs = studio_model.new_workspace("", "")
@@ -550,6 +646,16 @@ library studio_model
             if is_unknown(v) then
                 result[k] = defs[k]
             end if
+        end for
+        for each part in ["nav", "tabs"]
+            sub = result[part]
+            for each k in keys(defs[part])
+                v = sub[k]
+                if is_unknown(v) then
+                    sub[k] = defs[part][k]
+                end if
+            end for
+            result[part] = sub
         end for
         result.schema_version = studio_model.schema_version()
         return result

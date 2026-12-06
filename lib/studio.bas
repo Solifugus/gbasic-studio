@@ -39,6 +39,10 @@ library studio
             home: home,
             settings_file: home + "/settings.json",
             session_file: home + "/session.json",
+            ' The session as it was before workspaces, copied ONCE when it is
+            ' first converted and never written again: until the new session
+            ' has been saved and read back it is the only copy of that state.
+            session_v1_file: home + "/session-v1.json",
             ' READ-ONLY, and only on a home written before the workspace was
             ' demoted. Nothing writes here any more; `_migrate_workspace` reads
             ' the old file in and leaves it exactly where it is, so an older
@@ -140,34 +144,71 @@ library studio
         end if
         diagnostics = append(diagnostics, "session:" + ep.code)
 
-        ' The open projects, which now ride INSIDE the session rather than in a
-        ' file of their own. `restore_last_session` still gates it: that setting
-        ' is about reopening what you had, and the projects are what you had.
-        workspace = nothing
+        ' The workspaces ride INSIDE the session. `restore_last_session`
+        ' still gates them: that setting is about reopening what you had.
+        '
+        ' Three shapes can be on disk. Current: `workspaces`, plus the shared
+        ' `documents`. Before workspaces: ONE `workspace` in the session whose
+        ' `docs` was the buffer set (converted, and the old session copied
+        ' aside). Older still: a pointer to `workspaces/<id>.json` (read and
+        ' left on disk, then converted the same way).
+        workspaces = []
+        documents = { open: [], active: "", next_doc: 1 }
         diagnostics_code = "none"
         if settings.restore_last_session then
-            held = session["workspace"]
+            held = session["workspaces"]
             if not is_unknown(held) then
-                if held != nothing then
-                    workspace = studio_model.normalize_workspace(held)
+                if count(held) > 0 then
+                    for each w in held
+                        workspaces = append(workspaces, studio_model.normalize_workspace(w))
+                    end for
+                    documents = studio._documents_of(session)
                     diagnostics_code = "loaded"
                 end if
             end if
-            if workspace = nothing then
-                mig = studio._migrate_workspace(p, session)
-                workspace = mig.workspace
-                diagnostics_code = mig.code
+            if count(workspaces) = 0 then
+                old = session["workspace"]
+                v1 = nothing
+                if not is_unknown(old) then
+                    if old != nothing then
+                        v1 = old
+                        diagnostics_code = "converted"
+                        kept_v1 = studio._keep_v1_session(p)
+                    end if
+                end if
+                if v1 = nothing then
+                    mig = studio._migrate_workspace(p, session)
+                    v1 = mig.workspace
+                    diagnostics_code = mig.code
+                end if
+                if v1 != nothing then
+                    conv = studio_model.workspace_from_v1(v1)
+                    workspaces = [conv.workspace]
+                    documents = conv.documents
+                    session.active_workspace = conv.workspace.id
+                end if
             end if
         else
             diagnostics_code = "restore-disabled"
         end if
         diagnostics = append(diagnostics, "workspace:" + diagnostics_code)
 
+        workspace = studio._find_workspace(workspaces, session.active_workspace)
+        if workspace = nothing then
+            if count(workspaces) > 0 then
+                workspace = workspaces[0]
+            end if
+        end if
+
         model = {
             schema_version: studio_model.schema_version(),
             settings: settings,
             session: session,
-            workspace: workspace
+            ' The one in front, live. Its copy in `workspaces` is brought up to
+            ' date by `set_workspace` and `_fold`; every other entry is current.
+            workspace: workspace,
+            workspaces: workspaces,
+            documents: documents
         }
 
         return {
@@ -179,29 +220,236 @@ library studio
         }
     end function
 
+    ' The buffer set a session carries, or an empty one.
+    function _documents_of(session)
+        d = session["documents"]
+        if is_unknown(d) then
+            return { open: [], active: "", next_doc: 1 }
+        end if
+        if d = nothing then
+            return { open: [], active: "", next_doc: 1 }
+        end if
+        return d
+    end function
+
+    function _find_workspace(workspaces, id)
+        for each w in workspaces
+            if w.id = id then
+                return w
+            end if
+        end for
+        return nothing
+    end function
+
+    ' Copy the pre-workspaces session aside, once. Never overwritten: a second
+    ' conversion (the new session failed to save, say) must not replace the
+    ' original with something already half-new.
+    function _keep_v1_session(p)
+        kept{file} = p.session_v1_file
+        if exists(kept) then
+            return false
+        end if
+        src{file} = p.session_file
+        if not exists(src) then
+            return false
+        end if
+        persist.write_text_atomic(p.session_v1_file, read(src))
+        return true
+    end function
+
     ' ---- workspace lifecycle on the app object -----------------------------
 
-    ' Create a new, empty workspace, make it the session's active workspace, and
-    ' install it as the app's open workspace. Returns the updated app object.
+    ' Create a new, empty workspace and put it in front. The one that was in
+    ' front is kept, with its tabs and its place in each file. Returns the app.
+    '
+    ' The FIRST workspace of a home adopts whatever was open with none (a file
+    ' opened before any project existed), so creating it hides nothing.
     function create_workspace(app, name)
+        app = studio._fold(app)
         model = app.model
+        first = false
+        if model.workspace = nothing then
+            first = true
+        end if
         session = model.session
         minted = studio_model.mint_workspace_id(session)
         session = minted.session
         ws = studio_model.new_workspace(minted.id, name)
+        dm = app["dm"]
+        if not is_unknown(dm) then
+            if first then
+                for each d in dm.docs
+                    ws = studio_model.add_tab(ws, d)
+                end for
+                tabs = ws.tabs
+                tabs.active = dm.active
+                ws.tabs = tabs
+            else
+                dm.active = ""
+                app.dm = dm
+            end if
+        end if
         session = studio_model.set_active_workspace(session, minted.id)
         model.session = session
         model.workspace = ws
+        model.workspaces = append(studio._workspaces_of(model), ws)
         app.model = model
         return app
     end function
 
-    ' Replace the app's open workspace with an updated one (after model mutations).
+    function _workspaces_of(model)
+        l = model["workspaces"]
+        if is_unknown(l) then
+            return []
+        end if
+        return l
+    end function
+
+    ' Replace the app's open workspace with an updated one (after model
+    ' mutations), and its entry in the list with it.
     function set_workspace(app, ws)
         model = app.model
         model.workspace = ws
+        if ws != nothing then
+            out = []
+            found = false
+            for each w in studio._workspaces_of(model)
+                if w.id = ws.id then
+                    out = append(out, ws)
+                    found = true
+                else
+                    out = append(out, w)
+                end if
+            end for
+            if not found then
+                out = append(out, ws)
+            end if
+            model.workspaces = out
+        end if
         app.model = model
         return app
+    end function
+
+    ' Every workspace, in order: { id, name, active }.
+    function workspace_list(app)
+        cur = ""
+        if app.model.workspace != nothing then
+            cur = app.model.workspace.id
+        end if
+        out = []
+        for each w in studio._workspaces_of(app.model)
+            out = append(out, { id: w.id, name: w.name, active: w.id = cur })
+        end for
+        return out
+    end function
+
+    ' Put another workspace in front. The one leaving keeps its tabs, its
+    ' active tab and its place in each file; the one arriving gets back its
+    ' own. Buffers are shared and untouched -- unsaved text in a file open in
+    ' both is the same text either way. An unknown id changes nothing.
+    function switch_workspace(app, id)
+        target = studio._find_workspace(studio._workspaces_of(app.model), id)
+        if target = nothing then
+            return app
+        end if
+        app = studio._fold(app)
+        target = studio._find_workspace(app.model.workspaces, id)
+        model = app.model
+        model.workspace = target
+        model.session = studio_model.set_active_workspace(model.session, id)
+        app.model = model
+        return studio._enter(app)
+    end function
+
+    ' The active workspace's own caret and scroll go onto the shared
+    ' documents, and its active tab becomes the active document.
+    function _enter(app)
+        ws = app.model.workspace
+        dm = app["dm"]
+        if ws = nothing or is_unknown(dm) then
+            return app
+        end if
+        docs = []
+        for each d in dm.docs
+            i = studio_model._tab_index(ws, d.id)
+            if i >= 0 then
+                t = ws.tabs.open[i]
+                d.cursor = t.cursor
+                d.scroll = t.scroll
+            end if
+            docs = append(docs, d)
+        end for
+        dm.docs = docs
+        dm.active = studio._pick_active(ws, dm, ws.tabs.active)
+        app.dm = dm
+        return app
+    end function
+
+    ' Which document a workspace shows: `want` if it is one of its tabs and
+    ' still open, else its first such tab, else none.
+    function _pick_active(ws, dm, want)
+        if want != "" then
+            if studio_model.has_tab(ws, want) then
+                if studio_docs.doc_by_id(dm, want) != nothing then
+                    return want
+                end if
+            end if
+        end if
+        for each t in ws.tabs.open
+            if studio_docs.doc_by_id(dm, t.doc) != nothing then
+                return t.doc
+            end if
+        end for
+        return ""
+    end function
+
+    ' The live documents back into the active workspace and the session's
+    ' buffer set: each tab takes the document's caret and scroll (the active
+    ' workspace's place), a tab whose document has gone is dropped, and the
+    ' active tab is remembered.
+    function _fold(app)
+        dm = app["dm"]
+        if is_unknown(dm) then
+            return app
+        end if
+        ws = app.model.workspace
+        if ws != nothing then
+            tabs = ws.tabs
+            open = []
+            for each t in tabs.open
+                d = studio_docs.doc_by_id(dm, t.doc)
+                if d != nothing then
+                    open = append(open, { doc: d.id, path: d.path,
+                                          cursor: d.cursor, scroll: d.scroll })
+                end if
+            end for
+            tabs.open = open
+            if dm.active = "" or studio_model.has_tab(ws, dm.active) then
+                tabs.active = dm.active
+            end if
+            ws.tabs = tabs
+            app = studio.set_workspace(app, ws)
+        end if
+        model = app.model
+        model.documents = studio_docs.to_meta(dm)
+        app.model = model
+        return app
+    end function
+
+    ' Whether a workspace OTHER than the active one has this document open.
+    function _open_elsewhere(app, doc_id)
+        cur = ""
+        if app.model.workspace != nothing then
+            cur = app.model.workspace.id
+        end if
+        for each w in studio._workspaces_of(app.model)
+            if w.id != cur then
+                if studio_model.has_tab(w, doc_id) then
+                    return true
+                end if
+            end if
+        end for
+        return false
     end function
 
     ' ---- shutdown pipeline -------------------------------------------------
@@ -219,7 +467,19 @@ library studio
         ' while one was a pointer and the other a separate file that a crash
         ' between two writes could leave stale.
         session = model.session
-        session.workspace = model.workspace
+        if has(session, "workspace") then
+            session = remove_key(session, "workspace")
+        end if
+        session.workspaces = studio._workspaces_of(model)
+        if model.workspace != nothing then
+            session.active_workspace = model.workspace.id
+        else
+            session.active_workspace = ""
+        end if
+        docs = model["documents"]
+        if not is_unknown(docs) then
+            session.documents = docs
+        end if
         model.session = session
 
         saved = []
@@ -274,13 +534,14 @@ library studio
     ' re-reads each file from disk; buffers are not persisted).
     function launch(home)
         app = studio.startup(home)
-        app.dm = studio._reload_docs(app)
+        app.dm = studio_docs.from_meta(app.model.documents)
         ' Put back any unsaved buffers the last session was holding. They come
         ' back UNSAVED — a draft is the user's typing, not a decision to write it
         ' to their file.
         r = studio_drafts.restore(app.paths.home, app.dm)
         app.dm = r.dm
         app.diagnostics = append(app.diagnostics, "drafts:" + count(r.restored) + " conflicts:" + count(r.conflicts))
+        app = studio._enter(app)
         ' STU-8: the library-registered viewers, read once per process. A sidecar
         ' is a library's declaration about its own types, so it changes when the
         ' library is installed, not while Studio runs.
@@ -289,29 +550,10 @@ library studio
         return app
     end function
 
-    ' Build the live document manager for the app's active workspace (empty when no
-    ' workspace is open).
-    function _reload_docs(app)
-        ws = app.model.workspace
-        if ws = nothing then
-            return studio_docs.create()
-        end if
-        return studio_docs.from_meta(ws.docs)
-    end function
-
-    ' Fold the live document manager's metadata back into the active workspace so it
-    ' is persisted (content is stripped; only open set/order/active/cursor/scroll/
-    ' file-state are stored).
+    ' Fold the live documents into the workspaces and the session's buffer
+    ' set, so they are persisted (content is stripped: drafts carry it).
     function _sync_docs(app)
-        ws = app.model.workspace
-        if ws = nothing then
-            return app
-        end if
-        ws.docs = studio_docs.to_meta(app.dm)
-        model = app.model
-        model.workspace = ws
-        app.model = model
-        return app
+        return studio._fold(app)
     end function
 
     ' STU-1/STU-2 persist = sync open documents into the workspace, then STU-0
@@ -361,9 +603,10 @@ library studio
     ' Create the set of open projects and install it. The name is kept for its
     ' hundred call sites; there is no registry to register with any more.
     function create_registered_workspace(app, name)
-        app = studio.create_workspace(app, name)
-        app.dm = studio_docs.create()
-        return app
+        if is_unknown(app["dm"]) then
+            app.dm = studio_docs.create()
+        end if
+        return studio.create_workspace(app, name)
     end function
 
     ' Close the open set of projects: clear it from the model and the session
@@ -410,9 +653,18 @@ library studio
 
     ' Open a file into a document tab (reusing an already-open document by canonical
     ' path). `project_id` may be "" for a loose file. Returns { app, id, status }.
+    ' The document becomes a tab of the active workspace -- whichever
+    ' workspace opened it first, the buffer is the same one.
     function open_file(app, project_id, path)
         r = studio_docs.open(app.dm, project_id, path)
         app.dm = r.dm
+        ws = app.model.workspace
+        if ws != nothing and r.id != "" then
+            d = studio_docs.doc_by_id(app.dm, r.id)
+            ws = studio_model.add_tab(ws, d)
+            ws = studio_model.set_focus(ws, d.path)
+            app = studio.set_workspace(app, ws)
+        end if
         return { app: app, id: r.id, status: r.status }
     end function
 
@@ -421,8 +673,16 @@ library studio
         return studio.open_file(app, project_id, path)
     end function
 
+    ' Activating a document is also what Git's focus follows.
     function set_active_document(app, id)
         app.dm = studio_docs.set_active(app.dm, id)
+        ws = app.model.workspace
+        if ws != nothing and id != "" then
+            d = studio_docs.doc_by_id(app.dm, id)
+            if d != nothing then
+                app = studio.set_workspace(app, studio_model.set_focus(ws, d.path))
+            end if
+        end if
         return app
     end function
 
@@ -458,9 +718,33 @@ library studio
 
     ' Close a document under an explicit decision ("save"|"discard"|"cancel").
     ' Returns { app, status }.
+    '
+    ' A document another workspace still has open is NOT closed: only this
+    ' workspace's tab goes ("closed-here"), and its buffer -- unsaved text
+    ' included -- stays for the other. The decision does not apply, since
+    ' nothing is saved or discarded.
     function close_document(app, id, decision)
+        ws = app.model.workspace
+        if ws != nothing then
+            if studio_model.has_tab(ws, id) and studio._open_elsewhere(app, id) then
+                ws = studio_model.remove_tab(ws, id)
+                app = studio.set_workspace(app, ws)
+                dm = app.dm
+                dm.active = studio._pick_active(ws, dm, dm.active)
+                app.dm = dm
+                return { app: app, status: "closed-here" }
+            end if
+        end if
+        was = app.dm.active
         c = studio_docs.close(app.dm, id, decision)
         app.dm = c.dm
+        if c.status = "closed" and ws != nothing then
+            ws = studio_model.remove_tab(ws, id)
+            app = studio.set_workspace(app, ws)
+            dm = app.dm
+            dm.active = studio._pick_active(ws, dm, was)
+            app.dm = dm
+        end if
         return { app: app, status: c.status }
     end function
 

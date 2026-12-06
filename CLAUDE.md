@@ -103,7 +103,7 @@ directory with `GBASIC_PATH=lib`.
 ## Tests
 
 ```sh
-tests/run_studio.sh            # 239 cases, headless; honours GBASIC / GBASIC_STDLIB
+tests/run_studio.sh            # 241 cases, headless; honours GBASIC / GBASIC_STDLIB
 tests/run_studio_agent.sh      # 30 cases, headless AND offline (scripted transport)
 ```
 
@@ -480,6 +480,52 @@ Two consequences worth knowing before you touch the shell:
   library function shadowing one earns a note on STDERR at every load. Several
   golden tiers capture stderr, so that is eleven failing tests and not a style
   question — which is exactly how `tool_call` was found.
+
+### Several workspaces (2026-12-06, step 1 of docs/ROADMAP.md)
+
+A WORKSPACE is the work you come back to: roots (still `projects` in the
+record) and, later, loose files, with its OWN tabs and its own place in each
+file. Step 1 is the model, the migration and the derived focus; the browser
+over every root and the drop-down come next.
+
+- **`session.workspaces` and `session.documents`.** The buffer set is the
+  SESSION's, not a workspace's: a file open in two workspaces is one document
+  (`studio_docs.open` reuses by path), so the same unsaved text shows in both.
+  A workspace's `tabs.open` names documents by id with ITS caret and scroll;
+  `studio._fold` copies the live caret into the active workspace's tabs (on a
+  switch, `persist`, `create_workspace`) and `_enter` puts the arriving
+  workspace's carets onto the documents. `app.model.workspace` is still the
+  one in front, live; `model.workspaces` holds all, the active entry kept
+  current by `set_workspace`.
+- **Tabs are added in `studio.open_file` and removed in `close_document`**,
+  the only two doors (every open and close goes through them). A document
+  another workspace still has open is not closed: `closed-here` removes this
+  workspace's tab and keeps the buffer.
+- **The first workspace of a home adopts what was open with none**, so
+  creating it hides nothing; a later one starts with no tabs.
+- **Migration** (`studio_model.workspace_from_v1`): a session's single
+  `workspace` (or, older, `workspaces/<id>.json`) becomes the first
+  workspace; EVERY open document becomes a tab, including those the old
+  project filter hid; drafts restore by path as before. The old
+  `session.json` is copied ONCE to `session-v1.json` and never rewritten.
+  `ui_wsmigrate` covers a shown tab, a hidden one and a draft across two
+  launches; `ui_workspaces` is the shared-buffer acceptance test.
+- **No stored active project decides anything but the browser's tree** (that
+  goes in step 2). Git follows `nav.focus_path` -- set by a tree selection
+  (`set_selected_path`) and by activating or opening a document -- through
+  `studio_ui.focus_dir`, a file's own folder since one root may hold several
+  repositories. New File / New Folder: the selected folder, else the active
+  file's folder (`target_dir`), filed under the root holding the new path.
+  `studio_ui.work_dir` (was `active_project_path`): the root holding the
+  active document -- what an assistant's relative path and Find's default
+  folder mean, and deliberately NOT the tree selection. Open Folder selects
+  the folder it opened, which is what moves Git to it.
+- `project_path_for` looks over the roots of EVERY workspace, so which
+  project a file's anchors and results are filed under does not depend on
+  which workspace is in front.
+- **Not yet:** Find's "all open files" still means every buffer, not this
+  workspace's tabs; removing a workspace (drafts kept, refused if a draft
+  cannot be written) comes with the drop-down.
 
 ### `qt.` IS `ui.` NOW (gBASIC push A, 2026-11-16)
 
@@ -2607,26 +2653,19 @@ since a file that cannot mention GTK cannot load it for anyone.
   blanks: "which of these am I in" is answered by a shape being solid, and a
   blank is not a shape. They are geometric shapes every mainstream UI font
   carries, not icon-theme names that a theme can lack.
-- **The notebook follows the browser.** The browser shows one project at a time
-  and the tab row did not, so switching projects changed the tree and left you
-  looking at the previous project's files, with nothing in the tab row saying
-  which project any of them came from. `studio_ui.doc_in_view` filters
-  `tab_rows`; a document under NO project is always shown, because there is no
-  project it could be waiting behind.
-- **Nothing is closed by that filtering.** A hidden document keeps its unsaved
-  text and comes straight back when its project does — `ui_projtabs` asserts
-  exactly that, because "your edits are still there" is the whole reason hiding
-  is acceptable at all.
-- `studio_ui.focus_visible_doc` runs at EVERY change of active project (the five
-  `set_active_project` call sites). Without it the editor, the run strip and the
-  results go on showing a document whose tab is not there — the same
-  selected-versus-displayed mismatch the browser had.
+- **(History) The notebook followed the browser**: clicking a project hid
+  the other project's tabs. Gone with several workspaces (2026-12-06): tabs
+  belong to the WORKSPACE (see "Several workspaces" below), clicking a root
+  changes nothing about them, and `ui_projtabs` now asserts exactly that.
+  `focus_visible_doc` still runs at a project switch and now finds the active
+  document already visible.
 - `studio_docs.set_active(dm, "")` CLEARS the active document. It has to be
   explicit: an unknown id is ignored on purpose (a stale id from a closed tab
   must not blank the editor), and "no document" is not an unknown id.
-- The status line counts what is hidden (`studio_ui.hidden_docs`). Work that is
-  open and invisible has to be counted somewhere, or the unsaved-changes warning
-  on exit is about documents the user has no memory of leaving open.
+- The status line counts what is hidden (`studio_ui.hidden_docs`): documents
+  only ANOTHER workspace has open. Work that is open and invisible has to be
+  counted somewhere, or the unsaved-changes warning on exit is about documents
+  the user has no memory of leaving open.
 - **A right-click does NOT change the active project.** Both project items name
   the row they came from — `add_project_file(app, project_id)` with "" meaning
   the active one, for the header item. The first version activated the row
@@ -3501,8 +3540,8 @@ none of them is about SQL.
   record for a document already filed under its path. The layering rule earning
   its keep: the only two places that skipped `studio_ui` are the only two that
   broke.
-- **THE WORKSPACE IS NOT A FILE ANY MORE.** It rides inside `session.json` as
-  `session.workspace`. There was never more than one:
+- **(History; see "Several workspaces") THE WORKSPACE IS NOT A FILE ANY
+  MORE.** It rode inside `session.json` as `session.workspace`. There was never more than one:
   `create_registered_workspace` has two production call sites and both are
   guarded by `if ws = nothing`, so a separate `workspaces/<id>.json`, a
   `workspaces.json` registry listing it, a most-recent order and an id-minting

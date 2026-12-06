@@ -244,7 +244,7 @@ library studio_tools
             ' model (and a shot script) names a file: `main.bas`, not a temp
             ' directory it has never seen.
             if not starts_with(path, "/") then
-                root = studio_ui.active_project_path(app)
+                root = studio_ui.work_dir(app)
                 if root != "" then
                     path = root + "/" + path
                 end if

@@ -99,14 +99,14 @@ library studio_ui
         if doc = nothing then
             return ""
         end if
-        ws = app.model.workspace
-        if ws = nothing then
-            return ""
-        end if
         ' `_under` already exists here and already refuses "/a/srcery" as a
         ' child of "/a/src" — the separator is part of the test.
+        '
+        ' Over the roots of EVERY workspace, not only the one in front: a file
+        ' open in two workspaces is one document with one history, so which
+        ' project it belongs to cannot depend on which workspace is showing.
         best = ""
-        for each pr in ws.projects
+        for each pr in studio_ui._all_roots(app)
             if studio_ui._under(doc.path, pr.path) then
                 if len(pr.path) > len(best) then
                     best = pr.path
@@ -114,6 +114,106 @@ library studio_ui
             end if
         end for
         return best
+    end function
+
+    ' The roots (projects) of every workspace the session holds, the one in
+    ' front first.
+    function _all_roots(app)
+        out = []
+        ws = app.model.workspace
+        cur = ""
+        if ws != nothing then
+            cur = ws.id
+            for each pr in ws.projects
+                out = append(out, pr)
+            end for
+        end if
+        others = app.model["workspaces"]
+        if not is_unknown(others) then
+            for each w in others
+                if w.id != cur then
+                    for each pr in w.projects
+                        out = append(out, pr)
+                    end for
+                end if
+            end for
+        end if
+        return out
+    end function
+
+    ' The active workspace's root holding `path` (the deepest), or nothing.
+    function root_for(app, path)
+        ws = app.model.workspace
+        if ws = nothing or path = "" then
+            return nothing
+        end if
+        best = nothing
+        for each pr in ws.projects
+            if studio_ui._under(path, pr.path) then
+                if best = nothing then
+                    best = pr
+                else
+                    if len(pr.path) > len(best.path) then
+                        best = pr
+                    end if
+                end if
+            end if
+        end for
+        return best
+    end function
+
+    ' ---- what each consumer follows (docs/ROADMAP.md, "Replacing the active
+    ' project"). Nothing here is stored except `nav.focus_path`; each answer is
+    ' derived where it is asked.
+
+    ' The directory Git follows: the most recent file activation or tree
+    ' selection, whichever came last (a file's own folder, since one root may
+    ' hold several repositories); else the active document's; else the first
+    ' root.
+    function focus_dir(app)
+        ws = app.model.workspace
+        if ws = nothing then
+            return ""
+        end if
+        f = ws.nav.focus_path
+        if f = "" then
+            d = studio_docs.active_doc(app.dm)
+            if d != nothing then
+                f = d.path
+            end if
+        end if
+        if f = "" then
+            if count(ws.projects) > 0 then
+                return ws.projects[0].path
+            end if
+            return ""
+        end if
+        if studio_docs._is_dir(f) then
+            return f
+        end if
+        return studio_docs._dirname(f)
+    end function
+
+    ' Where a relative path means something -- an assistant's tool call, Find's
+    ' default folder: the root holding the ACTIVE DOCUMENT, else the first
+    ' root. Deliberately NOT the tree selection: browsing another checkout must
+    ' not move where an agent resolves a path.
+    function work_dir(app)
+        ws = app.model.workspace
+        if ws = nothing then
+            return ""
+        end if
+        d = studio_docs.active_doc(app.dm)
+        if d != nothing then
+            r = studio_ui.root_for(app, d.path)
+            if r != nothing then
+                return r.path
+            end if
+        end if
+        if count(ws.projects) > 0 then
+            return ws.projects[0].path
+        end if
+        return ""
     end function
 
     ' The active document's project state, loading it on first use and swapping
@@ -658,47 +758,39 @@ library studio_ui
     ' document, so it can never be selected into one.
     function tab_rows(app)
         rows = []
-        for each d in app.dm.docs
-            shown = studio_ui.doc_in_view(app, d)
-            if shown then
+        ws = app.model.workspace
+        if ws = nothing then
+            for each d in app.dm.docs
+                rows = append(rows, { doc_id: d.id, label: studio_ui.tab_label(d) })
+            end for
+            return rows
+        end if
+        for each t in ws.tabs.open
+            d = studio_docs.doc_by_id(app.dm, t.doc)
+            if d != nothing then
                 rows = append(rows, { doc_id: d.id, label: studio_ui.tab_label(d) })
             end if
         end for
         return rows
     end function
 
-    ' Whether a document belongs in the notebook as it stands.
+    ' Whether a document belongs in the notebook as it stands: it is one of the
+    ' ACTIVE WORKSPACE's tabs. (It used to be "under the active project", which
+    ' hid a project's tabs when another was clicked; a workspace holds its tabs
+    ' itself now.) With no workspace open, everything open is shown.
     '
-    ' The browser shows ONE project at a time, and the tabs did not: switching
-    ' projects changed the tree and left you looking at the previous project's
-    ' files, with no way to tell from the tab row which project any of them
-    ' came from. So the notebook follows the browser.
-    '
-    ' A document under NO project is always shown. It was opened by path with
-    ' nothing adopted, so there is no project it could be waiting behind, and
-    ' hiding it would make it unreachable.
-    '
-    ' Nothing is CLOSED by this. The document stays open with its edits; it is
-    ' only not on screen, and switching back brings it and its unsaved text
-    ' straight back.
+    ' Nothing is CLOSED by this. A document in another workspace keeps its
+    ' edits and is shown again when that workspace is.
     function doc_in_view(app, doc)
         ws = app.model.workspace
         if ws = nothing then
             return true
         end if
-        owner = studio_ui.project_path_for(app, doc)
-        if owner = "" then
-            return true
-        end if
-        proj = studio_model.project_by_id(ws, ws.active_project)
-        if proj = nothing then
-            return true
-        end if
-        return owner = proj.path
+        return studio_model.has_tab(ws, doc.id)
     end function
 
-    ' How many open documents are NOT on screen, because they belong to a
-    ' project that is not the active one. Reported in the status line: work
+    ' How many open documents are NOT on screen, because only another
+    ' workspace has them open. Reported in the status line: work
     ' that is open and invisible has to be counted somewhere, or a user closes
     ' the window and is surprised by the unsaved-changes warning.
     function hidden_docs(app)
@@ -947,20 +1039,6 @@ library studio_ui
     ' The next project name and directory for a "New Project" with no dialog
     ' behind it: "Project N" under <home>/projects/, N being one past the count
     ' already in the workspace. Deterministic, so a test can assert it.
-    ' The ACTIVE project's directory, or "" when there is none -- what a
-    ' relative path from a tool call is relative to.
-    function active_project_path(app)
-        ws = app.model.workspace
-        if ws = nothing then
-            return ""
-        end if
-        proj = studio_model.project_by_id(ws, ws.active_project)
-        if proj = nothing then
-            return ""
-        end if
-        return proj.path
-    end function
-
     function next_project_name(app)
         ws = app.model.workspace
         n = 1
@@ -1405,38 +1483,30 @@ library studio_ui
         if ws = nothing then
             return ""
         end if
-        proj = studio_model.project_by_id(ws, ws.active_project)
-        if proj = nothing then
-            return ""
-        end if
+        ' The SELECTED folder (a selected file's own folder), else the active
+        ' document's folder, else the first root. Not the focus: a tab you
+        ' clicked is not where you pointed in the tree.
         sel = ws.nav.selected_path
-        if sel = "" then
-            return proj.path
+        if sel != "" then
+            ' `studio_docs._is_dir` rather than a second copy of the rule:
+            ' the answer has to come from the PARENT's entry type, and that
+            ' subtlety should exist in exactly one place.
+            if studio_docs._is_dir(sel) then
+                return sel
+            end if
+            parent = studio_docs._dirname(sel)
+            if parent != "" then
+                return parent
+            end if
         end if
-        ' `studio_docs._is_dir` rather than a second copy of the rule: there is no
-        ' is_dir builtin, `read`/`file_size` RAISE on a directory (uncatchable in
-        ' gBASIC), and `list` returns empty for a plain file AND for an empty
-        ' directory — so the answer has to come from the PARENT's entry type, and
-        ' that subtlety should exist in exactly one place.
-        ' The selection must be inside the ACTIVE project, or creations land in
-        ' one project's directory while being recorded as belonging to another.
-        ' That is reachable in an ordinary way: switching the active project does
-        ' not clear the browser selection, which still points into the tree of the
-        ' project you just left. Studio's own workspace showed a document filed
-        ' under proj-2 sitting in project-1's folder because of it.
-        inside = studio_ui._under(sel, proj.path)
-        if inside = false then
-            return proj.path
+        d = studio_docs.active_doc(app.dm)
+        if d != nothing then
+            return studio_docs._dirname(d.path)
         end if
-        isdir = studio_docs._is_dir(sel)
-        if isdir then
-            return sel
+        if count(ws.projects) > 0 then
+            return ws.projects[0].path
         end if
-        parent = studio_docs._dirname(sel)
-        if parent = "" then
-            return proj.path
-        end if
-        return parent
+        return ""
     end function
 
     ' Why a name is unusable, or "" when it is fine. Names arrive from the
@@ -1522,11 +1592,10 @@ library studio_ui
         if ws = nothing then
             return { app: app, action: "none", detail: "" }
         end if
-        proj = studio_model.project_by_id(ws, ws.active_project)
-        if proj = nothing then
+        dir = studio_ui.target_dir(app)
+        if dir = "" then
             return { app: app, action: "none", detail: "" }
         end if
-        dir = studio_ui.target_dir(app)
         chosen = studio_ui._chosen_name(dir, name, "file")
         if chosen.action != "" then
             return { app: app, action: chosen.action, detail: chosen.detail }
@@ -1535,13 +1604,30 @@ library studio_ui
         persist.write_text_atomic(path, "")
         ' A file created inside a collapsed directory would exist and not be on
         ' screen, which reads as the button having done nothing.
-        if dir != proj.path then
+        if studio_ui._is_root(ws, dir) = false then
             ws = studio_model.expand_path(ws, dir)
         end if
         ws = studio_model.set_selected_path(ws, path)
         app = studio.set_workspace(app, ws)
-        opened = studio.open_from_browser(app, proj.id, path)
+        opened = studio.open_from_browser(app, studio_ui._root_id(app, path), path)
         return { app: opened.app, action: "created", detail: path + " " + opened.id }
+    end function
+
+    function _is_root(ws, dir)
+        for each pr in ws.projects
+            if pr.path = dir then
+                return true
+            end if
+        end for
+        return false
+    end function
+
+    function _root_id(app, path)
+        r = studio_ui.root_for(app, path)
+        if r = nothing then
+            return ""
+        end if
+        return r.id
     end function
 
     ' "New Folder": create a directory in the target directory and expand the
@@ -1556,18 +1642,17 @@ library studio_ui
         if ws = nothing then
             return { app: app, action: "none", detail: "" }
         end if
-        proj = studio_model.project_by_id(ws, ws.active_project)
-        if proj = nothing then
+        dir = studio_ui.target_dir(app)
+        if dir = "" then
             return { app: app, action: "none", detail: "" }
         end if
-        dir = studio_ui.target_dir(app)
         chosen = studio_ui._chosen_name(dir, name, "folder")
         if chosen.action != "" then
             return { app: app, action: chosen.action, detail: chosen.detail }
         end if
         path = dir + "/" + chosen.name
         persist.ensure_dir(path)
-        if dir != proj.path then
+        if studio_ui._is_root(ws, dir) = false then
             ws = studio_model.expand_path(ws, dir)
         end if
         app = studio.set_workspace(app, ws)
@@ -4391,7 +4476,7 @@ library studio_ui
                 return p
             end if
         end if
-        ap = studio_ui.active_project_path(app)
+        ap = studio_ui.work_dir(app)
         if ap != "" then
             return ap
         end if
@@ -4435,6 +4520,9 @@ library studio_ui
         for each pr in ws.projects
             if pr.path = path then
                 ws = studio_model.set_active_project(ws, pr.id)
+                ' Opening a folder is pointing at it: it becomes the tree
+                ' selection, which is what Git and New File follow.
+                ws = studio_model.set_selected_path(ws, path)
                 if spec.name != "" then
                     ws = studio_model.rename_project(ws, pr.id, spec.name)
                 end if
@@ -4451,6 +4539,7 @@ library studio_ui
         ws = studio_model.add_project(ws, name, path)
         proj = studio_model.last_project(ws)
         ws = studio_model.set_active_project(ws, proj.id)
+        ws = studio_model.set_selected_path(ws, path)
         app = studio.set_workspace(app, ws)
         app = studio_ui.focus_visible_doc(app)
         return { app: app, action: "adopted", detail: proj.id + " " + name }
@@ -5989,7 +6078,7 @@ library studio_ui
             files = 1
         end if
         app = studio_ui._set_results(app, studio_ui._summary(o, count(rows), files), rows,
-                                     studio_ui.active_project_path(app))
+                                     studio_ui.work_dir(app))
         return { app: app, action: "find-all", detail: string(count(rows)) }
     end function
 
@@ -6012,7 +6101,7 @@ library studio_ui
             end if
         end for
         app = studio_ui._set_results(app, studio_ui._summary(o, count(rows), files), rows,
-                                     studio_ui.active_project_path(app))
+                                     studio_ui.work_dir(app))
         return { app: app, action: "find-all", detail: string(count(rows)) }
     end function
 
@@ -6020,7 +6109,7 @@ library studio_ui
     ' Open Folder), else the active project.
     function _find_folder(app, o)
         if trim(o.folder) = "" then
-            return studio_ui.active_project_path(app)
+            return studio_ui.work_dir(app)
         end if
         return studio_ui.expand_path(trim(o.folder), studio_ui.home_dir(), studio_ui.launch_dir())
     end function
@@ -8804,16 +8893,7 @@ library studio_ui
     ' projects in different repositories, or in none, and asking about the wrong
     ' one would report someone else's changes as this project's.
     function git_root(app)
-        ws = app.model.workspace
-        if ws = nothing then
-            return ""
-        end if
-        for each p in ws.projects
-            if p.id = ws.active_project then
-                return p.path
-            end if
-        end for
-        return ""
+        return studio_ui.focus_dir(app)
     end function
 
     ' Cached on the app, because detection SPAWNS A PROCESS and the panes are

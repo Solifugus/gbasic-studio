@@ -1,0 +1,18 @@
+== launching the old home ==
+diagnostics: workspace:converted drafts:1 conflicts:0
+workspaces: *ws-1 old-home
+ws-1 old-home: tabs=main.bas,beta.bas,README.md active=main.bas
+hidden: 0
+   main.bas caret=4:2 scroll=0 dirty=false text=print "main"\n
+   beta.bas caret=0:0 scroll=0 dirty=false text=print "beta"\n
+   README.md caret=0:0 scroll=0 dirty=true text=# readme, edited and never saved\n
+the old session is kept beside it=true
+== saved, and launched again ==
+diagnostics: workspace:loaded drafts:1 conflicts:0
+workspaces: *ws-1 old-home
+ws-1 old-home: tabs=main.bas,beta.bas,README.md active=main.bas
+hidden: 0
+   main.bas caret=4:2 scroll=0 dirty=false text=print "main"\n
+   beta.bas caret=0:0 scroll=0 dirty=false text=print "beta"\n
+   README.md caret=0:0 scroll=0 dirty=true text=# readme, edited and never saved\n
+the old session is kept beside it=true

@@ -14,7 +14,7 @@ nav rows=6
   [dir]   ▸ src
   [file]     README.md
   [file]     main.bas
-selected=
+selected=ui_adopt_proj
 tabs=0
 -> Open Folder on the folder already open: activated proj-1 ui_adopt_proj
 == activated rather than duplicated ==
@@ -25,7 +25,7 @@ nav rows=6
   [dir]   ▸ src
   [file]     README.md
   [file]     main.bas
-selected=
+selected=ui_adopt_proj
 tabs=0
 -> Open Folder, trailing slash: activated proj-1 ui_adopt_proj
 -> Open Folder, by way of a subdirectory: activated proj-1 ui_adopt_proj
@@ -41,7 +41,7 @@ nav rows=6
   [dir]   ▸ src
   [file]     README.md
   [file]     main.bas
-selected=
+selected=ui_adopt_proj
 tabs=0
 == and what those two SAY, which is the whole point of them ==
 no folder: no folder at /srv/projects/ghost

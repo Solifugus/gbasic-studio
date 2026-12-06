@@ -1,0 +1,24 @@
+== the first workspace opens main.bas ==
+ws-1 ws: tabs=main.bas active=main.bas
+== a second workspace, holding the same folder ==
+ws-2 Second: tabs=(none) active=(none)
+open main.bas: reused, the same buffer=true
+ws-2 Second: tabs=main.bas active=main.bas
+   main.bas caret=1:9 scroll=0 dirty=true text=print "edited in Second"\n
+== back to the first ==
+ws-1 ws: tabs=main.bas active=main.bas
+   main.bas caret=7:3 scroll=5 dirty=true text=print "edited in Second"\n
+== and to the second again ==
+ws-2 Second: tabs=main.bas active=main.bas
+   main.bas caret=1:9 scroll=0 dirty=true text=print "edited in Second"\n
+== saved, and launched again ==
+workspaces: ws-1 ws, *ws-2 Second
+ws-2 Second: tabs=main.bas active=main.bas
+   main.bas caret=1:9 scroll=0 dirty=true text=print "edited in Second"\n
+ws-1 ws: tabs=main.bas active=main.bas
+   main.bas caret=7:3 scroll=5 dirty=true text=print "edited in Second"\n
+== closing the tab in one workspace leaves it open in the other ==
+close in First: closed-here
+ws-1 ws: tabs=(none) active=(none)
+ws-2 Second: tabs=main.bas active=main.bas
+   main.bas caret=1:9 scroll=0 dirty=true text=print "edited in Second"\n

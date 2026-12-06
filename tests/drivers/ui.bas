@@ -301,6 +301,51 @@ function acts(rows, i)
 end function
 
 ' The tab row, by basename, which is what a user reads off it.
+' The active workspace, its tabs and its active tab, path-free.
+function wsline(app)
+  ws = app.model.workspace
+  act_leaf = "(none)"
+  d = studio_docs.active_doc(app.dm)
+  if d != nothing then
+    act_leaf = leafof(d.path)
+  end if
+  print ws.id + " " + ws.name + ": tabs=" + tabnames(app) + " active=" + act_leaf
+end function
+
+'' The launch diagnostics about workspaces and drafts. The rest (viewers)
+' depend on what this machine has installed.
+function diagnosed(app)
+  out = []
+  for each d in app.diagnostics
+    if starts_with(d, "workspace:") or starts_with(d, "drafts:") then
+      out = append(out, d)
+    end if
+  end for
+  return join(out, " ")
+end function
+
+' Every workspace the session holds, in order, the active one marked.
+function wsnames(app)
+  out = []
+  for each w in studio.workspace_list(app)
+    mark = ""
+    if w.active then
+      mark = "*"
+    end if
+    out = append(out, mark + w.id + " " + w.name)
+  end for
+  return join(out, ", ")
+end function
+
+' One document's buffer and place, as the ACTIVE workspace sees it.
+function docline(app, id)
+  d = studio_docs.doc_by_id(app.dm, id)
+  text = replace(d.content, "\n", "\\n")
+  s = leafof(d.path) + " caret=" + d.cursor.line + ":" + d.cursor.column
+  s = s + " scroll=" + d.scroll + " dirty=" + string(studio_docs.is_dirty(d))
+  return s + " text=" + text
+end function
+
 function tabnames(app)
   out = []
   for each t in studio_ui.tab_rows(app)
@@ -490,6 +535,9 @@ program main(args)
     fixture = false
   end if
   if mode = "panes" then
+    fixture = false
+  end if
+  if mode = "wsmigrate" then
     fixture = false
   end if
   if fixture then
@@ -781,11 +829,12 @@ program main(args)
     app = act("New File with a file selected", r)
     show(app)
 
-    ' Switching the active project does NOT clear the browser selection, so the
-    ' selection can point into the tree of the project you just left. A creation
-    ' must still land in the project you are IN — otherwise the file sits in one
-    ' project's folder while the workspace records it as another's.
-    banner("the selection is in project one; the ACTIVE project is two")
+    ' New File follows the SELECTED folder, whichever root it is in -- there is
+    ' no active project to override it (docs/ROADMAP.md, "Replacing the active
+    ' project"). The old hazard, a file in one folder recorded as another
+    ' project's, cannot arise: the document is filed under the root that
+    ' holds its path, looked up from the path itself.
+    banner("the selection is in one root; another root was added after")
     ws2 = app.model.workspace
     ws2 = studio_model.add_project(ws2, "Beta", projdir + "/docs")
     ws2 = studio_model.set_active_project(ws2, "proj-2")
@@ -794,6 +843,7 @@ program main(args)
     r = studio_ui.new_file(app, "")
     app = act("New File", r)
     print "landed under " + studio_ui._leaf(studio_docs._dirname(studio_docs.active_doc(app.dm).path))
+    print "filed under " + studio_docs.active_doc(app.dm).project_id
 
     ' With nothing open there is nowhere to create, and saying so beats writing
     ' a file into whatever directory happened to be current.
@@ -3176,13 +3226,141 @@ program main(args)
     app = act("Close it again", r)
   end if
 
-  ' ---- projtabs: the notebook follows the browser --------------------------
+  ' ---- workspaces: one file in two workspaces -------------------------------
   '
-  ' The browser shows ONE project at a time and the tab row did not, so
-  ' switching projects changed the tree and left you looking at the previous
-  ' project's files with nothing in the tab row saying which project any of
-  ' them came from. Nothing is CLOSED by the filtering -- a hidden document
-  ' keeps its unsaved text and comes straight back.
+  ' Matthew's acceptance test (docs/ROADMAP.md, "Workspaces"): the same file
+  ' open in two workspaces is ONE live buffer, so an unsaved edit made in one
+  ' is there in the other, while each workspace remembers its OWN caret and
+  ' scroll in that file. And all of it survives a save and a second launch.
+  if mode = "workspaces" then
+    main = projdir + "/main.bas"
+
+    banner("the first workspace opens main.bas")
+    o = studio.open_file(app, "proj-1", main)
+    app = o.app
+    id = o.id
+    app = studio.set_document_cursor(app, id, 7, 3)
+    app = studio.set_document_scroll(app, id, 5)
+    wsline(app)
+
+    banner("a second workspace, holding the same folder")
+    app = studio.create_workspace(app, "Second")
+    ws = app.model.workspace
+    ws = studio_model.add_project(ws, "Alpha again", projdir)
+    app = studio.set_workspace(app, ws)
+    wsline(app)
+    o = studio.open_file(app, "proj-1", main)
+    app = o.app
+    print "open main.bas: " + o.status + ", the same buffer=" + string(o.id = id)
+    app = studio.set_document_cursor(app, id, 1, 9)
+    app = studio.set_document_scroll(app, id, 0)
+    app = studio.edit_document(app, id, "print \"edited in Second\"\n")
+    wsline(app)
+    print "   " + docline(app, id)
+
+    banner("back to the first")
+    app = studio.switch_workspace(app, "ws-1")
+    wsline(app)
+    print "   " + docline(app, id)
+
+    banner("and to the second again")
+    app = studio.switch_workspace(app, "ws-2")
+    wsline(app)
+    print "   " + docline(app, id)
+
+    banner("saved, and launched again")
+    saved = studio.persist(app)
+    app = studio.launch(home)
+    print "workspaces: " + wsnames(app)
+    wsline(app)
+    print "   " + docline(app, id)
+    app = studio.switch_workspace(app, "ws-1")
+    wsline(app)
+    print "   " + docline(app, id)
+
+    banner("closing the tab in one workspace leaves it open in the other")
+    c = studio.close_document(app, id, "discard")
+    app = c.app
+    print "close in First: " + c.status
+    wsline(app)
+    app = studio.switch_workspace(app, "ws-2")
+    wsline(app)
+    print "   " + docline(app, id)
+  end if
+
+  ' ---- wsmigrate: a home from before workspaces -----------------------------
+  '
+  ' One workspace in session.json, two projects, three open documents: one
+  ' shown, one HIDDEN by the old active-project filter (it is in the other
+  ' project), and one with an unsaved draft. All three must come back as tabs
+  ' of the first workspace, the draft unsaved, and stay that way across a
+  ' save and a second launch. The old session is kept beside the new one.
+  if mode = "wsmigrate" then
+    other = projdir + "/../ui_wsmigrate_beta"
+    persist.ensure_dir(other)
+    bf{file} = other + "/beta.bas"
+    write(bf, "print \"beta\"\n")
+
+    dm = studio_docs.create()
+    o = studio_docs.open(dm, "proj-1", projdir + "/main.bas")
+    dm = o.dm
+    o = studio_docs.open(dm, "proj-2", other + "/beta.bas")
+    dm = o.dm
+    o = studio_docs.open(dm, "proj-1", projdir + "/README.md")
+    dm = o.dm
+    dm = studio_docs.set_cursor(dm, "doc-1", 4, 2)
+    dm = studio_docs.edit(dm, "doc-3", "# readme, edited and never saved\n")
+    dm = studio_docs.set_active(dm, "doc-1")
+    idx = studio_drafts.capture(home, dm)
+
+    old_ws = {
+      schema_version: 1, id: "ws-1", name: "old-home", next_seq: 3,
+      active_project: "proj-1",
+      projects: [ { id: "proj-1", name: "Alpha", path: projdir },
+                  { id: "proj-2", name: "Beta", path: other } ],
+      nav: { selected_path: "", expanded: [] },
+      docs: studio_docs.to_meta(dm)
+    }
+    old_session = {
+      schema_version: 1, workspace: old_ws, active_workspace: "ws-1", next_ws: 2,
+      window: studio_model.default_window(), panes: studio_model.default_panes(),
+      recent_files: []
+    }
+    persist.write_atomic(home + "/session.json", old_session)
+
+    banner("launching the old home")
+    app = studio.launch(home)
+    print "diagnostics: " + diagnosed(app)
+    print "workspaces: " + wsnames(app)
+    wsline(app)
+    print "hidden: " + studio_ui.hidden_docs(app)
+    for each t in studio_ui.tab_rows(app)
+      print "   " + docline(app, t.doc_id)
+    end for
+    kept{file} = home + "/session-v1.json"
+    print "the old session is kept beside it=" + string(exists(kept))
+
+    banner("saved, and launched again")
+    saved = studio.persist(app)
+    app = studio.launch(home)
+    print "diagnostics: " + diagnosed(app)
+    print "workspaces: " + wsnames(app)
+    wsline(app)
+    print "hidden: " + studio_ui.hidden_docs(app)
+    for each t in studio_ui.tab_rows(app)
+      print "   " + docline(app, t.doc_id)
+    end for
+    print "the old session is kept beside it=" + string(exists(kept))
+  end if
+
+  ' ---- projtabs: tabs belong to the WORKSPACE, not to a project -----------
+  '
+  ' This case used to hold the opposite: the notebook followed the browser,
+  ' and clicking one project hid the other's tabs. A workspace now holds its
+  ' tabs itself (docs/ROADMAP.md, "Workspaces"), so clicking a root changes
+  ' which tree is shown and NOTHING about the tabs -- and no document is
+  ' hidden, so none needs counting. (Tabs hidden by another WORKSPACE are
+  ' `ui_workspaces`'s.)
   if mode = "projtabs" then
     other = projdir + "/../ui_projtabs_beta"
     persist.ensure_dir(other)
@@ -3203,7 +3381,7 @@ program main(args)
     print "active:         " + leafof(studio_docs.active_doc(app.dm).path)
     print "hidden:         " + studio_ui.hidden_docs(app)
 
-    banner("back to the first project")
+    banner("clicking the first root")
     rows = studio_ui.nav_rows(app)
     r = studio_ui.activate_row(app, rows, row_index(rows, "project", "Alpha"))
     app = act("click Alpha", r)
@@ -3212,7 +3390,7 @@ program main(args)
     print "active:         " + leafof(studio_docs.active_doc(app.dm).path)
     print "hidden:         " + studio_ui.hidden_docs(app)
 
-    banner("a hidden document keeps its unsaved text")
+    banner("switching roots leaves every tab and its unsaved text")
     id = studio_docs.active_doc(app.dm).id
     app = studio.edit_document(app, id, "print \"edited in Alpha\"\n")
     print "Alpha's file is dirty=" + studio_docs.is_dirty(studio_docs.active_doc(app.dm))
@@ -3227,7 +3405,7 @@ program main(args)
     print "back: tabs shown=" + tabnames(app) + " still dirty=" + studio_docs.is_dirty(back)
     print "text=" + back.content
 
-    banner("a file opened under NO project is always shown")
+    banner("a file opened under NO project is a tab too")
     loose = projdir + "/../ui_projtabs_loose.bas"
     lf{file} = loose
     write(lf, "print \"loose\"\n")
