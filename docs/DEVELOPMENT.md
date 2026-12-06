@@ -939,6 +939,16 @@ so there is no way to ask "do I have it?" without crashing — you cannot probe
 for the prober. A build that is too old fails loudly at the first git
 detection rather than degrading.
 
+**Studio speaks gBASIC 1.0's names (2026-12-06).** The 1.0 sweep renamed
+about ninety call sites here -- the caret and selection as `"caret"` and
+`"selection"` properties, one `ui.event()` for every event verb, `timer.stop`,
+`to_epoch(now())`, `file_modified`, `delete_tree`, `process.run`'s `ok`, and
+pg's `username:` in the program a `.sql` cell becomes (the project file still
+says `user`). Every old name is refused by gBASIC naming the new, so a gBASIC
+from before the sweep cannot run Studio's window; the launcher asks for the
+caret property at start and refuses one that lacks it. gBASIC's `--check`
+found the builtin renames and none of the module verbs, so both were used.
+
 ## License
 
 gBASIC Studio is **[Apache-2.0](LICENSE)**, throughout. One licence, no

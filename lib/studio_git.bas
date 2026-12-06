@@ -100,7 +100,7 @@ library studio_git
             return { ok: false, code: -1, out: r.stdout, err: r.stderr,
                      why: "git " + args[0] + " did not answer within " + studio_git.timeout_s() + "s" }
         end if
-        if not r.success then
+        if not r.ok then
             return { ok: false, code: r.exit_code, out: r.stdout, err: r.stderr,
                      why: studio_git._first_line(r.stderr) }
         end if

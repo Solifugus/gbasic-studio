@@ -60,6 +60,6 @@ program main(args)
     z = show(h, "capture", { part: "nosuch" }, args[1])
     z = show(h, "delete_path", {}, args[1])
     z = show(h, "no_such_tool", {}, args[1])
-    z = mcp.disconnect(h)
+    z = mcp.close(h)
     print "disconnected"
 end program

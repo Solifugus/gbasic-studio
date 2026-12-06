@@ -67,14 +67,16 @@ function too_old()
     end if
     on error stop
     if not ui_new_enough() then
-        return "this gBASIC (" + have + ") lacks what Studio's window uses (tone: on ui.blocks, radio choices, edit events); gBASIC Studio " + studio_model.studio_version() + " needs a newer gBASIC"
+        return "this gBASIC (" + have + ") lacks what Studio's window uses (tone: on ui.blocks, radio choices, edit events, the caret as a property); gBASIC Studio " + studio_model.studio_version() + " needs a newer gBASIC"
     end if
     return ""
 end function
 
 ' Does this gBASIC's window have what Studio's uses: ui.blocks' `tone:`
-' (2026-11-30), a choice drawn as radios (db1a7e00) and an editor's edit
-' events (cbf06535)? A window is the only place that can be asked -- a
+' (2026-11-30), a choice drawn as radios (db1a7e00), an editor's edit
+' events (cbf06535) and the caret read as a PROPERTY (gBASIC 1.0, where it
+' was a verb: a pre-1.0 build would refuse every ui.event() and caret call
+' at run time, so this asks first)? A window is the only place that can be asked -- a
 ' window that is not open answers "not open" before it looks at a block --
 ' so a tiny program opens one OFFSCREEN, in a child, and says. Nothing
 ' reaches the screen. An older gBASIC refuses the window's options at open,
@@ -90,11 +92,20 @@ function ui_new_enough()
              "    w = { kind: \"window\", name: \"p\", options: { title: \"p\" }, items: [{ kind: \"part\", word: \"source\", name: \"e\", options: { edits: true } }, { kind: \"part\", word: \"choice\", name: \"c\", options: { radios: true } }] }",
              "    z = ui.open(w)",
              "    on error goto next",
+             "    bad = false",
              "    z = ui.blocks(w, \"e\", [{ id: \"p\", line: 1, kind: \"text\", content: \"\", tone: \"output\" }])",
-             "    if not error then",
-             "        z = ui.edits(w, \"e\")",
-             "    end if",
              "    if error then",
+             "        bad = true",
+             "    end if",
+             "    z = ui.edits(w, \"e\")",
+             "    if error then",
+             "        bad = true",
+             "    end if",
+             "    z = ui.read(w, \"e\", \"caret\")",
+             "    if error then",
+             "        bad = true",
+             "    end if",
+             "    if bad then",
              "        print \"no-tone\"",
              "    else",
              "        print \"tone-ok\"",
@@ -163,7 +174,7 @@ function prepared(user)
         p = studio_launch.with_figure(p, studio_paths.from_os(string(t)), inp)
         s = stray_font(p)
         if s != "" then
-            z = remove_tree(t)
+            z = delete_tree(t)
             p.refuse = "shoot: the pinned fonts did not take (fontconfig also sees " + s + "); is " + conf + " valid XML?"
             p.status = 2
             return p
@@ -199,7 +210,7 @@ function run_plan(p)
     s = process.wait(h)
     if p.cleanup then
         fr{dir} = p.figure_root
-        z = remove_tree(fr)
+        z = delete_tree(fr)
     end if
     if s.signal != 0 then
         exit(128 + s.signal)

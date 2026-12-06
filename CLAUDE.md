@@ -554,6 +554,67 @@ it before its window was built (`docs/whisker_readiness.md`).
   nothing: gBASIC made `ui.theme("")` every backend's before the tag, at
   Studio's ask.
 
+### gBASIC 1.0's RENAMES, adopted (2026-12-06)
+
+gBASIC's 1.0 sweep (its `docs/compatibility_1_0.md` §5.2, `CHANGELOG.md`
+"Unreleased") renamed or removed names before the release, each old name
+REFUSED naming the new, nothing deprecated. Studio moved the same day, in one
+commit, against gBASIC `2c7b74a6` (the installed `df7ff237` has them all);
+both suites pass on both. The floor in `min_gbasic()` is still `0.12.0`,
+because gBASIC HEAD still ANSWERS `0.12.0` -- the launcher's window probe
+asks for the caret as a property instead (below), which no pre-1.0 build has.
+
+- **What moved, and how many**: `ui.caret`/`ui.caret_to`/`ui.selection`/
+  `ui.select_text` → the `"caret"` and `"selection"` PROPERTIES through
+  `ui.read`/`ui.set` (59 calls, `app/studio.bas`, rewritten by a script that
+  split arguments on balanced parentheses, so `max([doc.cursor.line, 1])`
+  stayed one argument); `ui.wheel()`, `ui.which_tab()`, `ui.gutter_click()`,
+  `ui.block_event()` → ONE `ui.event()` (4 handlers); `timer.cancel` →
+  `timer.stop` (4); `epoch()` → `to_epoch(now())` (9, whole seconds still);
+  `file_mtime` → `file_modified` (2, a datetime now; `number()` of it is the
+  epoch); `remove_tree` → `delete_tree` (2) and `remove_dir` → `delete` (1);
+  `mcp.disconnect` → `mcp.close` (1); `process.run`'s and `process.poll`'s
+  `.success` → `.ok` (5 -- Studio's own `session.success` is Studio's record
+  and stays); pg's connect record says `username:` where it said `user:`.
+- **`ui.event()` is always a record, every field present**, `unknown` where
+  another kind carries it -- so the gutter handler asks `is_unknown(c.line)`
+  where it asked `is_unknown(c)`, and the tab menu reads `ui.event().tab`
+  (a right-click on a tab widget's PAGE is kind `"none"`, `tab` unknown, the
+  same `nothing` return as before).
+- **`.gstudio.json` KEEPS `user`**, as it always has: a file a person edits
+  and commits does not change its spelling because a module did. `studio_sql.
+  _target` maps it to `username:` in the program it generates (`sql_gen` and
+  `ui_sqlcred` moved by exactly those three lines, a deliberate rebaseline).
+- **`gbasic --check` SAW 14 OF THE ~90 SITES**, by design: it resolves
+  BUILTIN calls (`epoch`, `file_mtime`, `remove_dir`, `remove_tree`) and
+  leaves native module verbs alone, so the `ui.` verbs, `timer.cancel`,
+  `mcp.disconnect`, the `.success` field and pg's `user:` were invisible to
+  it and found by grep against the ledger's list. Run `--check` first, then
+  the ledger; one is not the other. (Logged in gBASIC's DOGFOOD.)
+- **The launcher's window probe (`ui_new_enough`) reads the caret property**,
+  so a pre-1.0 gBASIC, which would otherwise refuse `ui.event()` at the first
+  wheel or tab menu, is refused at launch by name. Its chain was ALSO wrong
+  before: `if not error then` CLAIMS a pending error (bare `error` yields it
+  once), so a `tone:` refusal was swallowed by the guard that skipped `edits`
+  and the `if error then` after it saw nothing -- an old gBASIC answered
+  `tone-ok`. Each step now sets a `bad` flag. Measured both ways on the
+  pinned build: as written `tone-ok`, with the property misspelt `no-tone`.
+- **`input()` answers `nothing` at the end of input** (1.0): the measured
+  export's `asks.bas` fixture prints `got [nothing]` under `input: ""` and
+  `got [x]` with a line, so `measured-reads-input` is still detected, and no
+  golden held the text.
+- Checked and NOT affected: `list_files`, `lines(f)`/`bytes(f)`/`chars(f)`,
+  `type()` of a `{dir}`, `show:`/`edit:` as part options, `bytes_*`,
+  `rsa_generate`, `vector_bytes`, `headers_named`, ldap's `ca_file` -- no
+  use in Studio; `sleep`/`timer.every` take a number still; `mcp.close` only
+  closes the child's stdin, which is how Studio's MCP mode already ends.
+- **THE SUITE'S FIRST RUN RELABELLED THE PINNED BINARY.** `run_studio.sh`
+  rebuilds a `GBASIC` that points into a source tree, and the archive has no
+  git, so the second run's `--version` read a bare `0.12.0` -- the exact
+  failure this file's pinning recipe warns about. The source was the same
+  archive, so the result stands, but export `GBASIC_REVISION` to the suite
+  too when pinning.
+
 ### The Qt window (STU-22)
 
 **gBASIC grew a Qt GUI system and Studio moved to it; GTK was removed on

@@ -183,7 +183,7 @@ library studio_session
             vars_before_raw: "",
             vars_before_status: "none",
             vars_before: [],
-            ' STU-5A timing. The runtime's clock is whole seconds (`epoch()`), so a
+            ' STU-5A timing. The runtime's clock is whole seconds (`to_epoch(now())`), so a
             ' run shorter than a second records a duration of 0 -- reported as it is
             ' rather than dressed up with a millisecond figure the platform cannot
             ' actually measure. `clock_fixed` is the test seam that keeps goldens
@@ -216,7 +216,7 @@ library studio_session
         if session.clock_fixed != 0 then
             return session.clock_fixed
         end if
-        return epoch()
+        return to_epoch(now())
     end function
 
     ' ---- refusal -----------------------------------------------------------
@@ -320,7 +320,7 @@ library studio_session
         end if
         a = floor(random() * 1000000000)
         b = floor(random() * 1000000000)
-        return "@@gbstudio-" + epoch() + "-" + session.run_seq + "-" + a + "-" + b + "@@"
+        return "@@gbstudio-" + to_epoch(now()) + "-" + session.run_seq + "-" + a + "-" + b + "@@"
     end function
 
     ' The marker that separates the variable dump from the program's own output.
@@ -333,7 +333,7 @@ library studio_session
         end if
         a = floor(random() * 1000000000)
         b = floor(random() * 1000000000)
-        return "@@gbstudiovars-" + epoch() + "-" + session.run_seq + "-" + a + "-" + b + "@@"
+        return "@@gbstudiovars-" + to_epoch(now()) + "-" + session.run_seq + "-" + a + "-" + b + "@@"
     end function
 
     ' The before-scope's marker. Distinct from the after-scope's for the same
@@ -345,7 +345,7 @@ library studio_session
         end if
         a = floor(random() * 1000000000)
         b = floor(random() * 1000000000)
-        return "@@gbstudiopre-" + epoch() + "-" + session.run_seq + "-" + a + "-" + b + "@@"
+        return "@@gbstudiopre-" + to_epoch(now()) + "-" + session.run_seq + "-" + a + "-" + b + "@@"
     end function
 
     ' The name prefix the epilogue's own working variables carry, so it can leave
@@ -1473,7 +1473,7 @@ library studio_session
         session = studio_session._absorb(session, c.stdout, c.stderr)
         session.exit_code = s.exit_code
         session.signal = s.signal
-        session.success = s.success
+        session.success = s.ok
         session.finished_epoch = studio_session._now(session)
         process.release(session.handle)
         session.handle = nothing
@@ -2017,7 +2017,7 @@ library studio_session
         session = studio_session._absorb(session, c.stdout, c.stderr)
         session.exit_code = s.exit_code
         session.signal = s.signal
-        session.success = s.success
+        session.success = s.ok
         session.finished_epoch = studio_session._now(session)
         process.release(session.handle)
         session.handle = nothing
