@@ -84,8 +84,12 @@ function qt_redraw_saying(notice)
     if kind != "save" then
         G.armed_save = ""
     end if
+    if kind != "workspace" then
+        G.armed_ws = ""
+    end if
     nav = studio_ui.nav_rows(G.app)
     G.app = studio_view_qt.render(G.win, G.app, notice)
+    G.mirrors = qt_live_mirrors()
     if studio_ui.clears_name(G.last_action) then
         z = ui.write(G.win, studio_shell_qt.part_name_field(), "")
     end if
@@ -127,6 +131,9 @@ function qt_redraw_selection()
     end if
     if kind != "save" then
         G.armed_save = ""
+    end if
+    if kind != "workspace" then
+        G.armed_ws = ""
     end if
     G.app = studio_view_qt.render_run(G.win, G.app)
     ' The NOTICE when the last outcome has one, and otherwise what the model
@@ -343,6 +350,14 @@ function on_qt_ctx_project_file()
         qt_note("file_created", res.detail, "")
     end if
     return qt_took(res)
+end function
+
+function on_qt_ctx_remove_file()
+    r = qt_ctx_row()
+    if r = nothing then
+        return nothing
+    end if
+    return qt_took(studio_ui.remove_loose_file(G.app, r.path))
 end function
 
 function on_qt_ctx_close_project()
@@ -3034,6 +3049,94 @@ function on_qt_open_folder()
     return qt_took(r)
 end function
 
+' ---- workspaces ------------------------------------------------------------
+'
+' A SWITCH IS ALSO A CARET PUSH. A file open in both workspaces keeps ONE
+' editor across the switch (its page is named after the document), so the
+' widget still has the caret of the workspace just left; each tab's editor is
+' given the caret the arriving workspace remembers, or the caret poll would
+' read the old one straight back into the model. The text and caret are
+' synced first, so the workspace being left keeps where you were.
+function qt_ws_leave()
+    G.app = qt_sync_buffer(G.app)
+    G.app = qt_sync_caret(G.app)
+    return nothing
+end function
+
+function qt_ws_arrive(r)
+    z = qt_took(r)
+    if r.action = "workspace-switched" or r.action = "workspace-created" or r.action = "workspace-removed" then
+        for each t in studio_ui.tab_rows(G.app)
+            d = studio_docs.doc_by_id(G.app.dm, t.doc_id)
+            ' A line past the end (the file shrank) is refused by `ui.set`;
+            ' the editor then keeps its own.
+            if d.cursor.line <= count(split(d.content, chr(10))) then
+                z = ui.set(G.win, studio_shell_qt.part_editor(d.id), "caret", { line: max([d.cursor.line, 1]), column: max([d.cursor.column, 1]) })
+            end if
+        end for
+    end if
+    return nothing
+end function
+
+' THE PICKER: our own `ui.options` and `ui.write` echo back as `changed`, so
+' a redraw's writes are ignored, as the tree's selection is.
+function on_qt_ws_pick()
+    if G.redrawing then
+        return nothing
+    end if
+    at = ui.read(G.win, studio_shell_qt.part_ws_pick(), "index")
+    if is_unknown(at) then
+        return nothing
+    end if
+    z = qt_ws_leave()
+    return qt_ws_arrive(studio_ui.switch_workspace_at(G.app, at))
+end function
+
+function on_qt_new_workspace()
+    z = qt_ws_leave()
+    return qt_ws_arrive(studio_ui.new_workspace(G.app, qt_typed_name()))
+end function
+
+function on_qt_rename_workspace()
+    return qt_took(studio_ui.rename_workspace(G.app, qt_typed_name()))
+end function
+
+' The picker focused and its list opened, for the keyboard: the arrows move
+' through it, Return switches, Escape leaves it.
+function on_qt_switch_workspace()
+    pick = studio_shell_qt.part_ws_pick()
+    z = ui.invoke(G.win, pick, "focus")
+    G.ws_list_opened = ui.key(G.win, pick, "F4")
+    return nothing
+end function
+
+function on_qt_remove_workspace()
+    z = qt_ws_leave()
+    r = studio_ui.remove_workspace(G.app, G.armed_ws)
+    G.armed_ws = r.armed
+    return qt_ws_arrive(r)
+end function
+
+function on_qt_kept_drafts()
+    return qt_took(studio_ui.show_kept_drafts(G.app))
+end function
+
+' ADD FILE: a single file beside the roots, chosen like a folder is.
+function on_qt_add_file()
+    path = qt_typed_name()
+    if studio_ui.ui_can(G.app, "file_dialogs") then
+        start = studio_ui.folder_start(G.app, "")
+        chosen = ui.choose_file(G.win, { title: "Add File", folder: start })
+        if is_unknown(chosen) then
+            G.last_action = "file-cancelled"
+            G.last_detail = ""
+            return qt_redraw()
+        end if
+        path = studio_paths.from_os(chosen)
+    end if
+    return qt_took(studio_ui.add_loose_file(G.app, path))
+end function
+
 function on_qt_project_file()
     r = studio_ui.add_project_file(G.app, "")
     if r.action = "created" then
@@ -3343,6 +3446,13 @@ function qt_wire(win)
     ' silently ignores `activate()`, which cost STU-16 two rounds.
     win = qt_on(win, qt_item("new-project"), "pressed", on_qt_new_project)
     win = qt_on(win, qt_item("open-folder"), "pressed", on_qt_open_folder)
+    win = qt_on(win, qt_item("add-file"), "pressed", on_qt_add_file)
+    win = qt_on(win, qt_item("new-workspace"), "pressed", on_qt_new_workspace)
+    win = qt_on(win, qt_item("rename-workspace"), "pressed", on_qt_rename_workspace)
+    win = qt_on(win, qt_item("switch-workspace"), "pressed", on_qt_switch_workspace)
+    win = qt_on(win, qt_item("remove-workspace"), "pressed", on_qt_remove_workspace)
+    win = qt_on(win, qt_item("kept-drafts"), "pressed", on_qt_kept_drafts)
+    win = qt_on(win, studio_shell_qt.part_ws_pick(), "changed", on_qt_ws_pick)
     win = qt_on(win, qt_item("open-samples"), "pressed", on_qt_open_samples)
     win = qt_on(win, qt_item("project-file"), "pressed", on_qt_project_file)
     win = qt_on(win, qt_item("close-project"), "pressed", on_qt_close_project)
@@ -3394,6 +3504,7 @@ function qt_wire(win)
     win = qt_on(win, qt_ctx("delete"), "pressed", on_qt_ctx_delete)
     win = qt_on(win, qt_ctx("project-file"), "pressed", on_qt_ctx_project_file)
     win = qt_on(win, qt_ctx("close-project"), "pressed", on_qt_ctx_close_project)
+    win = qt_on(win, qt_ctx("remove-file"), "pressed", on_qt_ctx_remove_file)
     return win
 end function
 
@@ -3517,7 +3628,8 @@ program main(args)
           ' The three pending confirmations, keyed to the THING rather than to a
           ' flag: moving the selection between two clicks re-arms on the new row
           ' instead of deleting it.
-          armed_path: "", armed_doc: "", armed_save: "",
+          armed_path: "", armed_doc: "", armed_save: "", armed_ws: "", ws_list_opened: false,
+          list_in: 0,
           ' Set across every render, because our own writes echo back as
           ' signals -- see `qt_redraw_saying`.
           redrawing: false,
@@ -4009,6 +4121,18 @@ program main(args)
             if args[5] = "schema" then
                 z = ui.invoke(win, "schema_btn", "press")
             end if
+            ' The workspace picker with more workspaces than its list shows
+            ' at once, opened -- the samples' workspace in front.
+            if args[5] = "workspaces" then
+                z = ui.write(win, studio_shell_qt.part_name_field(), "")
+                i = 0
+                while i < 40
+                    z = ui.invoke(win, qt_item("new-workspace"), "press")
+                    i = i + 1
+                end while
+                z = ui.write(win, studio_shell_qt.part_ws_pick(), studio_ui.workspace_names(G.app)[0])
+                G.list_in = 16
+            end if
         end if
         G.polling = false
         ' WITH GBASIC_STUDIO_SHOT=<dir>, the window is CAPTURED and closed
@@ -4269,6 +4393,79 @@ program main(args)
         return nothing
     end if
 
+    if mode = "wspick" then
+        ' THE WORKSPACE PICKER, in a real window (docs/ROADMAP.md, "Workspaces").
+        ' One file open in two workspaces: the same unsaved text in both, and
+        ' each workspace's own caret pushed back into the ONE editor the two
+        ' share -- read back off the widget, not the model. Then the picker
+        ' driven by keys, with more workspaces than its list shows at once.
+        a = studio_ui.adopt_folder(G.app, args[2])
+        G.app = a.app
+        z = qt_redraw()
+        pick = studio_shell_qt.part_ws_pick()
+        z = ui.click(win, studio_shell_qt.part_browser(), qt_row_of("file", "main.bas"))
+        doc = studio_docs.active_doc(G.app.dm)
+        ed = studio_shell_qt.part_editor(doc.id)
+        z = ui.set(win, ed, "caret", { line: 1, column: 5 })
+        G.app = qt_sync_caret(G.app)
+        print "-- the first workspace --"
+        print "  picker: " + ui.read(win, pick) + " (" + string(ui.read(win, pick, "index")) + ")"
+        print "  caret: " + qt_caret_text(win, ed)
+        z = ui.replace_text(win, ed, { line: 1, column: 1, line2: 1, column2: 6, text: "PRINT" })
+        G.app = qt_sync_buffer(G.app)
+        print "  typed here, unsaved: " + qt_first_line(win, ed)
+        print "New Workspace, named Second, holding the same folder"
+        z = ui.write(win, studio_shell_qt.part_name_field(), "Second")
+        z = ui.invoke(win, qt_item("new-workspace"), "press")
+        print "  action=" + G.last_action + ", picker: " + ui.read(win, pick) + " (" + string(ui.read(win, pick, "index")) + "), tabs: " + string(ui.tabs(win, studio_shell_qt.part_tabs()))
+        a = studio_ui.adopt_folder(G.app, args[2])
+        G.app = a.app
+        z = qt_redraw()
+        z = ui.click(win, studio_shell_qt.part_browser(), qt_row_of("file", "main.bas"))
+        print "  main.bas opened here too, the same editor: " + string(studio_docs.active_doc(G.app.dm).id = doc.id)
+        z = ui.replace_text(win, ed, { line: 1, column: 1, line2: 1, column2: 6, text: "show" })
+        z = ui.set(win, ed, "caret", { line: 1, column: 2 })
+        G.app = qt_sync_buffer(G.app)
+        G.app = qt_sync_caret(G.app)
+        ' The editor was DELETED when Second (no tabs) came in front and built
+        ' again under the same name when main.bas opened there. Its edit log
+        ' starts again with it; a mirror kept from the old widget had the new
+        ' log applied to the old text, and the model got a doubled line.
+        print "  the model holds exactly the editor's text=" + string(studio_docs.doc_by_id(G.app.dm, doc.id).content = ui.read(win, ed, "text"))
+        print "  edited here: " + qt_first_line(win, ed) + ", caret " + qt_caret_text(win, ed)
+        print "the picker, set to the first workspace"
+        z = ui.write(win, pick, "workspace")
+        print "  action=" + G.last_action + ", in front: " + G.app.model.workspace.name
+        print "  the editor: " + qt_first_line(win, ed) + ", caret " + qt_caret_text(win, ed) + ", unsaved=" + string(studio_docs.is_dirty(studio_docs.doc_by_id(G.app.dm, doc.id)))
+        print "the Down arrow on the picker"
+        took = ui.key(win, pick, "Down")
+        print "  took=" + string(took) + ", in front: " + G.app.model.workspace.name
+        print "  the editor: " + qt_first_line(win, ed) + ", caret " + qt_caret_text(win, ed)
+        print "forty more workspaces"
+        z = ui.write(win, studio_shell_qt.part_name_field(), "")
+        i = 0
+        while i < 40
+            z = ui.invoke(win, qt_item("new-workspace"), "press")
+            i = i + 1
+        end while
+        print "  in front: " + G.app.model.workspace.name + ", the picker at " + string(ui.read(win, pick, "index")) + " of " + string(count(studio_ui.workspace_names(G.app)))
+        print "Switch Workspace… by its key, then Home, End and Up on the picker"
+        took = ui.key(win, studio_shell_qt.part_browser(), "Ctrl+Alt+W")
+        print "  the key took=" + string(took) + ", the list opened=" + string(G.ws_list_opened)
+        took = ui.key(win, pick, "Escape")
+        for each k in ["Home", "End", "Up"]
+            took = ui.key(win, pick, k)
+            print "  " + padto_qt(k, 5) + "took=" + string(took) + ", in front: " + G.app.model.workspace.name
+        end for
+        print "Remove Workspace, twice"
+        z = ui.invoke(win, qt_item("remove-workspace"), "press")
+        print "  " + G.last_action + " -- " + studio_ui.action_notice(G.last_action, G.last_detail)
+        z = ui.invoke(win, qt_item("remove-workspace"), "press")
+        print "  " + G.last_action + ", in front: " + G.app.model.workspace.name + ", the picker: " + ui.read(win, pick) + " of " + string(count(studio_ui.workspace_names(G.app)))
+        z = ui.close(win)
+        return nothing
+    end if
+
     if mode = "ctx" then
         ' THE BROWSER'S MENU ON ITS PROJECT AND FILE ROWS, and the header acts
         ' it shares -- the retired `ui_gui_ctx` and the rest of `ui_gui_name`
@@ -4283,7 +4480,7 @@ program main(args)
         G.app = studio_view_qt.render(win, G.app, "")
         print "-- two projects, alpha active --"
         print qt_indent(join(qt_nav_cells(win), chr(10)))
-        expanded_before = join(G.app.model.workspace.nav.expanded, "|")
+        expanded_before = join(G.app.model.workspace.nav.expanded, "|") + "/" + join(G.app.model.workspace.nav.open_roots, "|")
         print "Add project file, from the menu on BETA's row"
         z = ui.right_click(win, studio_shell_qt.part_browser(), qt_row_of("project", "beta"))
         z = ui.invoke(win, studio_shell_qt.part_nav_menu(), "hide")
@@ -4291,7 +4488,7 @@ program main(args)
         print "  action=" + G.last_action
         bf{file} = args[3] + "/.gstudio.json"
         print "  beta got the file=" + string(exists(bf))
-        print "  no root was opened or closed by it=" + string(join(G.app.model.workspace.nav.expanded, "|") = expanded_before)
+        print "  no root was opened or closed by it=" + string(join(G.app.model.workspace.nav.expanded, "|") + "/" + join(G.app.model.workspace.nav.open_roots, "|") = expanded_before)
         print "Delete, from the menu on main.bas -- it ARMS, as the header's does"
         z = ui.right_click(win, studio_shell_qt.part_browser(), qt_row_of("file", "main.bas"))
         z = ui.invoke(win, studio_shell_qt.part_nav_menu(), "hide")
@@ -4791,14 +4988,14 @@ program main(args)
         end watch
         print "-- a cold home --"
         print qt_indent(join(qt_nav_cells(win), chr(10)))
-        print "Open Folder… with the folder's path typed: the chooser starts there, and is answered with it"
+        print "Add Folder… with the folder's path typed: the chooser starts there, and is answered with it"
         z = ui.write(win, studio_shell_qt.part_name_field(), args[3])
         G.answer = args[3]
         z = ui.invoke(win, qt_item("open-folder"), "press")
         print "  the chooser: " + qt_dialog_said(args[3])
         print "  action=" + G.last_action + ", the field is now [" + ui.read(win, studio_shell_qt.part_name_field(), "text") + "]"
         print qt_indent(join(qt_nav_cells(win), chr(10)))
-        print "Open Folder… again, answered with the same folder"
+        print "Add Folder… again, answered with the same folder"
         z = ui.write(win, studio_shell_qt.part_name_field(), "")
         G.dialog_seen = nothing
         z = ui.invoke(win, qt_item("open-folder"), "press")
@@ -4813,13 +5010,30 @@ program main(args)
         print "Project File again"
         z = ui.invoke(win, qt_item("project-file"), "press")
         print "  action=" + G.last_action
-        print "Open Folder… cancelled"
+        print "Add Folder… cancelled"
         z = ui.write(win, studio_shell_qt.part_name_field(), args[3] + "/nowhere")
         G.answer = ""
         G.dialog_seen = nothing
         z = ui.invoke(win, qt_item("open-folder"), "press")
         print "  a typed path that is not a folder is no start; the chooser: " + qt_dialog_said(args[3])
         print "  action=" + G.last_action + " -- " + studio_ui.action_notice(G.last_action, G.last_detail)
+        print "Add File…, answered with a file outside every folder"
+        loose = args[3] + "/../qtview_open_loose.txt"
+        lf{file} = loose
+        write(lf, "a loose note" + chr(10))
+        z = ui.write(win, studio_shell_qt.part_name_field(), "")
+        G.answer = loose
+        G.dialog_seen = nothing
+        z = ui.invoke(win, qt_item("add-file"), "press")
+        print "  the chooser: " + qt_dialog_said(args[3])
+        print "  action=" + G.last_action + ", tabs: " + string(ui.tabs(win, studio_shell_qt.part_tabs()))
+        print qt_indent(join(qt_nav_cells(win), chr(10)))
+        print "Remove from workspace, from the loose file's own menu"
+        z = ui.right_click(win, studio_shell_qt.part_browser(), qt_row_of("file", "qtview_open_loose.txt"))
+        z = ui.invoke(win, studio_shell_qt.part_nav_menu(), "hide")
+        z = ui.invoke(win, qt_ctx("remove-file"), "press")
+        print "  action=" + G.last_action + ", the file is still there: " + string(exists(lf)) + ", tabs: " + string(ui.tabs(win, studio_shell_qt.part_tabs()))
+        print qt_indent(join(qt_nav_cells(win), chr(10)))
         x = timer.stop(answering)
 
         ' A LEFT CLICK ON A ROW, for real (`ui.click`, a press and a release
@@ -5852,6 +6066,15 @@ program main(args)
                 ' stops the poller doing work between runs.
                 ' The console's height cap is lifted on the first tick, once Qt
                 ' has laid the window out with it -- see `qt_first_layout`.
+                ' A list asked to open once the window is on screen (the
+                ' showcase's `workspaces`): opened before the loop runs, Qt
+                ' closes it again before it is ever drawn (measured).
+                if G.list_in > 0 then
+                    G.list_in = G.list_in - 1
+                    if G.list_in = 0 then
+                        z = on_qt_switch_workspace()
+                    end if
+                end if
                 if G.console_capped > 0 then
                     G.console_capped = G.console_capped - 1
                     if G.console_capped = 0 then
@@ -6149,6 +6372,25 @@ end function
 ' edits were lost, when an edit does not fit the mirror (`removed` is not
 ' what it holds there, or its line is too far to walk to), and by the
 ' safety net (`force`). `G.edit_applies` counts the reads avoided.
+'' THE MIRRORS OF EDITORS STILL IN THE NOTEBOOK, after a redraw. A page the
+' reconcile deleted takes its editor and its edit log with it; if the same
+' document's page is built again later -- switching to a workspace without
+' it and back does exactly that -- it has the SAME name and a NEW log, and a
+' mirror kept from the old widget would have the new log applied to the old
+' text (measured: the model gained a doubled line, which Save would write).
+' Dropped, the new editor starts from one whole read.
+function qt_live_mirrors()
+    keep = {}
+    theme = studio_style.qt_source_theme(G.app.model.settings.theme)
+    for each t in studio_ui.tab_rows(G.app)
+        key = studio_shell_qt.part_page_for(t.doc_id, theme)
+        if has(G.mirrors, key) then
+            keep[key] = G.mirrors[key]
+        end if
+    end for
+    return keep
+end function
+
 function qt_editor_now(app, doc, force)
     part = studio_shell_qt.part_editor(doc.id)
     key = studio_shell_qt.part_page_for(doc.id, studio_style.qt_source_theme(app.model.settings.theme))
@@ -6214,6 +6456,17 @@ function qt_branch_cells(win)
         i = i + 1
     end for
     return out
+end function
+
+' An editor's caret as line:column, read off the widget.
+function qt_caret_text(win, ed)
+    c = ui.read(win, ed, "caret")
+    return string(c.line) + ":" + string(c.column)
+end function
+
+' An editor's first line, read off the widget.
+function qt_first_line(win, ed)
+    return split(ui.read(win, ed, "text"), chr(10))[0]
 end function
 
 function padto_qt(text, width)

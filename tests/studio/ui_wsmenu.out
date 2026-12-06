@@ -1,0 +1,54 @@
+== New Workspace, Rename Workspace ==
+-> New Workspace, nothing typed: workspace-created Workspace 2
+   new workspace: Workspace 2
+-> New Workspace called ws: workspace-exists ws
+   a workspace called ws already exists
+-> Rename, nothing typed: no-workspace-name
+-> Rename to a taken name: workspace-exists ws
+-> Rename to Research: workspace-renamed Research
+picker: ws | Research  at 1
+== Research opens main.bas too, and a file only it has ==
+ws-2 Research: tabs=main.bas,README.md active=README.md
+== switching by the picker's index ==
+-> pick 0: workspace-switched ws
+ws-1 ws: tabs=main.bas active=main.bas
+-> pick 0 again: none
+-> pick 9: none
+-> pick 1: workspace-switched Research
+ws-2 Research: tabs=main.bas,README.md active=README.md
+== Remove Workspace, when its draft cannot be kept ==
+-> Remove: armed-workspace Research
+   press Remove Workspace again to remove Research (its folders and files are untouched)
+-> Remove again: remove-draft-failed
+   not removed: its unsaved edits could not be kept (could not create directory: <home>/drafts/kept exists and is not a directory)
+workspaces: ws-1 ws, *ws-2 Research
+== Remove Workspace ==
+-> Remove: armed-workspace Research
+-> Remove again: workspace-removed
+   removed workspace Research -- unsaved edits to 1 file(s) kept in <home>/drafts/kept/1000-research (Workspace > Show Kept Drafts)
+workspaces: *ws-1 ws
+ws-1 ws: tabs=main.bas active=main.bas
+README.md still open=false
+   main.bas caret=0:0 scroll=0 dirty=true text=print "shared, unsaved"\n
+kept: FROM.txt, README.md
+kept README.md: # readme, only in Research\n
+FROM.txt: README.md  <-  <proj>/README.md
+
+== the only workspace stays ==
+-> Remove: only-workspace ws
+   ws is the only workspace -- make another before removing this one
+== Show Kept Drafts, and the kept draft opened from there ==
+-> Show Kept Drafts: adopted proj-2 kept
+▾ Alpha
+  ▸ docs
+  ▸ src
+    README.md
+    main.bas
+▾ kept
+  ▾ 1000-research
+      FROM.txt
+      README.md
+== and all of it after a save and a second launch ==
+workspaces: *ws-1 ws
+kept: FROM.txt, README.md
+   main.bas caret=0:0 scroll=0 dirty=true text=print "shared, unsaved"\n

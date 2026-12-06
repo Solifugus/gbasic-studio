@@ -1,14 +1,14 @@
 -- a cold home --
   0 (no workspace open)
   0 New Project starts a fresh one
-  0 or Open Folder… opens one you already have
-Open Folder… with the folder's path typed: the chooser starts there, and is answered with it
+  0 or Add Folder… adds a folder you already have
+Add Folder… with the folder's path typed: the chooser starts there, and is answered with it
   the chooser: chooser "Add Folder" starting at <the folder>
   action=adopted, the field is now []
   0 ▾ opened
   1 ▸ src
   1   thing.bas
-Open Folder… again, answered with the same folder
+Add Folder… again, answered with the same folder
   the chooser, with nothing typed, starts at the active document's root: chooser "Add Folder" starting at <the folder>
   action=activated -- activated, not duplicated: 3 rows
   the folder holds a project file: false
@@ -20,9 +20,23 @@ Project File
   1   thing.bas
 Project File again
   action=exists
-Open Folder… cancelled
+Add Folder… cancelled
   a typed path that is not a folder is no start; the chooser: chooser "Add Folder" starting at <the folder>
   action=folder-cancelled -- no folder chosen -- nothing opened
+Add File…, answered with a file outside every folder
+  the chooser: chooser "Add File" starting at <the folder>
+  action=file-added, tabs: ["qtview_open_loose.txt"]
+  0 ▾ opened
+  1 ▸ src
+  1   .gstudio.json
+  1   thing.bas
+  0   qtview_open_loose.txt
+Remove from workspace, from the loose file's own menu
+  action=file-removed, the file is still there: true, tabs: ["qtview_open_loose.txt"]
+  0 ▾ opened
+  1 ▸ src
+  1   .gstudio.json
+  1   thing.bas
 a left click on the src folder row
   action=expand
   0 ▾ opened
@@ -31,6 +45,6 @@ a left click on the src folder row
   1   .gstudio.json
   1   thing.bas
 a left click on inner.bas
-  action=open, tabs: ["inner.bas"]
+  action=open, tabs: ["qtview_open_loose.txt","inner.bas"]
 the Down arrow on the tree: the selection moves, nothing opens
   took=true, now on: thing.bas, action=selected, tabs unchanged: true

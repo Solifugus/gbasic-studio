@@ -3169,7 +3169,7 @@ program main(args)
         if a = "-" then
           print "  --"
         else
-          print "  " + padto(a, 14) + studio_ui.menu_label(a)
+          print "  " + padto(a, 18) + studio_ui.menu_label(a)
         end if
       end for
     end for
@@ -3484,6 +3484,115 @@ program main(args)
     i5 = identity(app)
     app = i5.app
     print "the same project state in both=" + string(i4.key = i5.key)
+  end if
+
+  ' ---- wsmenu: the Workspace menu and the drop-down's model --------------------
+  '
+  ' New (named, or "Workspace N"), Rename (unique names), switching by the
+  ' picker's index, and Remove: armed first; the only workspace kept; a
+  ' document only the removed workspace had open closed, its unsaved text
+  ' KEPT as a draft first -- and a removal that cannot keep it refused -- and
+  ' a document another workspace has open left alone.
+  if mode = "wsmenu" then
+    app["clock_fixed"] = 1000
+    o = studio.open_file(app, "proj-1", projdir + "/main.bas")
+    app = o.app
+    shared = o.id
+    app = studio.edit_document(app, shared, "print \"shared, unsaved\"\n")
+
+    banner("New Workspace, Rename Workspace")
+    r = studio_ui.new_workspace(app, "")
+    app = act("New Workspace, nothing typed", r)
+    print "   " + studio_ui.action_notice(r.action, r.detail)
+    r = studio_ui.new_workspace(app, "ws")
+    app = act("New Workspace called ws", r)
+    print "   " + studio_ui.action_notice(r.action, r.detail)
+    r = studio_ui.rename_workspace(app, "")
+    app = act("Rename, nothing typed", r)
+    r = studio_ui.rename_workspace(app, "ws")
+    app = act("Rename to a taken name", r)
+    r = studio_ui.rename_workspace(app, "Research")
+    app = act("Rename to Research", r)
+    print "picker: " + join(studio_ui.workspace_names(app), " | ") + "  at " + string(studio_ui.workspace_index(app))
+
+    banner("Research opens main.bas too, and a file only it has")
+    ws = app.model.workspace
+    ws = studio_model.add_project(ws, "Alpha", projdir)
+    app = studio.set_workspace(app, ws)
+    o = studio.open_file(app, "proj-1", projdir + "/main.bas")
+    app = o.app
+    o = studio.open_file(app, "proj-1", projdir + "/README.md")
+    app = o.app
+    mine = o.id
+    app = studio.edit_document(app, mine, "# readme, only in Research\n")
+    wsline(app)
+
+    banner("switching by the picker's index")
+    r = studio_ui.switch_workspace_at(app, 0)
+    app = act("pick 0", r)
+    wsline(app)
+    r = studio_ui.switch_workspace_at(app, 0)
+    app = act("pick 0 again", r)
+    r = studio_ui.switch_workspace_at(app, 9)
+    app = act("pick 9", r)
+    r = studio_ui.switch_workspace_at(app, 1)
+    app = act("pick 1", r)
+    wsline(app)
+
+    banner("Remove Workspace, when its draft cannot be kept")
+    persist.ensure_dir(home + "/drafts")
+    blocker{file} = home + "/drafts/kept"
+    write(blocker, "a file where the kept folder would go")
+    r = studio_ui.remove_workspace(app, "")
+    app = act("Remove", r)
+    print "   " + studio_ui.action_notice(r.action, r.detail)
+    r = studio_ui.remove_workspace(app, r.armed)
+    app = r.app
+    print "-> Remove again: " + r.action
+    print "   " + replace(studio_ui.action_notice(r.action, r.detail), home, "<home>")
+    print "workspaces: " + wsnames(app)
+    delete(blocker)
+
+    banner("Remove Workspace")
+    r = studio_ui.remove_workspace(app, "")
+    app = act("Remove", r)
+    r = studio_ui.remove_workspace(app, r.armed)
+    app = r.app
+    print "-> Remove again: " + r.action
+    print "   " + replace(studio_ui.action_notice(r.action, r.detail), home, "<home>")
+    print "workspaces: " + wsnames(app)
+    wsline(app)
+    print "README.md still open=" + string(studio_docs.doc_by_id(app.dm, mine) != nothing)
+    print "   " + docline(app, shared)
+    kd = home + "/drafts/kept/1000-research"
+    print "kept: " + join(dirlist(kd), ", ")
+    kf{file} = kd + "/README.md"
+    print "kept README.md: " + replace(read(kf), "\n", "\\n")
+    ff{file} = kd + "/FROM.txt"
+    print "FROM.txt: " + replace(read(ff), projdir, "<proj>")
+
+    banner("the only workspace stays")
+    r = studio_ui.remove_workspace(app, "")
+    app = act("Remove", r)
+    print "   " + studio_ui.action_notice(r.action, r.detail)
+
+    banner("Show Kept Drafts, and the kept draft opened from there")
+    r = studio_ui.show_kept_drafts(app)
+    app = act("Show Kept Drafts", r)
+    rows = studio_ui.nav_rows(app)
+    r = studio_ui.activate_row(app, rows, row_index(rows, "dir", "1000-research"))
+    app = r.app
+    rows = studio_ui.nav_rows(app)
+    for each rw in rows
+      print rw.label
+    end for
+
+    banner("and all of it after a save and a second launch")
+    saved = studio.persist(app)
+    app = studio.launch(home)
+    print "workspaces: " + wsnames(app)
+    print "kept: " + join(dirlist(kd), ", ")
+    print "   " + docline(app, shared)
   end if
 
   ' ---- wsmigrate: a home from before workspaces -----------------------------

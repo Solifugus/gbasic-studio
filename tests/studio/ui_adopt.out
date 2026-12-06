@@ -2,7 +2,7 @@
 nav rows=3
   [info] (no workspace open)
   [info] New Project starts a fresh one
-  [info] or Open Folder… opens one you already have
+  [info] or Add Folder… adds a folder you already have
 selected=
 tabs=0
 -> Open Folder: adopted proj-1 ui_adopt_proj

@@ -1,62 +1,69 @@
 == the header menus ==
+Workspace (workspace)
+  new-workspace     New Workspace
+  rename-workspace  Rename Workspace
+  switch-workspace  Switch Workspace…
+  --
+  remove-workspace  Remove Workspace
+  kept-drafts       Show Kept Drafts
 Project (project)
-  new-project   New Project…
-  open-folder   Add Folder…
-  add-file      Add File…
-  open-samples  Open Samples
+  new-project       New Project…
+  open-folder       Add Folder…
+  add-file          Add File…
+  open-samples      Open Samples
   --
-  project-file  Add Project File
-  close-project Remove Folder
+  project-file      Add Project File
+  close-project     Remove Folder
 File (file)
-  new-file      New File
-  new-folder    New Folder
-  open-data     Open Data File…
+  new-file          New File
+  new-folder        New Folder
+  open-data         Open Data File…
   --
-  rename        Rename Selected
-  delete        Delete Selected
+  rename            Rename Selected
+  delete            Delete Selected
   --
-  reload        Reload Changed Files
-  close-tab     Close Tab
+  reload            Reload Changed Files
+  close-tab         Close Tab
   --
-  export-md     Export as Markdown
-  export-measuredExport as Measured Program
+  export-md         Export as Markdown
+  export-measured   Export as Measured Program
 Search (search)
-  find          Find…
-  replace       Replace…
-  find-in-files Find in Files…
+  find              Find…
+  replace           Replace…
+  find-in-files     Find in Files…
   --
-  find-next     Find Next
-  find-prev     Find Previous
+  find-next         Find Next
+  find-prev         Find Previous
   --
-  clear-marks   Clear Marks
+  clear-marks       Clear Marks
 Run (run)
-  run-section   Run Section
-  run-advance   Run Section and Go to the Next
-  run-all       Run All
+  run-section       Run Section
+  run-advance       Run Section and Go to the Next
+  run-all           Run All
   --
-  stop          Stop
-  force-stop    Force Stop
+  stop              Stop
+  force-stop        Force Stop
   --
-  live          Live
-  restart-live  Restart Session
+  live              Live
+  restart-live      Restart Session
 Lesson (lesson)
-  check-lesson  Check Lesson
-  export-studentExport Student Edition
+  check-lesson      Check Lesson
+  export-student    Export Student Edition
 Settings (settings)
-  theme-system  Follow the desktop
-  theme-dark    Dark
+  theme-system      Follow the desktop
+  theme-dark        Dark
   --
-  text-bigger   Bigger editor text
-  text-smaller  Smaller editor text
-  text-reset    Reset editor text size
+  text-bigger       Bigger editor text
+  text-smaller      Smaller editor text
+  text-reset        Reset editor text size
   --
-  show-whitespaceShow invisible characters
-  show-inline   Show results under sections
-  show-prose    Show documentation comments as prose
+  show-whitespace   Show invisible characters
+  show-inline       Show results under sections
+  show-prose        Show documentation comments as prose
   --
-  restore-sessionReopen last session on start
+  restore-session   Reopen last session on start
 == every item has a label and a hint, and no two share a label ==
-items=39 problems=0
+items=44 problems=0
 == an item nobody declared ==
   unknown -> no-such-item
   hint    -> []

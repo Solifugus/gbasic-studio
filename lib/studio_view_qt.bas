@@ -98,6 +98,31 @@ end function
 ' line for one redraw, which is how an action reports what it did (or refused
 ' to do) -- the same signature `studio_shell.refresh` has, so a caller moving
 ' between the two shells changes nothing but the name.
+'' THE WORKSPACE PICKER: the list only when it changed (`ui.options` resets
+' the choice, and every write echoes back as `changed`), the one in front
+' only when it is not already showing. Hidden with no workspace at all.
+function _workspaces(win, app)
+    names = studio_ui.workspace_names(app)
+    pick = studio_shell_qt.part_ws_pick()
+    if count(names) = 0 then
+        z = ui.set(win, pick, "visible", false)
+        return app
+    end if
+    z = ui.set(win, pick, "visible", true)
+    sig = join(names, chr(10))
+    if default(app["qt_ws_sig"], "") != sig then
+        n = ui.options(win, pick, names)
+        app["qt_ws_sig"] = sig
+    end if
+    at = studio_ui.workspace_index(app)
+    if at >= 0 then
+        if ui.read(win, pick, "index") != at then
+            z = ui.write(win, pick, names[at])
+        end if
+    end if
+    return app
+end function
+
 function render(win, app, notice)
     ' THE TOOLBAR'S BUTTON STYLE, on the full redraw rather than in `dress`,
     ' because it is the one piece of chrome that FOLLOWS THE THEME: text while
@@ -113,6 +138,7 @@ function render(win, app, notice)
     ' without rebuilding the window, which is why the browser is one.
     nav = studio_ui.nav_rows(app)
     z = ui.refresh(win, studio_shell_qt.part_browser())
+    app = studio_view_qt._workspaces(win, app)
 
     ' THE TABS. A reconcile, not a rebuild: a page whose name is unchanged
     ' keeps its editor, with its text, its caret and its undo stack. Studio's

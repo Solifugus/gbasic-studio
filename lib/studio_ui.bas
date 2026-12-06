@@ -40,6 +40,7 @@ library studio_ui
     load persist
     load studio_model
     load studio_docs
+    load studio_drafts
     load studio
     load studio_sections
     load studio_session
@@ -413,7 +414,7 @@ library studio_ui
             ' named here, because neither is guessable from a row of buttons and
             ' a field labelled "name".
             rows = append(rows, studio_ui._row("info", "New Project starts a fresh one", 0, "", "", ""))
-            rows = append(rows, studio_ui._row("info", "or Open Folder… opens one you already have", 0, "", "", ""))
+            rows = append(rows, studio_ui._row("info", "or Add Folder… adds a folder you already have", 0, "", "", ""))
             return rows
         end if
         ' No "Workspace: ..." heading: the window's workspace drop-down says
@@ -3179,6 +3180,9 @@ library studio_ui
     ' way in.
     function menus()
         out = []
+        out = append(out, { id: "workspace", label: "Workspace",
+                            items: ["new-workspace", "rename-workspace", "switch-workspace", "-",
+                                    "remove-workspace", "kept-drafts"] })
         out = append(out, { id: "project", label: "Project",
                             items: ["new-project", "open-folder", "add-file", "open-samples", "-",
                                     "project-file", "close-project"] })
@@ -3250,6 +3254,21 @@ library studio_ui
         end if
         if action = "add-file" then
             return "Add File…"
+        end if
+        if action = "new-workspace" then
+            return "New Workspace"
+        end if
+        if action = "rename-workspace" then
+            return "Rename Workspace"
+        end if
+        if action = "switch-workspace" then
+            return "Switch Workspace…"
+        end if
+        if action = "remove-workspace" then
+            return "Remove Workspace"
+        end if
+        if action = "kept-drafts" then
+            return "Show Kept Drafts"
         end if
         if action = "open-samples" then
             return "Open Samples"
@@ -3476,6 +3495,21 @@ library studio_ui
         if action = "add-file" then
             return "Choose a single file to add to this workspace, beside the folders, and open it."
         end if
+        if action = "new-workspace" then
+            return "Start an empty workspace, named by the header field (or Workspace N), and switch to it. The one you leave keeps its folders, its tabs and your place in each file."
+        end if
+        if action = "rename-workspace" then
+            return "Rename this workspace to what the header field says."
+        end if
+        if action = "switch-workspace" then
+            return "Open the workspace list at the top of the Files pane: the arrow keys move through it and Return switches."
+        end if
+        if action = "remove-workspace" then
+            return "Take this workspace out of Studio. Its folders and files are untouched, and unsaved edits only it had open are kept as drafts. Press it twice: the first press arms it."
+        end if
+        if action = "kept-drafts" then
+            return "Add the folder holding unsaved edits kept from removed workspaces to this workspace, so you can open them."
+        end if
         if action = "open-samples" then
             return "Open a project of small sample programs, each saying what to try. Your own copy, made the first time, so edit them freely."
         end if
@@ -3698,6 +3732,169 @@ library studio_ui
         return studio_ui._root_in_focus_id(app)
     end function
 
+    ' ---- workspaces: the drop-down and the Workspace menu ------------------
+    '
+    ' What the picker lists, in order, and which one is in front. Names are
+    ' kept UNIQUE (New and Rename refuse a taken one), so the list says
+    ' something; the picker still switches by INDEX.
+    function workspace_names(app)
+        out = []
+        for each w in studio.workspace_list(app)
+            out = append(out, w.name)
+        end for
+        return out
+    end function
+
+    function workspace_index(app)
+        i = 0
+        for each w in studio.workspace_list(app)
+            if w.active then
+                return i
+            end if
+            i = i + 1
+        end for
+        return 0 - 1
+    end function
+
+    function switch_workspace_at(app, index)
+        l = studio.workspace_list(app)
+        if index < 0 or index >= count(l) then
+            return { app: app, action: "none", detail: "" }
+        end if
+        w = l[index]
+        if w.active then
+            return { app: app, action: "none", detail: "" }
+        end if
+        app = studio.switch_workspace(app, w.id)
+        return { app: app, action: "workspace-switched", detail: w.name }
+    end function
+
+    function _workspace_named(app, name)
+        for each w in studio.workspace_list(app)
+            if w.name = name then
+                return w
+            end if
+        end for
+        return nothing
+    end function
+
+    ' New Workspace: named by the header field, else "Workspace N". It starts
+    ' EMPTY (the first workspace of a home is the one that adopts what was
+    ' open) and goes in front; the one left keeps everything.
+    function new_workspace(app, typed)
+        name = trim(typed)
+        if name = "" then
+            n = count(studio.workspace_list(app)) + 1
+            name = "Workspace " + string(n)
+            while studio_ui._workspace_named(app, name) != nothing
+                n = n + 1
+                name = "Workspace " + string(n)
+            end while
+        end if
+        if studio_ui._workspace_named(app, name) != nothing then
+            return { app: app, action: "workspace-exists", detail: name }
+        end if
+        app = studio.create_workspace(app, name)
+        return { app: app, action: "workspace-created", detail: name }
+    end function
+
+    function rename_workspace(app, typed)
+        ws = app.model.workspace
+        if ws = nothing then
+            return { app: app, action: "none", detail: "" }
+        end if
+        name = trim(typed)
+        if name = "" then
+            return { app: app, action: "no-workspace-name", detail: "" }
+        end if
+        if name = ws.name then
+            return { app: app, action: "unchanged", detail: name }
+        end if
+        if studio_ui._workspace_named(app, name) != nothing then
+            return { app: app, action: "workspace-exists", detail: name }
+        end if
+        ws.name = name
+        app = studio.set_workspace(app, ws)
+        return { app: app, action: "workspace-renamed", detail: name }
+    end function
+
+    ' Remove Workspace, which ARMS first (the Delete rule): `armed` is the id
+    ' the last press armed. Its folders and files are untouched. A document
+    ' only it had open is closed -- and if it held unsaved text, that text is
+    ' KEPT first (`studio_drafts.keep`), and a failure to keep it stops the
+    ' removal. The only workspace is not removed: Studio would have nowhere
+    ' to put the next file you open.
+    ' Answers { app, action, detail, armed }.
+    function remove_workspace(app, armed)
+        ws = app.model.workspace
+        if ws = nothing then
+            return { app: app, action: "none", detail: "", armed: "" }
+        end if
+        if count(studio.workspace_list(app)) < 2 then
+            return { app: app, action: "only-workspace", detail: ws.name, armed: "" }
+        end if
+        if armed != ws.id then
+            return { app: app, action: "armed-workspace", detail: ws.name, armed: ws.id }
+        end if
+        app = studio._fold(app)
+        ws = app.model.workspace
+        only_here = []
+        dirty = []
+        for each t in ws.tabs.open
+            d = studio_docs.doc_by_id(app.dm, t.doc)
+            if d != nothing then
+                if not studio.open_elsewhere(app, d.id) then
+                    only_here = append(only_here, d.id)
+                    if studio_docs.is_dirty(d) then
+                        dirty = append(dirty, d)
+                    end if
+                end if
+            end if
+        end for
+        kept = nothing
+        if count(dirty) > 0 then
+            stamp = app["clock_fixed"]
+            if is_unknown(stamp) then
+                stamp = to_epoch(now())
+            end if
+            kept = studio_drafts.keep(app.paths.home, dirty, studio_ui._slug(ws.name), stamp)
+            if not kept.ok then
+                return { app: app, action: "remove-draft-failed", detail: kept.why, armed: "" }
+            end if
+        end if
+        for each id in only_here
+            app.dm = studio_docs.close(app.dm, id, "discard").dm
+        end for
+        gone = ws
+        out = []
+        for each w in studio._workspaces_of(app.model)
+            if w.id != gone.id then
+                out = append(out, w)
+            end if
+        end for
+        model = app.model
+        model.workspaces = out
+        model.workspace = nothing
+        app.model = model
+        app = studio.switch_workspace(app, out[0].id)
+        detail = gone.name
+        if kept != nothing then
+            detail = gone.name + chr(9) + string(count(kept.files)) + chr(9) + kept.dir
+        end if
+        return { app: app, action: "workspace-removed", detail: detail, armed: "" }
+    end function
+
+    ' Show Kept Drafts: the folder they are in, added to THIS workspace as a
+    ' root like any other folder, so a kept draft opens like any other file.
+    function show_kept_drafts(app)
+        dir = studio_drafts.kept_dir(app.paths.home)
+        d{dir} = dir
+        if not exists(d) then
+            return { app: app, action: "no-kept-drafts", detail: "" }
+        end if
+        return studio_ui.adopt_folder(app, dir)
+    end function
+
     ' ---- Add File: a single file beside the roots --------------------------
     '
     ' The file is added to the workspace's browser and opened. A directory is
@@ -3835,6 +4032,42 @@ library studio_ui
         end if
         if action = "activated" then
             return studio_ui._token_leaf(detail, 1) + " is already in the workspace"
+        end if
+        if action = "workspace-switched" then
+            return ""
+        end if
+        if action = "workspace-created" then
+            return "new workspace: " + detail
+        end if
+        if action = "workspace-renamed" then
+            return "this workspace is now called " + detail
+        end if
+        if action = "workspace-exists" then
+            return "a workspace called " + detail + " already exists"
+        end if
+        if action = "no-workspace-name" then
+            return "type the workspace's new name in the field, then press Rename Workspace"
+        end if
+        if action = "only-workspace" then
+            return detail + " is the only workspace -- make another before removing this one"
+        end if
+        if action = "armed-workspace" then
+            return "press Remove Workspace again to remove " + detail + " (its folders and files are untouched)"
+        end if
+        if action = "workspace-removed" then
+            ' "<name>", or name, kept count and kept folder separated by TABS:
+            ' a name may have spaces in it.
+            parts = split(detail, chr(9))
+            if count(parts) = 3 then
+                return "removed workspace " + parts[0] + " -- unsaved edits to " + parts[1] + " file(s) kept in " + parts[2] + " (Workspace > Show Kept Drafts)"
+            end if
+            return "removed workspace " + detail + " -- its folders and files are untouched"
+        end if
+        if action = "remove-draft-failed" then
+            return "not removed: its unsaved edits could not be kept (" + detail + ")"
+        end if
+        if action = "no-kept-drafts" then
+            return "no drafts have been kept"
         end if
         if action = "file-added" then
             return "added " + leaf + " to the workspace"
@@ -4141,6 +4374,9 @@ library studio_ui
         if action = "folder-cancelled" then
             return "no folder chosen -- nothing opened"
         end if
+        if action = "file-cancelled" then
+            return "no file chosen -- nothing added"
+        end if
         ' ---- Find and Replace
         if action = "find-empty" then
             return "type something to find"
@@ -4414,6 +4650,9 @@ library studio_ui
         end if
         if action = "armed-save" then
             return "save"
+        end if
+        if action = "armed-workspace" then
+            return "workspace"
         end if
         return ""
     end function

@@ -1123,6 +1123,9 @@ function shortcut_for(action)
     if action = "new-file" then
         return "Ctrl+N"
     end if
+    if action = "switch-workspace" then
+        return "Ctrl+Alt+W"
+    end if
     if action = "close-tab" then
         return "Ctrl+W"
     end if
@@ -1373,10 +1376,21 @@ end function
 ' what `qt.resize_panes` and `qt.pane` walk up through. Dropping it makes the
 ' tree the split's own pane and so the thing that addresses it.
 function _browser(app)
-    return show_tree(studio_shell_qt.part_browser(),
-                     studio_shell_qt.nav_subject(),
-                     [ column_of("text", "File"),
-                       depth_column("depth") ])
+    ' THE WORKSPACE PICKER rides above the tree it chooses, where the
+    ' "Workspace:" heading row used to be (Matthew, 2026-12-06). Its list is
+    ' data, filled by the renderer with `ui.options`; Qt keeps an open list
+    ' inside the screen and scrolls it, and the arrow keys step it shut.
+    return box("column", { margin: 0, spacing: studio_style.unit() }, [
+        part("choice", studio_shell_qt.part_ws_pick(),
+             { tip: "The workspace: the work you come back to. Switch Workspace… (Ctrl+Alt+W) opens this list." }),
+        show_tree(studio_shell_qt.part_browser(),
+                  studio_shell_qt.nav_subject(),
+                  [ column_of("text", "File"),
+                    depth_column("depth") ]) ])
+end function
+
+function part_ws_pick()
+    return "ws_pick"
 end function
 
 ' A tab's right-click menu (STU-21): Close and Copy file path. Both items are

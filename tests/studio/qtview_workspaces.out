@@ -1,0 +1,25 @@
+-- the first workspace --
+  picker: workspace (0)
+  caret: 1:5
+  typed here, unsaved: PRINT "main"
+New Workspace, named Second, holding the same folder
+  action=workspace-created, picker: Second (1), tabs: ["(no document)"]
+  main.bas opened here too, the same editor: true
+  the model holds exactly the editor's text=true
+  edited here: show "main", caret 1:2
+the picker, set to the first workspace
+  action=workspace-switched, in front: workspace
+  the editor: show "main", caret 1:6, unsaved=true
+the Down arrow on the picker
+  took=true, in front: Second
+  the editor: show "main", caret 1:2
+forty more workspaces
+  in front: Workspace 42, the picker at 41 of 42
+Switch Workspace… by its key, then Home, End and Up on the picker
+  the key took=true, the list opened=true
+  Home took=true, in front: workspace
+  End  took=true, in front: Workspace 42
+  Up   took=true, in front: Workspace 41
+Remove Workspace, twice
+  armed-workspace -- press Remove Workspace again to remove Workspace 41 (its folders and files are untouched)
+  workspace-removed, in front: workspace, the picker: workspace of 41

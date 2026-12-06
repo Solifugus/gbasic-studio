@@ -949,7 +949,7 @@ done
 for m in sqlconn rows open expand project bounds tabs edit save newproj refresh \
          newfile newfolder adopt exit \
          names rename delete closetab notice \
-         run runstop runerr runrefuse badsyntax filetypes projfile projpin newproj2 panes context menus settings projtabs anchors cursor drafts branch table overlay overlay_conflict inline measured lesson portable steps builders tableblock live find bigfile edits workspaces wsmigrate roots nested; do
+         run runstop runerr runrefuse badsyntax filetypes projfile projpin newproj2 panes context menus settings projtabs anchors cursor drafts branch table overlay overlay_conflict inline measured lesson portable steps builders tableblock live find bigfile edits workspaces wsmigrate roots nested wsmenu; do
     run_ui "$m"
 done
 
@@ -1419,6 +1419,17 @@ fi
     printf 'y\n' > "$qo/src/inner.bas"
     qt_mode_tier qtview_open open "$qh" "" "a folder opened by path, activated, given a project file" "$qo"
 
+    # THE WORKSPACE PICKER in a real window: one file in two workspaces, the
+    # same unsaved text and each workspace's own caret, read back off the ONE
+    # editor they share; the model holding exactly the editor's text after
+    # that editor was deleted and built again (a stale edit-log mirror once
+    # doubled a line there); the picker stepped by keys through 42 workspaces;
+    # Switch Workspace... by its key; Remove Workspace, armed.
+    qh="$tmproot/qtview_workspaces"; qp="$tmproot/qtview_workspaces_proj"
+    rm -rf "$qh" "$qp"; mkdir -p "$qh" "$qp/src" "$qp/docs"
+    printf 'print "main"\n' > "$qp/main.bas"; printf '# readme\n' > "$qp/README.md"
+    qt_mode_tier qtview_workspaces wspick "$qh" "$qp" "one file in two workspaces, switched by the picker and its keys"
+
     # THE BROWSER MENU ON PROJECT AND FILE ROWS, AND THE HEADER ACTS IT SHARES
     # (the retired ui_gui_ctx, and the rest of ui_gui_name and
     # ui_gui_settings): two projects, a project file added from the
@@ -1691,6 +1702,25 @@ if ! grep -q 'studio_view_qt.render' "$qtgtk"; then
     fail "qt_no_gtk (the scanner read nothing)"
 fi
 printf 'PASS qt_no_gtk (no GTK anywhere in Studio)\n'
+
+# EVERY ITEM THE WINDOW BUILDS HAS A HANDLER. The menus and the browser's
+# context menu are built from studio_ui's vocabulary, so a new action gets a
+# QAction whether or not app/studio.bas wires it -- and an item wired to
+# nothing is a dead button no tier presses unless it knows to. Found when Add
+# File... and "Remove from workspace" shipped that way (2026-12-06).
+vocab="$tmproot/qt_wired.txt"
+: >"$stdout_file"
+if ! timeout 60 "$GBASIC" tests/drivers/vocab.bas >"$vocab" 2>"$stdout_file"; then
+    cat "$stdout_file"; fail "qt_wired (could not list the vocabulary)"
+fi
+unwired=""
+while read -r kind a; do
+    if [ "$kind" = item ]; then pat="qt_item(\"$a\"), \"pressed\""; else pat="qt_ctx(\"$a\"), \"pressed\""; fi
+    grep -qF "$pat" app/studio.bas || unwired="$unwired $kind:$a"
+done <"$vocab"
+[ -s "$vocab" ] || fail "qt_wired (the vocabulary was empty)"
+[ -z "$unwired" ] || fail "qt_wired (built with no handler:$unwired)"
+printf 'PASS qt_wired (%s menu and context items, each with a handler)\n' "$(wc -l <"$vocab")"
 
 # NOTHING IN THE QT SHELL TOUCHES A TOOLKIT, and that is a tripwire rather than
 # an intention. One `ui.read` in there would take the two tiers above down on a

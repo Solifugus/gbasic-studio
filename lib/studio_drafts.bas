@@ -240,6 +240,50 @@ library studio_drafts
         return { dm: dm, restored: restored, conflicts: conflicts }
     end function
 
+    ' ---- KEPT drafts: a removed workspace's unsaved edits ------------------
+    '
+    ' When a workspace is removed, a buffer with unsaved text that ONLY it had
+    ' open has nowhere left to live: no tab will show it, and the next capture
+    ' would sweep its draft away. So it is written here first, as a plain file
+    ' under its own name, in a folder named for the workspace and the time --
+    ' readable with anything, found with Workspace > Show Kept Drafts, and
+    ' never swept. `FROM.txt` beside them says where each came from.
+    '
+    ' Answers { ok, dir, files, why }. Nothing is promised unless every file
+    ' was written: a failure answers ok=false with the reason, and the caller
+    ' must then not remove the workspace.
+    function kept_dir(home)
+        return studio_drafts.dir(home) + "/kept"
+    end function
+
+    function keep(home, docs, label, stamp)
+        dir = studio_drafts.kept_dir(home) + "/" + string(stamp) + "-" + label
+        files = []
+        from = []
+        on error goto next
+        persist.ensure_dir(dir)
+        if error then
+            return { ok: false, dir: dir, files: [], why: error.message }
+        end if
+        for each d in docs
+            name = d.display_name
+            if contains(files, name) then
+                name = string(count(files) + 1) + "-" + name
+            end if
+            persist.write_text_atomic(dir + "/" + name, d.content)
+            if error then
+                return { ok: false, dir: dir, files: files, why: error.message }
+            end if
+            files = append(files, name)
+            from = append(from, name + "  <-  " + d.path)
+        end for
+        persist.write_text_atomic(dir + "/FROM.txt", join(from, "\n") + "\n")
+        if error then
+            return { ok: false, dir: dir, files: files, why: error.message }
+        end if
+        return { ok: true, dir: dir, files: files, why: "" }
+    end function
+
     ' A deterministic, path-free rendering for the goldens.
     function summary(index)
         lines = []

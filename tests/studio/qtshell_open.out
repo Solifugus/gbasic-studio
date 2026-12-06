@@ -13,7 +13,8 @@
     1 [  README.md]
     1 [  main.bas]
 == the menus are the toolkit's own now ==
-  bar:     ["Project","File","Search","Run","Lesson","Settings"]
+  bar:     ["Workspace","Project","File","Search","Run","Lesson","Settings"]
+  Workspace: ["New Workspace","Rename Workspace","Switch Workspace…",unknown,"Remove Workspace","Show Kept Drafts"]
   Project: ["New Project…","Add Folder…","Add File…","Open Samples",unknown,"Add Project File","Remove Folder"]
   File: ["New File","New Folder","Open Data File…",unknown,"Rename Selected","Delete Selected",unknown,"Reload Changed Files","Close Tab",unknown,"Export as Markdown","Export as Measured Program"]
   Search: ["Find…","Replace…","Find in Files…",unknown,"Find Next","Find Previous",unknown,"Clear Marks"]

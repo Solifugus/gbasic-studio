@@ -103,7 +103,7 @@ directory with `GBASIC_PATH=lib`.
 ## Tests
 
 ```sh
-tests/run_studio.sh            # 243 cases, headless; honours GBASIC / GBASIC_STDLIB
+tests/run_studio.sh            # 246 cases, headless; honours GBASIC / GBASIC_STDLIB
 tests/run_studio_agent.sh      # 30 cases, headless AND offline (scripted transport)
 ```
 
@@ -538,6 +538,50 @@ over every root and the drop-down come next.
   the old deepest-root rule: a different project, and ids renumbered after a
   relaunch). A nested folder with its own project file is its own project.
   The cost: two roots nested WITHOUT a project file are now one project.
+- **The drop-down (step 3)** is a `choice` at the top of the Files pane
+  (`ws_pick`), where the heading row was; the renderer fills it with
+  `ui.options` only when the names change and writes the one in front only
+  when it is not showing -- both echo back as `changed`, which the handler
+  ignores under `G.redrawing`. It switches by INDEX; names are kept unique.
+  The Workspace menu: New (the name field, else "Workspace N"; starts
+  EMPTY), Rename, Switch Workspace… (Ctrl+Alt+W: focuses the picker and
+  opens its list), Remove (ARMED, the Delete rule; the only workspace is
+  kept), Show Kept Drafts. Headless: `ui_wsmenu`; window: `qtview_workspaces`.
+- **Removing a workspace never loses typing.** A document only it had open
+  is closed; one with unsaved text is first written by
+  `studio_drafts.keep` to `<home>/drafts/kept/<time>-<name>/<file>` with a
+  `FROM.txt` naming where each came from -- never swept -- and if that
+  write fails the removal is REFUSED (`remove-draft-failed`). Show Kept
+  Drafts adds that folder as a root. A document another workspace has open
+  stays open there.
+- **A SWITCH PUSHES CARETS INTO THE EDITORS.** A file open in both
+  workspaces keeps ONE editor (its page is named after the document), still
+  holding the caret of the workspace left; `qt_ws_arrive` puts each tab's
+  remembered caret back, or the caret poll would read the old one into the
+  model. `qt_ws_leave` syncs text and caret first.
+- **A STALE EDIT-LOG MIRROR CORRUPTED THE MODEL, found by the window tier.**
+  Switching to a workspace without a file DELETES its page; opening it again
+  builds a new editor under the SAME name, with a new edit log -- and the
+  mirror (`G.mirrors`, keyed by page name) from the old widget had the new
+  log applied to the OLD text: the model gained a doubled line while the
+  editor showed the right one, so Save would have written it. Single
+  workspaces never met it (a reopened file mints a new document id).
+  `qt_live_mirrors` drops every mirror whose page is gone after each full
+  redraw. `qtview_workspaces` asserts the model equals the editor there, red
+  without the fix -- but only with unsaved typing made before the switch,
+  which is the realistic case.
+- **`qt_wired` is a tripwire**: every menu and context item in studio_ui's
+  vocabulary must have a handler in `app/studio.bas`. Add File… and the
+  loose file's "Remove from workspace" shipped dead for one commit; nothing
+  else could see it.
+- **The open list could not be LOOKED AT on the desktop.** Launched from a
+  background process, the window is not made active by KWin, and a Qt
+  drop-down list that cannot grab the pointer closes before it is mapped
+  (polled for 15 s: never viewable). So the list's scrolling on a real
+  screen is a person's check; offscreen, the keys (F4 opens it; Home, End,
+  arrows step through 42) are asserted. `./studio showcase <home> ""
+  01_sections.bas "" workspaces` sets up 41 workspaces and opens the list a
+  second after the loop starts (`G.list_in`).
 - **Not yet:** Find's "all open files" still means every buffer, not this
   workspace's tabs (Matthew: leave it; a "current workspace tabs" scope is
   a separate decision).
