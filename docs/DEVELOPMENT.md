@@ -725,7 +725,7 @@ See `docs/gbasic_studio_design.md` for what Studio is meant to be, and
 ./studio startup /tmp/probe   # a headless mode, prints the model summary
 ```
 
-Studio needs gBASIC 0.12.0 or later. The launcher finds gBASIC through two overridable variables, both
+Studio needs gBASIC 1.0 (a build from source after 2026-12-05, which has the names 1.0 settled on). The launcher finds gBASIC through two overridable variables, both
 defaulting to a sibling checkout:
 
 ```sh
@@ -933,11 +933,18 @@ writes), `process.which` (finding an optional tool without risking the raise
 that running a missing one causes), the `persist` and `filetree` libraries, and
 the `qt` module for the window.
 
-**Studio requires gBASIC 0.1.0-rc3 or later.** The floor is `process.which`,
-and it cannot be probed around: an older interpreter also lacks `has_builtin`,
-so there is no way to ask "do I have it?" without crashing — you cannot probe
-for the prober. A build that is too old fails loudly at the first git
-detection rather than degrading.
+**Studio requires gBASIC 1.0.** gBASIC's sweep before 1.0 (its
+`docs/compatibility_1_0.md` §5.2) renamed rather than deprecated -- a process
+result says `ok`, `file_modified` and `to_epoch` replace `file_mtime` and
+`epoch()`, `delete_tree` and `delete` replace the `remove_*` verbs,
+`timer.stop`, `mcp.close`, one `ui.event()` for every event getter, the caret
+and the selection as properties, `pg.connect`'s `username` -- and Studio moved
+to the new names in one commit (2026-12-06), keeping none of the old. The
+launcher refuses an older build at launch, by name: it asks its own
+`--version` run for `ok`, `has_builtin` for `file_modified` and `to_epoch`,
+and the window probe for `ui.event()`. (The floor before that was
+`process.which`, 0.1.0-rc3, which could not be probed around: an older
+interpreter also lacked `has_builtin`.)
 
 ## License
 

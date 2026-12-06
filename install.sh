@@ -13,7 +13,7 @@
 #   $PREFIX/share/applications/       the desktop entry
 #   $PREFIX/share/icons/hicolor/      the icon, every size
 #
-# Studio runs on an installed gBASIC (0.12.0 or later, see CHANGELOG.md): the
+# Studio runs on an installed gBASIC (1.0, see CHANGELOG.md): the
 # launcher finds `gbasic` on PATH and asks it where its stdlib is. Nothing here
 # compiles; Studio is gBASIC source.
 set -eu

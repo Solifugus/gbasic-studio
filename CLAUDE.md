@@ -554,6 +554,57 @@ it before its window was built (`docs/whisker_readiness.md`).
   nothing: gBASIC made `ui.theme("")` every backend's before the tag, at
   Studio's ask.
 
+### THE 1.0 NAMES (gBASIC df7ff237, Studio moved 2026-12-06)
+
+gBASIC's pre-1.0 sweep (its `docs/compatibility_1_0.md` §5.2, ruled
+2026-12-02..05) RENAMED rather than deprecated, with nothing to keep working
+-- Matthew's rule, "no backward compatibility before 1.0". Studio moved in one
+commit, the old names grepped out of `lib`, `app` and `tests/drivers`; the
+goldens moved by two lines (`sql_gen`, `ui_sqlcred`: `username:`) and no
+other. Every old name is REFUSED by gBASIC naming the new one, so a miss is
+loud, not silent. The map, for the next reader:
+
+- **A process result says `ok`**, not `success` (`process.run` and
+  `process.poll`; question 14). Studio's OWN `session.success` is unchanged:
+  it is Studio's record, printed by goldens, and only the two reads of `s.ok`
+  that feed it moved.
+- `file_mtime` → `file_modified` (a datetime; `number()` of it is the epoch
+  seconds `fs_mtime` always held). `epoch()` is gone: a stamp is
+  `to_epoch(now())`, whole seconds as before. `remove_tree` → `delete_tree`;
+  `remove_dir` is gone into `delete`, which takes a file or an EMPTY folder.
+  `timer.cancel` → `timer.stop`; `mcp.disconnect` → `mcp.close`.
+- **`ui.event()` is the one event getter** (question 18): `ui.wheel()`,
+  `ui.which_tab()`, `ui.gutter_click()` and `ui.block_event()` are gone. It
+  always answers a record, `kind` saying which, every field present and
+  `unknown` where another kind carries it -- so the gutter handler asks
+  `is_unknown(c.line)` where it asked `is_unknown(c)`, and the tab menu reads
+  `ui.event().tab`.
+- **The caret and the selection are PROPERTIES**: `ui.read(win, part,
+  "caret")` / `ui.set(win, part, "caret", { line, column })`, and the same for
+  `"selection"` with `{ line, column, line2, column2 }`. 58 call sites,
+  rewritten by a script with a real argument splitter (nested calls in the
+  arguments). A line past the end is still refused by name.
+- **`pg.connect` takes `username`**; the project file still says `user`
+  (libpq's own `user=`, and the ODBC string's UID), so `studio_sql._target`
+  maps the one key. Two goldens moved for it, deliberately.
+- **The launcher refuses an older gBASIC by name**: `too_old()` checks
+  `has(r, "ok")` on its own `--version` run and `has_builtin` for
+  `file_modified` and `to_epoch`, and the window probe calls `ui.event()`.
+  Without it a pre-rename build raised `unknown record field: success` out of
+  `studio_git` on the first redraw -- which is what the whole suite did
+  (`git_quiet`, the first tier to run git) before this commit.
+- **A raise inside a ui handler EXITS 1 now** (gBASIC 991328b1): the handler
+  ends, the window goes on, and the run's exit is 1. Several notes below say
+  such a raise "exits 0"; that was true when written and is why the Qt tiers
+  keep stderr. They still do, and now the exit code says it too.
+- Checked and NOT affected: `type()` of a `{dir}` answers `"dir"` (Studio
+  compares `file_type`'s `"folder"`, never `type()`); `show:`/`edit:` are
+  refused as part options (Studio's record never carried them);
+  `reflect.variables()` is the current frame for good (what the epilogue
+  wants); `input()` answers `nothing` at the end of input (the measured
+  export's `asks.bas` fixture still reads as a program that reads input);
+  Unicode `upper`/`lower` moved no golden.
+
 ### The Qt window (STU-22)
 
 **gBASIC grew a Qt GUI system and Studio moved to it; GTK was removed on

@@ -19,7 +19,7 @@
 '
 ' POSITIONS are CODEPOINT offsets from 0, which is what `match_all` answers,
 ' and a range comes back as 1-based line and column too -- the caret
-' positions `ui.select_text` and `ui.replace_text` take, so a match goes
+' positions the "selection" property and `ui.replace_text` take, so a match goes
 ' straight into the editor.
 '
 ' A BUFFER'S LINE ENDS ARE \n. Studio reads a CRLF file into LF and writes it

@@ -12,9 +12,10 @@ says it is out of date.
 ## What you need
 
 - **gBASIC built with Qt 6** -- the window is gBASIC's own GUI module. Studio
-  0.1.0 needs the gBASIC release after 0.12.0 (until that is published, a
-  gBASIC built from source after 2026-11-28). `gbasic-studio --version`
-  says which gBASIC it found, and Studio refuses one that is too old, by name.
+  0.1.0 needs gBASIC 1.0 (until that is published, a gBASIC built from source
+  after 2026-12-05, which has the names 1.0 settled on). `gbasic-studio
+  --version` says which gBASIC it found, and Studio refuses one that is too
+  old, by name.
 - **Linux.** Windows is a preview: it starts from `studio.cmd`, and parts of
   it are still being measured there.
 

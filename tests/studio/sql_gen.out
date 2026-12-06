@@ -34,7 +34,7 @@ program main(args)
 -- pg, with a password --
 load pg
 program main(args)
-  __gbstudio_db = pg.connect({ host: "db.example", port: 5432, database: "acme", user: "matthew", password: env("GBSTUDIO_DB_PASSWORD") })
+  __gbstudio_db = pg.connect({ host: "db.example", port: 5432, database: "acme", username: "matthew", password: env("GBSTUDIO_DB_PASSWORD") })
   rows = pg.query(__gbstudio_db, "select 1", [])
   __gbstudio_cell(0, "rows", rows)
   pg.close(__gbstudio_db)

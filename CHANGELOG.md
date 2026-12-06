@@ -5,9 +5,11 @@ needs. Studio refuses an older gBASIC at launch, by name.
 
 ## 0.1.0 -- unreleased
 
-The first release. Needs **the gBASIC release after 0.12.0** (Studio uses
-`process.run`'s `input:` option, which 0.12.0 does not have), built with Qt 6.
-The release is cut when that gBASIC is published.
+The first release. Needs **gBASIC 1.0** (Studio writes the names gBASIC
+settled before 1.0 -- `ok` on a process result, `file_modified`, `to_epoch`,
+`ui.event()`, the caret and selection as properties -- and `process.run`'s
+`input:` option; a build from source after 2026-12-05 has them all), built
+with Qt 6. The release is cut when that gBASIC is published.
 
 ### The editor and the window
 

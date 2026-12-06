@@ -156,9 +156,9 @@ library studio_docs
         ' directory listing instead (a real dir lists; a file yields nothing useful).
         isdir = studio_docs._is_dir(path)
         if isdir then
-            return { exists: true, is_dir: true, size: 0, mtime: number(file_mtime(ref)) }
+            return { exists: true, is_dir: true, size: 0, mtime: number(file_modified(ref)) }
         end if
-        return { exists: true, is_dir: false, size: file_size(ref), mtime: number(file_mtime(ref)) }
+        return { exists: true, is_dir: false, size: file_size(ref), mtime: number(file_modified(ref)) }
     end function
 
     ' Whether a path is a directory. There is no is_dir builtin, and file_size/read

@@ -194,7 +194,7 @@ library studio_projfile
     ' reading that it goes stale when the project moves, which is the exact
     ' thing it exists not to do.
     '
-    ' `stamp` is a parameter rather than an `epoch()` call so a test can pin it,
+    ' `stamp` is a parameter rather than a `to_epoch(now())` call so a test can pin it,
     ' the same seam `studio_session.clock_fixed` is.
     function mint_id(project_path, stamp)
         return "gsp-" + studio_model.text_hash(project_path) + "-" + stamp

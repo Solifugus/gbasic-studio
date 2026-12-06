@@ -66,15 +66,23 @@ function too_old()
         return "this gBASIC (" + have + ") has no process.run input: option; gBASIC Studio " + studio_model.studio_version() + " needs a newer gBASIC"
     end if
     on error stop
+    ' The names gBASIC settled before 1.0 (its docs/compatibility_1_0.md
+    ' §5.2, 2026-12-03..05): a process result says `ok`, and `file_modified`
+    ' and `to_epoch` replace file_mtime and epoch. Studio writes the new
+    ' names only, so a build that predates them would raise at the first
+    ' repository status or file check rather than refuse; this refuses by name.
+    if not has(r, "ok") or not has_builtin("file_modified") or not has_builtin("to_epoch") then
+        return "this gBASIC (" + have + ") predates the names gBASIC 1.0 settled on (process results say ok; file_modified, to_epoch, ui.event); gBASIC Studio " + studio_model.studio_version() + " needs a newer gBASIC"
+    end if
     if not ui_new_enough() then
-        return "this gBASIC (" + have + ") lacks what Studio's window uses (tone: on ui.blocks, radio choices, edit events); gBASIC Studio " + studio_model.studio_version() + " needs a newer gBASIC"
+        return "this gBASIC (" + have + ") lacks what Studio's window uses (tone: on ui.blocks, radio choices, edit events, ui.event); gBASIC Studio " + studio_model.studio_version() + " needs a newer gBASIC"
     end if
     return ""
 end function
 
 ' Does this gBASIC's window have what Studio's uses: ui.blocks' `tone:`
 ' (2026-11-30), a choice drawn as radios (db1a7e00) and an editor's edit
-' events (cbf06535)? A window is the only place that can be asked -- a
+' events (cbf06535), and `ui.event()` (2026-12-05)? A window is the only place that can be asked -- a
 ' window that is not open answers "not open" before it looks at a block --
 ' so a tiny program opens one OFFSCREEN, in a child, and says. Nothing
 ' reaches the screen. An older gBASIC refuses the window's options at open,
@@ -93,6 +101,9 @@ function ui_new_enough()
              "    z = ui.blocks(w, \"e\", [{ id: \"p\", line: 1, kind: \"text\", content: \"\", tone: \"output\" }])",
              "    if not error then",
              "        z = ui.edits(w, \"e\")",
+             "    end if",
+             "    if not error then",
+             "        z = ui.event()",
              "    end if",
              "    if error then",
              "        print \"no-tone\"",
@@ -163,7 +174,7 @@ function prepared(user)
         p = studio_launch.with_figure(p, studio_paths.from_os(string(t)), inp)
         s = stray_font(p)
         if s != "" then
-            z = remove_tree(t)
+            z = delete_tree(t)
             p.refuse = "shoot: the pinned fonts did not take (fontconfig also sees " + s + "); is " + conf + " valid XML?"
             p.status = 2
             return p
@@ -199,7 +210,7 @@ function run_plan(p)
     s = process.wait(h)
     if p.cleanup then
         fr{dir} = p.figure_root
-        z = remove_tree(fr)
+        z = delete_tree(fr)
     end if
     if s.signal != 0 then
         exit(128 + s.signal)

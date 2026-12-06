@@ -930,15 +930,22 @@ library studio_sql
         for each k in ["host", "port", "database", "user"]
             if has(conn, k) then
                 v = conn[k]
+                ' The project file says `user`, as the ODBC string's UID and
+                ' libpq's own `user=` do; `pg.connect` takes `username` (gBASIC
+                ' 1.0, docs/compatibility_1_0.md §5.2 question 18).
+                field = k
+                if k = "user" then
+                    field = "username"
+                end if
                 if v != "" then
                     if is_string(v) then
-                        parts = append(parts, k + ": " + quote(v))
+                        parts = append(parts, field + ": " + quote(v))
                     else
                         ' A port is a NUMBER. Quoting it hands `pg.connect` a
                         ' string where it expects an integer, and the failure
                         ' would be about types rather than about the project
                         ' file that set it.
-                        parts = append(parts, k + ": " + string(v))
+                        parts = append(parts, field + ": " + string(v))
                     end if
                 end if
             end if

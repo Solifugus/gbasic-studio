@@ -3,11 +3,11 @@ the secret store on this build: ready
 == PostgreSQL, with no credential anywhere ==
   prod — pg db.example:5432/acme as matthew — password: none — the engine decides
     secret looked for: db:prod   password in the record: false
-    runs: __gbstudio_db = pg.connect({ host: "db.example", port: 5432, database: "acme", user: "matthew" })
+    runs: __gbstudio_db = pg.connect({ host: "db.example", port: 5432, database: "acme", username: "matthew" })
 == a password in the project file — honoured, and said out loud ==
   prod — pg db.example/acme as matthew — password: .gstudio.json — which is committed
     secret looked for: db:prod   password in the record: false
-    runs: __gbstudio_db = pg.connect({ host: "db.example", database: "acme", user: "matthew", password: env("GBSTUDIO_DB_PASSWORD") })
+    runs: __gbstudio_db = pg.connect({ host: "db.example", database: "acme", username: "matthew", password: env("GBSTUDIO_DB_PASSWORD") })
 == an environment variable the file NAMES — never one Studio guessed ==
   prod — pg db.example/acme as matthew — password: $GBSTUDIO_TEST_DBPASS
     secret looked for: db:prod   password in the record: false

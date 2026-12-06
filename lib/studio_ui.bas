@@ -1322,10 +1322,10 @@ library studio_ui
     function create_project(app, opts)
         stamp = app["clock_fixed"]
         if is_unknown(stamp) then
-            stamp = epoch()
+            stamp = to_epoch(now())
         end if
         if stamp = 0 then
-            stamp = epoch()
+            stamp = to_epoch(now())
         end if
         ' The project does not exist yet, so there is no project layer on the
         ' search path -- a new project's boilerplate can only come from the
@@ -1757,7 +1757,7 @@ library studio_ui
                 ' and it deserves a confirmation that names what goes with it.
                 return { app: app, action: "not-empty", detail: sel, armed: "" }
             end if
-            remove_dir(sel)
+            delete(d)
         else
             doc = studio_ui._doc_by_path(app.dm, sel)
             if doc != nothing then
@@ -2679,7 +2679,7 @@ library studio_ui
         if r.timed_out then
             return { ok: false, why: "schema-timeout", detail: d.name, rows: [] }
         end if
-        if not r.success then
+        if not r.ok then
             return { ok: false, why: "schema-failed",
                      detail: studio_ui._first_line(r.stderr), rows: [] }
         end if
@@ -4490,10 +4490,10 @@ library studio_ui
         ' shape of a minted id without holding the second it was minted in.
         stamp = app["clock_fixed"]
         if is_unknown(stamp) then
-            stamp = epoch()
+            stamp = to_epoch(now())
         end if
         if stamp = 0 then
-            stamp = epoch()
+            stamp = to_epoch(now())
         end if
         id = studio_projfile.mint_id(proj.path, stamp)
         r = studio_projfile.create(proj.path, { id: id, name: proj.name })
@@ -5589,8 +5589,8 @@ library studio_ui
     '
     ' What each press in the Find window MEANS (the engine is `studio_find`).
     ' The editor's selection comes in as 1-based caret positions -- what
-    ' `ui.selection` and `ui.caret` answer -- and goes out the same way, so the
-    ' adapter selects (`ui.select_text`), replaces as ONE undoable step
+    ' the "selection" and "caret" properties answer -- and goes out the same way, so the
+    ' adapter selects (the "selection" property), replaces as ONE undoable step
     ' (`ui.replace_text`) and highlights (`ui.highlight_text`) with no
     ' arithmetic of its own. The model is edited in step, as a step break's
     ' insert is: the redraw then finds the editor already holding the model's
