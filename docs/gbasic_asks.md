@@ -93,6 +93,18 @@ The ASKING table block is built and NOT used, for the reason below.
   no tier can assert either. A `current` (or a `visible` that is false for a
   tab behind another) would let it.
 
+## Queued -- hovering in an editor (2026-12-06)
+
+- **A `source` part has no hover event.** Matthew wants to rest the mouse on
+  a variable and see its value from the last run. Studio needs two things:
+  (1) an event when the pointer rests over an editor, carrying the line and
+  column it rests on (one-based, as `caret` is), and ideally the word there;
+  (2) a way to show a tip at that point, since `tip` is one string per part.
+  Studio decides the text from the run's variable capture (`studio_results`),
+  the same answer the Section pane shows. *Meanwhile:* the Section pane is
+  the only place a value is shown. Once hover works, Matthew will judge how
+  much the pane is still needed (docs/ROADMAP.md, "The right pane").
+
 ## Proposed 2026-12-01 -- fixed-width records (Matthew: "build it in Studio and send gbasic the proposal")
 
 - **Ruled (as reported by gbasic-71, 2026-12-01): option (b)**, a stdlib

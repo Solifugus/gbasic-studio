@@ -6,71 +6,166 @@ Studio, shipped with it. This is the list for that release. Studio 0.1.0
 
 ## Planned
 
-### Concerns, not projects: the unit Studio is built around
+### Workspaces: the work you come back to
 
 Matthew, 2026-12-06: *"I tend to work on multiple projects simultaneously
 and often there are synergies I am trying to develop between them ... I did
 not want studio to be project-focused, per se, but rather concern focused
-... the left side of the screen not represent a folder, such as a project
-folder, but a set of inter-related things per the concern ... so when I jump
-off to work on something else I can return and have all related work
-together in one place--whether or not they are in one folder somewhere."*
+... so when I jump off to work on something else I can return and have all
+related work together in one place--whether or not they are in one folder
+somewhere."*
 
-**Where Studio is now, and how the idea got narrowed.** There is ONE
-workspace holding several projects (folders), and the browser shows ONE
-project at a time; switching projects swaps the tree and hides the other
-project's tabs (`studio_ui.doc_in_view`). The workspace used to be a
-separate concept, and it was folded into the session as "a set of size one"
-(CLAUDE.md, "THE WORKSPACE IS NOT A FILE ANY MORE"). That removed the level
-where concerns would live.
+A **workspace** is the work you want to return to. It can be one project, a
+task spanning several projects, or a mix of source folders, reference
+folders and single files. Example: a "Rich Text Editor" workspace holding
+the Whisker checkout, the gBASIC Studio checkout, a folder of Qt examples
+and a design note kept somewhere else. (This section first said "concern";
+the word is **workspace**.)
 
-**The design:**
+**Where Studio is now.** There is ONE workspace (inside `session.json`)
+holding several projects, and the browser shows ONE project at a time:
+switching projects swaps the tree and hides the other project's tabs
+(`studio_ui.doc_in_view`). "The active project" decides the browser, the
+tabs, Git, where New File lands and what a tool's relative path means.
 
-- **A concern is a named set of things being worked on together**: folders
-  from anywhere, single files, and later other kinds of things (open
-  question 1). The same folder or file may be in several concerns.
-- **The left side shows the whole concern at once**: each folder or file
-  as a top-level entry, all expanded as left. It does not show one project
-  at a time.
-- **Switching concerns swaps everything that is about the work**: the
-  tree, the open tabs and their unsaved buffers (kept as drafts, as on
-  close), the active tab and caret, the dock layout, the results panes.
-  Coming back restores the concern exactly as it was left. Nothing is
-  closed or lost by switching.
-- **What belongs to a FILE stays with the file.** Section anchors,
-  results, branches and overlays are already keyed by the document's path
-  and the project's identity (`studio_ui.doc_key`, `studio_projects`), so
-  a file in two concerns has one history. This needs no change.
-- **"Project" stays, one level down**: a folder, with its optional
-  `.gstudio.json` (databases, the interpreter pin, ignores), which is
-  per folder by nature. A concern holds projects; a project does not know
-  about concerns.
-- **A concern is personal state in Studio's home**
-  (`<home>/concerns/<id>.json`). It is not written into any project, since
-  it cuts across them (the rule that Studio writes nothing uninvited into
-  a folder stands). Exporting one to share is a later option.
-- **The current workspace becomes the first concern** on upgrade, holding
-  every project it has now, read and never deleted (the migration rule
-  `stu1_migrate` already follows).
-- **The AI sees the active concern** (see the bridge below): its roots,
-  its tabs, what was run. That is the context worth having when coming back
-  to a task.
+#### Decisions (Matthew, 2026-12-06)
 
-**What is already there:** several projects in one workspace, state filed
-per project and per document, drafts across a close, the saved dock
-layout. **What is new:** the browser over many roots at once, the concern
-level above projects, switching (a menu and a key), and the migration.
+**The window.**
 
-**Open questions (Matthew):**
+- **A workspace drop-down sits above the work area.** Its list is limited to
+  the screen's height and scrolls, by mouse and by keyboard. It replaces the
+  browser's "Workspace: ..." heading row.
+- **The left pane (resizable) shows the workspace's tree.** Every folder
+  added is an independently expandable ROOT, and loose files sit beside the
+  roots. Several folders can be browsed at once. A folder may be in several
+  workspaces, pointing at the same files on disk.
+- **The browser offers Add Folder and Add File.** New Project stays, because
+  it really creates a project with its own configuration. A folder with a
+  `.gstudio.json` keeps its interpreter, databases, ignores and project
+  state (`studio_projects`). A plain reference folder is added as it is, and
+  nothing is written into it.
+- **The centre tabs belong to the workspace.** A switch restores the tabs,
+  the active file, where you were in each file, the pane widths and the
+  expanded folders.
+- **The right pane (resizable) is for tools** kept beside the editor. A
+  console may take a centre tab when it needs room; the bottom console
+  stays for ordinary section runs.
 
-1. What can be in a concern besides folders and files: database
-   connections, URLs, notes, a terminal?
-2. Do AI conversations belong to a concern, so that coming back shows the
-   conversation where it was left?
-3. Does a concern carry its own notes ("what I was doing, what's next"),
-   or are files in it enough?
-4. Is "project" kept as the word for a folder inside a concern? (Proposed:
-   yes.)
+**Documents across workspaces.**
+
+- **One live buffer per file.** A file open in two workspaces shows the same
+  unsaved edits in both. (`app.dm` already reuses one buffer per path:
+  `studio_docs.open` / `find_open`.)
+- **Caret and scroll are remembered PER WORKSPACE.** Each workspace keeps
+  its own place in a shared file. They move from the document to the
+  workspace's tab entry.
+- **A buffer is closed only when no workspace still has it open.**
+- **Removing a workspace never loses edits.** If it is the last workspace
+  with a dirty file open, the edits are kept as a recoverable DRAFT
+  (`studio_drafts`), and Studio says where to find it again. If the draft
+  cannot be saved, the removal STOPS and says why.
+
+**What belongs to a file stays with the file.** Section anchors, results,
+branches and overlays are keyed by the document's path and its project's
+identity (`studio_ui.doc_key`, `studio_projects`, `studio_results`), so a
+file in two workspaces has one history. This needs no change.
+
+**A workspace is personal state in Studio's home**, never written into a
+folder it holds (the rule that Studio writes nothing uninvited into a folder
+stands). Exporting one to share is a later option.
+
+#### Replacing "the active project"
+
+There is no stored active project any more. Each consumer follows what it
+is about:
+
+| Consumer | Follows |
+|---|---|
+| Git | the most recent file activation OR tree selection, whichever came last; the repository is found from that file's or folder's own directory (a root may hold several repositories), and the pane names the repository it acts on |
+| Branches | the active document (they are Studio's section branches and overlays, not git's) |
+| Section | the active document and the caret |
+| New File / New Folder | the selected folder, else the active file's directory |
+| A running agent's relative paths | the working directory it STARTED with (see the Assistant below) |
+
+The last row is the point: browsing another checkout moves Git's focus and
+where New File lands, but never where a running agent resolves a path.
+
+What changes in code: `ws.active_project` goes, and with it
+`studio_model.set_active_project` and the browser's `●`/`○` project
+glyphs. These change: `studio_ui.doc_in_view` and `focus_visible_doc` (the
+workspace's tab list instead of the project filter), `target_dir`,
+`active_project_path`, `git_root` and its one-path cache (a cache per
+directory), `nav_rows` (every root, plus loose files), and Close Project and
+Add Project File (now about a root). `project_state` already follows the
+active DOCUMENT and needs no change.
+
+#### Migration
+
+- **The current workspace becomes the first workspace**, holding every
+  project it has now as a root. The old record is read and never deleted
+  (the rule `stu1_migrate` already follows).
+- **Every open document and every draft is preserved, including tabs the
+  old active-project filter was HIDING.** Those become tabs of the migrated
+  workspace. Each document's caret and scroll become that workspace's.
+
+#### Build order
+
+1. **The workspace model and its migration**, headless: several
+   workspaces in the session, roots and loose files, a tab list per
+   workspace with its own caret and scroll, and the derived focus that
+   replaces the active project.
+2. **The multi-root browser** (Add Folder, Add File, every root
+   expandable).
+3. **Per-workspace tabs**, and switching (the drop-down, then a key).
+
+**The first acceptance test:** open the same file in two workspaces, edit
+it in one, and switch back and forth. Both show the same unsaved text, and
+each restores its own caret position. Headless first (`tests/drivers/ui.bas`),
+then a window tier that switches through the drop-down and reads both
+editors back.
+
+Then, on a tested workspace model: pane widths per workspace (a saved
+`ui.layout` per workspace), Git following the focus, the Assistant, and the
+MCP bridge.
+
+### The right pane, Section and tables
+
+- **"For the section at the cursor" is renamed "Section".** It stays: it
+  follows the active document and the caret, and shows several values
+  together and lets a record or array be opened.
+- **The tinted result under the section that ran stays.**
+- **Hovering over a variable shows its value from the last run**, where the
+  run captured it. This needs an editor hover event from gBASIC
+  (`docs/gbasic_asks.md`, "hovering in an editor"). Once it works, Matthew
+  will judge how much the Section pane is still needed.
+- **An inline table gets a visible Open Table action**, opening that result
+  in the existing resizable grid window (today only a click on the table's
+  title does that, `studio_ui.open_block_table`). Then the Tables dock is
+  removed.
+
+### The Assistant: a conversation per workspace
+
+- **The Assistant is a CENTRE TAB**, because a substantive conversation with
+  a coding agent needs the editor's width. Today it is a side pane with one
+  read-only question ("Where was I?") whose answer is not saved.
+- **Each workspace has one continuing conversation**, restored when you come
+  back to the workspace.
+- **By default, Studio supplies context from that workspace**: its roots,
+  its tabs, what was run.
+- **Sharing across workspaces starts with an explicit "Attach to
+  Assistant"** on a file or a result: it brings that one reference into the
+  current conversation. Each workspace keeps its own conversation history.
+  Broader discovery across workspaces may become an optional setting later.
+- **A running agent stays attached to the workspace and working directory
+  it started with**, even after a switch to another workspace or a click
+  into another folder. So the agent runs in the BACKGROUND (a child process
+  or a polled request), not as today's blocking call, and its transcript is
+  saved per workspace.
+- **With a CLI agent (route 2 below), two things are kept distinct and
+  shown as distinct:** the context Studio SUPPLIES (what Studio sends: the
+  workspace, attached references), and the FILESYSTEM ACCESS the CLI itself
+  controls (what its own permissions let it read and change). Studio
+  governs the first and must not suggest it governs the second.
 
 ### The AI connects to the Studio you have open (the MCP bridge)
 
@@ -78,7 +173,9 @@ Today `./studio mcp <home>` starts its OWN Studio. Registered with Claude
 Code, every session would open a Studio window, several sessions would each
 run one over the same home, and the last to close would write it. So it is
 not registered yet (Matthew, 2026-12-06, who works on several projects in
-parallel and wants the AI to have the whole user scope).
+parallel and wants the AI to have the whole user scope). How the bridge
+attaches to a Studio window that is already open is still an open
+implementation question.
 
 - **The running Studio listens** on a local socket in Studio's home, and
   `./studio mcp` becomes a thin bridge from Claude Code's stdio to it.
@@ -87,9 +184,9 @@ parallel and wants the AI to have the whole user scope).
   makes it optional. Registered once at user scope, every Claude Code
   session has the tools, but they answer "Studio is not running" or
   "connections are off" rather than opening a window.
-- **The tools act on the active concern**, through the same `invoke` gate,
-  permission tiers and policy as now; `external` acts stay denied unless
-  the user allows them.
+- **The tools act on the active workspace**, through the same `invoke`
+  gate, permission tiers and policy as now; `external` acts stay denied
+  unless the user allows them.
 - **The window shows who is connected**, and a connection can be dropped
   from it.
 - `shoot` and a fresh-home `mcp` (the book's figures) keep running their
@@ -100,7 +197,7 @@ parallel and wants the AI to have the whole user scope).
 
 ### The assistant on your own subscription (route 2)
 
-Use a Claude or ChatGPT subscription in Studio's assistant pane, as Matthew
+Use a Claude or ChatGPT subscription in Studio's Assistant, as Matthew
 already does from Konsole. A subscription gives no API key, and neither
 company lets another program sign in with it, so Studio does not log in
 anywhere itself. It runs the vendor's own CLI as a child process, the CLI
@@ -112,13 +209,15 @@ holds the login, and Studio reads back the answer.
   which is git's rule.
 - **Sign-in is the CLI's, through a browser** (Matthew: "that's how it works
   from the konsole, now"). Studio never touches the token. When the CLI
-  says it is not signed in, the pane says so, names the command, and offers
-  to open a terminal running it (Konsole on KDE). Studio does not script the
-  browser flow.
+  says it is not signed in, the Assistant says so, names the command, and
+  offers to open a terminal running it (Konsole on KDE). Studio does not
+  script the browser flow.
 - **Acting on Studio:** the CLI is given Studio's MCP bridge (above), so it
-  reads and changes the active concern through the same tools and
+  reads and changes the active workspace through the same tools and
   permission tiers as the built-in assistant. `external` acts stay denied
   unless the user allows them.
+- **The CLI's own filesystem access is the CLI's**, and is shown as such
+  (see "The Assistant" above).
 - **To measure before building:**
   - how `claude -p` and `codex exec` stream (Studio's poller reads a child
     sixteen times a second);
