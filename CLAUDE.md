@@ -525,6 +525,27 @@ written in; the verbs are the same with `ui.` in front.
   matched its pre-migration golden byte for byte, and every other window
   tier moved only by the renamed words.
 
+### gBASIC's PRE-1.0 RENAMES (2026-12-06, installed 0.12.0+df7ff237)
+
+gBASIC swept its names before the 1.0 freeze (its docs/compatibility_1_0.md
+§5.2); each old name is REFUSED naming the new, and `gbasic --check FILE`
+reports the builtin ones without running anything -- run it over `lib/`,
+`app/` and `tests/drivers/` after a gBASIC update. Studio moved in one
+commit, no golden changed: `epoch()` -> `to_epoch(now())`; `file_mtime` ->
+`file_modified` (a datetime; `number()` of it is the old seconds);
+`remove_dir` -> `delete`, `remove_tree` -> `delete_tree`; `timer.cancel` ->
+`timer.stop`; `mcp.disconnect` -> `mcp.close`; `process.run`/`poll`/`stop`
+answer `ok` (was `success`) and `message` (was `why`) -- Studio's OWN
+`session.success` is unchanged; and the `ui` verbs `caret`, `caret_to`,
+`selection`, `select_text` are PROPERTIES now (`ui.read(win, part,
+"caret")`, `ui.set(win, part, "caret", { line, column })`, the same for
+`"selection"` with `line2`/`column2`), and `wheel`, `which_tab`,
+`gutter_click`, `block_event` are one `ui.event()` whose `kind` says which
+(`.tab`, `.line`, the wheel's and the block's fields as before). `--check`
+does NOT see a renamed module or library verb (`ui.*`, `mcp.*`) or a result
+field; those are found by running, which is the suite. Sections below that
+spell the old verbs are history.
+
 ### A SMALLER BACKEND: `ui.can` (gBASIC 0.12.0, 2026-11-18)
 
 gBASIC 0.12.0 names what one backend can do and another may not as eight

@@ -148,7 +148,7 @@ function qt_typed_name()
 end function
 
 function qt_note(kind, target, detail)
-    G.log = studio_history.note(G.log, kind, target, detail, epoch())
+    G.log = studio_history.note(G.log, kind, target, detail, to_epoch(now()))
     return nothing
 end function
 
@@ -393,14 +393,14 @@ end function
 ' AND THAT IS WHY `currentIndex` IS THE WRONG QUESTION HERE. Measured upstream
 ' (gBASIC §0.33): a right-press moves a tree's current row but correctly does
 ' NOT move a tab bar's current index, so reading it would close whichever tab
-' was already active, in silence. `ui.which_tab()` answers the tab the event is
+' was already active, in silence. `ui.event().tab` answers the tab the event is
 ' about -- or `unknown` for a right-click that landed on no tab, which gets no
 ' menu, as under GTK where the gesture lives on the tab label only.
 '
 ' The DOCUMENT is remembered, not the index: a redraw between the click and the
 ' press can move the tab set, and an index would then name a neighbour.
 function on_qt_tab_context()
-    idx = ui.which_tab()
+    idx = ui.event().tab
     if is_unknown(idx) then
         return nothing
     end if
@@ -441,7 +441,7 @@ end function
 
 ' ---- Ctrl+wheel: the editor's text size (STU-20) ---------------------------
 '
-' A WHEEL IS AN EVENT, NOT A SIGNAL, so the handler asks `ui.wheel()` for it.
+' A WHEEL IS AN EVENT, NOT A SIGNAL, so the handler asks `ui.event()` for it.
 ' Ctrl held: one step along the same ladder the menu items climb, through the
 ' same `studio_ui.zoom_by` -- and `ui.swallow()`, or the editor ALSO scrolls,
 ' faster than a plain wheel, while the text resizes under it. No Ctrl: decline
@@ -464,7 +464,7 @@ end function
 ' Every editor's wheel lands here and none of them needs telling apart: the
 ' size is the application's, not one tab's.
 function on_qt_editor_wheel()
-    ev = ui.wheel()
+    ev = ui.event()
     if not ev.ctrl then
         return nothing
     end if
@@ -515,8 +515,8 @@ function on_qt_editor_gutter()
     if G.redrawing then
         return nothing
     end if
-    c = ui.gutter_click()
-    if is_unknown(c) then
+    c = ui.event()
+    if c.kind != "gutter" then
         return nothing
     end if
     r = studio_ui.toggle_step_break(G.app, c.line)
@@ -534,7 +534,7 @@ function on_qt_editor_block()
     if G.redrawing then
         return nothing
     end if
-    r = studio_ui.block_event(G.app, ui.block_event())
+    r = studio_ui.block_event(G.app, ui.event())
     if r.action = "block-none" then
         return nothing
     end if
@@ -574,7 +574,7 @@ function qt_prose_edit(r)
         return nothing
     end if
     part = studio_shell_qt.part_editor(doc.id)
-    z = ui.caret_to(G.win, part, r.line, 1)
+    z = ui.set(G.win, part, "caret", { line: r.line, column: 1 })
     z = ui.invoke(G.win, part, "focus")
     G.app = qt_sync_caret(G.app)
     return nothing
@@ -947,11 +947,11 @@ function qt_find_sel()
     if ed = "" then
         return nothing
     end if
-    s = ui.selection(G.win, ed)
+    s = ui.read(G.win, ed, "selection")
     if not is_unknown(s) then
         return { line: s.line, column: s.column, line2: s.line2, column2: s.column2 }
     end if
-    c = ui.caret(G.win, ed)
+    c = ui.read(G.win, ed, "caret")
     return { line: c.line, column: c.column }
 end function
 
@@ -987,7 +987,7 @@ function qt_find_apply(r)
         z = ui.invoke(G.win, studio_shell_qt.part_find_dock(), "raise")
     end if
     if ed != "" and r.select != nothing then
-        z = ui.select_text(G.win, ed, r.select.line, r.select.column, r.select.line2, r.select.column2)
+        z = ui.set(G.win, ed, "selection", { line: r.select.line, column: r.select.column, line2: r.select.line2, column2: r.select.column2 })
         G.app = qt_sync_caret(G.app)
     end if
     return nothing
@@ -1020,7 +1020,7 @@ function qt_find_show(how)
     end if
     ed = qt_find_editor()
     if ed != "" then
-        s = ui.selection(G.win, ed)
+        s = ui.read(G.win, ed, "selection")
         if not is_unknown(s) then
             if s.line = s.line2 and s.text != "" then
                 o.what = s.text
@@ -1130,7 +1130,7 @@ function on_qt_find_row()
     z = qt_took(r)
     if r.select != nothing then
         ed = studio_shell_qt.part_editor(r.doc_id)
-        z = ui.select_text(G.win, ed, r.select.line, r.select.column, r.select.line2, r.select.column2)
+        z = ui.set(G.win, ed, "selection", { line: r.select.line, column: r.select.column, line2: r.select.line2, column2: r.select.column2 })
         z = ui.invoke(G.win, ed, "focus")
         G.app = qt_sync_caret(G.app)
     end if
@@ -1392,7 +1392,7 @@ function on_qt_data_cell()
     G.data_src = r.src
     col = studio_data.caret_of_cell(G.data_src, r.text, c.column)
     if col > 0 then
-        z = ui.caret_to(G.datawin, "dw_line", 1, col)
+        z = ui.set(G.datawin, "dw_line", "caret", { line: 1, column: col })
     end if
     G.data_caret = col
     return qt_data_status(col)
@@ -1404,7 +1404,7 @@ function qt_data_caret_poll()
     if G.data_line < 1 then
         return nothing
     end if
-    c = ui.caret(G.datawin, "dw_line")
+    c = ui.read(G.datawin, "dw_line", "caret")
     if is_unknown(c) then
         return nothing
     end if
@@ -1455,7 +1455,7 @@ function qt_data_index_all()
 end function
 
 function qt_data_caret_at(col)
-    z = ui.caret_to(G.datawin, "dw_line", 1, col)
+    z = ui.set(G.datawin, "dw_line", "caret", { line: 1, column: col })
     return qt_data_tick()
 end function
 
@@ -1816,7 +1816,7 @@ function qt_caret_to_model()
     if col < 1 then
         col = 1
     end if
-    z = ui.caret_to(G.win, studio_shell_qt.part_editor(doc.id), line, col)
+    z = ui.set(G.win, studio_shell_qt.part_editor(doc.id), "caret", { line: line, column: col })
     G.app = qt_sync_caret(G.app)
     return nothing
 end function
@@ -2263,7 +2263,7 @@ function qt_line_of(ed, prefix)
 end function
 
 function qt_sample_caret(ed, prefix)
-    z = ui.caret_to(G.win, ed, qt_line_of(ed, prefix), 1)
+    z = ui.set(G.win, ed, "caret", { line: qt_line_of(ed, prefix), column: 1 })
     G.app = qt_sync_caret(G.app)
     return nothing
 end function
@@ -2418,7 +2418,7 @@ function qt_step(plan, tool, a)
             return qt_failed("no line of " + doc.display_name + " starts with \"" + a.text + "\"")
         end if
         col = default(a["column"], 1)
-        z = ui.caret_to(G.win, ed, n, col)
+        z = ui.set(G.win, ed, "caret", { line: n, column: col })
         G.app = qt_sync_caret(G.app)
         return qt_did(doc.display_name + ":" + string(n) + "  " + studio_ui.section_label(studio_ui.view_for(G.app).app))
     end if
@@ -2564,7 +2564,7 @@ function qt_shot_tool(plan, tool, a)
                 ' the editor follows. Line 0 is "never placed": just opened.
                 text = doc.display_name
                 if doc.cursor.line > 0 then
-                    c = ui.caret(G.win, studio_shell_qt.part_editor(doc.id))
+                    c = ui.read(G.win, studio_shell_qt.part_editor(doc.id), "caret")
                     text = text + ":" + string(c.line)
                 end if
             end if
@@ -2592,7 +2592,7 @@ function qt_shot_push_caret()
     if doc.cursor.line > n then
         return "line " + string(doc.cursor.line) + " is past the end of " + doc.display_name + " (" + string(n) + " lines)"
     end if
-    z = ui.caret_to(G.win, studio_shell_qt.part_editor(doc.id), max([doc.cursor.line, 1]), max([doc.cursor.column, 1]))
+    z = ui.set(G.win, studio_shell_qt.part_editor(doc.id), "caret", { line: max([doc.cursor.line, 1]), column: max([doc.cursor.column, 1]) })
     G.app = qt_sync_caret(G.app)
     return ""
 end function
@@ -2833,7 +2833,7 @@ function qt_caret_now()
     if doc = nothing then
         return nothing
     end if
-    c = ui.caret(G.win, studio_shell_qt.part_editor(doc.id))
+    c = ui.read(G.win, studio_shell_qt.part_editor(doc.id), "caret")
     if is_unknown(c) then
         return nothing
     end if
@@ -2920,7 +2920,7 @@ function on_qt_run_advance()
     z = qt_took(r)
     if r.caret != nothing then
         doc = studio_docs.active_doc(G.app.dm)
-        z = ui.caret_to(G.win, studio_shell_qt.part_editor(doc.id), r.caret.line, r.caret.column)
+        z = ui.set(G.win, studio_shell_qt.part_editor(doc.id), "caret", { line: r.caret.line, column: r.caret.column })
         G.app = qt_sync_caret(G.app)
     end if
     return nothing
@@ -3771,7 +3771,7 @@ program main(args)
         z = ui.write(win, studio_shell_qt.part_name_field(), "Robust")
         z = ui.select(win, studio_shell_qt.part_branches(), count(qt_branch_cells(win)) - 1)
         print "  action=" + G.last_action
-        z = ui.caret_to(win, ed, 3, 1)
+        z = ui.set(win, ed, "caret", { line: 3, column: 1 })
         G.app = qt_sync_caret(G.app)
         z = ui.invoke(win, "ov_edit", "press")
         print "  action=" + G.last_action + " on " + G.last_detail
@@ -3782,7 +3782,7 @@ program main(args)
         z = ui.invoke(win, "ov_save", "press")
         print "  action=" + G.last_action
         print "the selector marks it experimental:"
-        z = ui.caret_to(win, ed, 1, 1)
+        z = ui.set(win, ed, "caret", { line: 1, column: 1 })
         G.app = qt_sync_caret(G.app)
         z = qt_redraw()
         print qt_indent(join(qt_branch_cells(win), chr(10)))
@@ -3790,7 +3790,7 @@ program main(args)
         z = ui.invoke(win, "ov_compare", "press")
         print qt_bar(ui.read(win, "ov_diff", "text"))
         print "running the branch"
-        z = ui.caret_to(win, ed, 7, 1)
+        z = ui.set(win, ed, "caret", { line: 7, column: 1 })
         G.app = qt_sync_caret(G.app)
         z = ui.invoke(win, "run_btn", "press")
         went = qt_tables_wait()
@@ -3807,7 +3807,7 @@ program main(args)
         ' DISCARD acts on the section UNDER THE CARET, so the caret goes back
         ' into score() and a fresh overlay is begun there to throw away.
         print "a fresh overlay on score(), then Discard"
-        z = ui.caret_to(win, ed, 3, 1)
+        z = ui.set(win, ed, "caret", { line: 3, column: 1 })
         G.app = qt_sync_caret(G.app)
         z = ui.invoke(win, "ov_edit", "press")
         print "  action=" + G.last_action + ", visible=" + string(ui.read(win, "ov_editor", "visible"))
@@ -4333,14 +4333,14 @@ program main(args)
         z = qt_redraw()
         doc = studio_docs.active_doc(G.app.dm)
         ed = studio_shell_qt.part_editor(doc.id)
-        z = ui.caret_to(win, ed, 2, 3)
+        z = ui.set(win, ed, "caret", { line: 2, column: 3 })
         print "sections before: " + qt_section_list()
         z = ui.gutter_press(win, ed, 3)
         print "margin pressed at line 3: " + G.last_action
         print "  the editor: " + replace(ui.read(win, ed, "text"), chr(10), " / ")
         print "  sections: " + qt_section_list()
         print "  break marks: " + string(ui.marks(win, ed, "break")) + ", section marks: " + string(ui.marks(win, ed, "section"))
-        c = ui.caret(win, ed)
+        c = ui.read(win, ed, "caret")
         print "  the caret stayed on its text: line " + string(c.line) + " column " + string(c.column)
         z = ui.invoke(win, ed, "undo")
         G.app = qt_sync_buffer(G.app)
@@ -4367,7 +4367,7 @@ program main(args)
         ' answers `visible: true` for both (measured). So the raises that bring
         ' the pane and the console forward are made and not asserted here.
         print "Search results share the console's dock area: " + ui.dock(win, studio_shell_qt.part_find_dock()).area + ", tabbed with " + ui.dock(win, studio_shell_qt.part_find_dock()).tabbed_with
-        z = ui.select_text(win, ed, 1, 1, 1, 6)
+        z = ui.set(win, ed, "selection", { line: 1, column: 1, line2: 1, column2: 6 })
         took = ui.key(win, ed, "Ctrl+F")
         print "Ctrl+F in the editor: took=" + string(took) + ", Find what holds the selection: [" + ui.read(G.findwin, "what", "text") + "], Replace ticked: " + string(ui.read(G.findwin, "replace", "checked"))
         print "  Search mode " + ui.read(G.findwin, "mode", "text") + ", Do " + ui.read(G.findwin, "op", "text") + ", Apply to " + ui.read(G.findwin, "apply_to", "text") + ", the folder fields shown: " + string(ui.read(G.findwin, "fw_files_box", "visible"))
@@ -4375,9 +4375,9 @@ program main(args)
         print "  the captions end where their parts begin: " + string(qt_right_edges_agree(G.findwin, ["fw_what_cap", "fw_mode_cap", "fw_op_cap", "fw_apply_cap", "replace"])) + "; Up and Down centred under the column: " + string(qt_centred_under(G.findwin, "fw_up", "fw_down", "what"))
         print "  the two text boxes line up: " + json_encode(ui.at(G.findwin, "what")) + " " + json_encode(ui.at(G.findwin, "with"))
         z = ui.set(G.findwin, "whole_word", "checked", true)
-        z = ui.caret_to(win, ed, 1, 1)
+        z = ui.set(win, ed, "caret", { line: 1, column: 1 })
         z = ui.invoke(G.findwin, "fw_down", "press")
-        print "Down: " + ui.read(G.findwin, "fw_note", "text") + ", selected " + json_encode(ui.selection(win, ed))
+        print "Down: " + ui.read(G.findwin, "fw_note", "text") + ", selected " + json_encode(ui.read(win, ed, "selection"))
         z = ui.invoke(G.findwin, "fw_down", "press")
         print "Down: " + ui.read(G.findwin, "fw_note", "text")
         z = ui.invoke(G.findwin, "fw_up", "press")
@@ -4395,7 +4395,7 @@ program main(args)
         z = ui.set(G.findwin, "replace", "checked", true)
         z = ui.write(G.findwin, "with", "sum")
         z = ui.write(G.findwin, "op", studio_find.op_label("next"))
-        z = ui.caret_to(win, ed, 1, 1)
+        z = ui.set(win, ed, "caret", { line: 1, column: 1 })
         z = ui.invoke(G.findwin, "fw_down", "press")
         z = ui.invoke(G.findwin, "fw_down", "press")
         print "Replace ticked, Down twice (find, then replace and move on): " + replace(ui.read(win, ed, "text"), chr(10), " / ")
@@ -4440,14 +4440,14 @@ program main(args)
         z = ui.select(win, studio_shell_qt.part_finds(), n - 1)
         doc = studio_docs.active_doc(G.app.dm)
         ed2 = studio_shell_qt.part_editor(doc.id)
-        print "a row clicked: " + studio_ui._leaf(doc.path) + " is active, selected [" + ui.selection(win, ed2).text + "] at line " + ui.selection(win, ed2).line
+        print "a row clicked: " + studio_ui._leaf(doc.path) + " is active, selected [" + ui.read(win, ed2, "selection").text + "] at line " + ui.read(win, ed2, "selection").line
         z = ui.close(G.findwin)
         took = ui.key(win, ed2, "Ctrl+H")
         print "Ctrl+H: open " + string(qt_find_open()) + ", Replace ticked " + string(ui.read(G.findwin, "replace", "checked")) + ", Find what kept: [" + ui.read(G.findwin, "what", "text") + "]"
         took = ui.key(win, ed2, "Ctrl+F")
         print "Ctrl+F: Replace ticked " + string(ui.read(G.findwin, "replace", "checked"))
         z = ui.close(G.findwin)
-        z = ui.caret_to(win, ed2, 1, 1)
+        z = ui.set(win, ed2, "caret", { line: 1, column: 1 })
         G.app = qt_sync_caret(G.app)
         z = ui.invoke(win, "run_btn", "press")
         went = qt_tables_wait()
@@ -4484,13 +4484,13 @@ program main(args)
         print "a problem clicked: the grid on row " + ui.selected(G.datawin, "dw_grid") + ", scrolled to " + ui.scrolled(G.datawin, "dw_grid")
         print "  the raw line: " + replace(ui.read(G.datawin, "dw_line", "text"), chr(9), "\\t")
         print "  " + ui.read(G.datawin, "dw_status", "text")
-        z = ui.caret_to(G.datawin, "dw_line", 1, 40)
+        z = ui.set(G.datawin, "dw_line", "caret", { line: 1, column: 40 })
         z = qt_data_tick()
         print "the caret at column 40 of the line: " + ui.read(G.datawin, "dw_status", "text")
         ' THE CURRENT CELL: a cell chosen in the grid names its column, and
         ' the arrow along the row moves it.
         z = ui.select(G.datawin, "dw_grid", 2009, 6)
-        print "the cell at row 2010, column 6: " + ui.read(G.datawin, "dw_status", "text") + "; the raw line's caret at " + string(ui.caret(G.datawin, "dw_line").column)
+        print "the cell at row 2010, column 6: " + ui.read(G.datawin, "dw_status", "text") + "; the raw line's caret at " + string(ui.read(G.datawin, "dw_line", "caret").column)
         z = ui.key(G.datawin, "dw_grid", "Right")
         print "  Right: " + ui.read(G.datawin, "dw_status", "text")
         z = ui.select(G.datawin, "dw_grid", 1999, 9)
@@ -4621,7 +4621,7 @@ program main(args)
         G.answer = true
         z = ui.click(win, studio_shell_qt.part_browser(), studio_qt_row_index(studio_ui.nav_rows(G.app), "file", "big.log"))
         print "clicked again, answered Yes: " + G.last_action + ", in a tab: " + string(studio_docs.find_open(G.app.dm, args[2] + "/big.log") != "")
-        x = timer.cancel(answering)
+        x = timer.stop(answering)
         if qt_data_open() then
             z = ui.close(G.datawin)
         end if
@@ -4645,7 +4645,7 @@ program main(args)
         ' Ctrl+Enter runs the section, Shift+Enter runs it and moves to the
         ' next -- and neither may put a line into the text.
         before_text = ui.read(win, ed, "text")
-        z = ui.caret_to(win, ed, 1, 1)
+        z = ui.set(win, ed, "caret", { line: 1, column: 1 })
         G.app = qt_sync_caret(G.app)
         G.last_action = "(nothing)"
         took = ui.key(win, ed, "Ctrl+Return")
@@ -4655,18 +4655,18 @@ program main(args)
         print "Ctrl+Enter in the editor: took=" + string(took) + ", " + went + " -> <" + trim(ui.read(win, "target_body", "text")) + ">, the text unchanged: " + string(same)
         ' The text is read RIGHT AFTER the key: a redraw writes the model's
         ' text back over the editor, which would hide a line the key put in.
-        z = ui.caret_to(win, ed, 1, 1)
+        z = ui.set(win, ed, "caret", { line: 1, column: 1 })
         G.app = qt_sync_caret(G.app)
         G.last_action = "(nothing)"
         took = ui.key(win, ed, "Ctrl+Shift+Return")
         same = ui.read(win, ed, "text") = before_text
-        c = ui.caret(win, ed)
+        c = ui.read(win, ed, "caret")
         went = qt_tables_wait()
         print "Ctrl+Shift+Enter: took=" + string(took) + ", " + went + ", the caret moved to line " + string(c.line) + ", the text unchanged: " + string(same)
         ' SHIFT+ENTER, the notebook key, is the EDITOR's: Qt's text editor
         ' takes it (a line break) before any shortcut sees it, measured --
         ' so it is not bound, and asked of gBASIC (docs/gbasic_asks.md).
-        z = ui.caret_to(win, ed, 1, 1)
+        z = ui.set(win, ed, "caret", { line: 1, column: 1 })
         G.last_action = "(nothing)"
         took = ui.key(win, ed, "Shift+Return")
         print "Shift+Enter is the editor's own: the text gained a line: " + string(ui.read(win, ed, "text") != before_text) + ", no run: " + G.last_action
@@ -4687,7 +4687,7 @@ program main(args)
         G.last_action = "(nothing)"
         took = ui.key(win, sed, "Esc")
         print "Esc with nothing running: took=" + string(took) + ", action " + G.last_action
-        z = ui.caret_to(win, sed, 1, 1)
+        z = ui.set(win, sed, "caret", { line: 1, column: 1 })
         G.app = qt_sync_caret(G.app)
         z = ui.invoke(win, "run_btn", "press")
         t0 = monotonic()
@@ -4711,13 +4711,13 @@ program main(args)
         z = ui.invoke(win, "live_chk", "press")
         print "Live ticked: " + G.last_action + ", Restart shown: " + string(ui.read(win, "restart_btn", "visible"))
         print "  the strip: " + ui.read(win, "run_live", "text")
-        z = ui.caret_to(win, ed, 1, 1)
+        z = ui.set(win, ed, "caret", { line: 1, column: 1 })
         G.app = qt_sync_caret(G.app)
         z = ui.invoke(win, "run_btn", "press")
         went = qt_tables_wait()
         z = qt_redraw()
         print "Run Section on the setup: " + went + " -> <" + trim(ui.read(win, "target_body", "text")) + ">"
-        z = ui.caret_to(win, ed, 4, 1)
+        z = ui.set(win, ed, "caret", { line: 4, column: 1 })
         G.app = qt_sync_caret(G.app)
         z = ui.invoke(win, "run_btn", "press")
         went = qt_tables_wait()
@@ -4761,7 +4761,7 @@ program main(args)
         end for
         print "toolbar icons are Studio's files: " + join(icons, " ")
         print "blocks drawn: " + string(G.app.qt_blocks_ok)
-        z = ui.caret_to(win, studio_shell_qt.part_editor(doc.id), 1, 1)
+        z = ui.set(win, studio_shell_qt.part_editor(doc.id), "caret", { line: 1, column: 1 })
         G.app = qt_sync_caret(G.app)
         z = ui.invoke(win, "run_btn", "press")
         went = qt_tables_wait()
@@ -4825,7 +4825,7 @@ program main(args)
         z = ui.invoke(win, qt_item("open-folder"), "press")
         print "  a typed path that is not a folder is no start; the chooser: " + qt_dialog_said(args[3])
         print "  action=" + G.last_action + " -- " + studio_ui.action_notice(G.last_action, G.last_detail)
-        x = timer.cancel(answering)
+        x = timer.stop(answering)
 
         ' A LEFT CLICK ON A ROW, for real (`ui.click`, a press and a release
         ' where a mouse would land). Until it existed, single-click-opens was
@@ -4865,7 +4865,7 @@ program main(args)
         G.app = studio_view_qt.render(win, G.app, "")
         ed = studio_shell_qt.part_editor(studio_docs.active_doc(G.app.dm).id)
         for each at in [1, 3, 7]
-            z = ui.caret_to(win, ed, at, 1)
+            z = ui.set(win, ed, "caret", { line: at, column: 1 })
             G.app = qt_sync_caret(G.app)
             print "caret on line " + string(at) + "  " + ui.read(win, "run_section", "text")
         end for
@@ -4880,14 +4880,14 @@ program main(args)
         print "the results pane, caret on the section that ran:"
         print qt_indent(ui.read(win, "results_body", "text"))
         print "moving the caret to the first section -- the pane follows it"
-        z = ui.caret_to(win, ed, 1, 1)
+        z = ui.set(win, ed, "caret", { line: 1, column: 1 })
         G.app = qt_sync_caret(G.app)
         print qt_indent(ui.read(win, "results_body", "text"))
         print "editing the section that ran, then putting the caret back on it"
         did = studio_docs.active_doc(G.app.dm).id
         G.app = studio.edit_document(G.app, did, "print \"first\"" + chr(10) + chr(10) + "function add(a, b)" + chr(10) + "  return a + b" + chr(10) + "end function" + chr(10) + chr(10) + "print add(2, 4)" + chr(10))
         z = qt_redraw()
-        z = ui.caret_to(win, ed, 7, 1)
+        z = ui.set(win, ed, "caret", { line: 7, column: 1 })
         G.app = qt_sync_caret(G.app)
         z = qt_redraw()
         print qt_indent(ui.read(win, "results_body", "text"))
@@ -4912,7 +4912,7 @@ program main(args)
         print "this gBASIC draws blocks: " + string(G.app.qt_blocks_ok)
         print "before any run: " + qt_inline_report(win, ed)
         for each at in [1, 5, 11, 15]
-            z = ui.caret_to(win, ed, at, 1)
+            z = ui.set(win, ed, "caret", { line: at, column: 1 })
             G.app = qt_sync_caret(G.app)
             z = ui.invoke(win, "run_btn", "press")
             if at = 5 then
@@ -4980,22 +4980,22 @@ program main(args)
         ed = studio_shell_qt.part_editor(did)
         text0 = ui.read(win, ed, "text")
         G.app = qt_sync_caret(G.app)
-        c = ui.caret(win, ed)
+        c = ui.read(win, ed, "caret")
         print "opened, the caret on line " + string(c.line) + ", in the first run: " + qt_prose_report(win, ed)
-        z = ui.caret_to(win, ed, 8, 1)
+        z = ui.set(win, ed, "caret", { line: 8, column: 1 })
         G.app = qt_sync_caret(G.app)
         print "the caret on code, line 8: " + qt_prose_report(win, ed)
         print "  the text is untouched: " + string(ui.read(win, ed, "text") = text0) + ", unsaved: " + string(studio_docs.is_dirty(studio_docs.active_doc(G.app.dm)))
-        z = ui.caret_to(win, ed, 6, 1)
+        z = ui.set(win, ed, "caret", { line: 6, column: 1 })
         G.app = qt_sync_caret(G.app)
         print "the caret into the second run: " + qt_prose_report(win, ed)
-        z = ui.caret_to(win, ed, 8, 1)
+        z = ui.set(win, ed, "caret", { line: 8, column: 1 })
         G.app = qt_sync_caret(G.app)
         print "a click on the first run's prose"
         z = ui.block_press(win, ed, "doc-1", "click")
-        c = ui.caret(win, ed)
+        c = ui.read(win, ed, "caret")
         print "  the caret is on line " + string(c.line) + ": " + qt_prose_report(win, ed)
-        z = ui.caret_to(win, ed, 8, 1)
+        z = ui.set(win, ed, "caret", { line: 8, column: 1 })
         G.app = qt_sync_caret(G.app)
         print "the collapse control on prose"
         z = ui.block_press(win, ed, "doc-5", "collapse")
@@ -5005,12 +5005,12 @@ program main(args)
         print "a paragraph typed at the top, as the editor would: the prose moves with its lines"
         G.app = studio.edit_document(G.app, did, "'' A new paragraph." + chr(10) + chr(10) + text0)
         z = qt_redraw()
-        z = ui.caret_to(win, ed, 10, 1)
+        z = ui.set(win, ed, "caret", { line: 10, column: 1 })
         G.app = qt_sync_caret(G.app)
         print "  " + qt_prose_report(win, ed)
         G.app = studio.edit_document(G.app, did, text0)
         z = qt_redraw()
-        z = ui.caret_to(win, ed, 8, 1)
+        z = ui.set(win, ed, "caret", { line: 8, column: 1 })
         G.app = qt_sync_caret(G.app)
         print "Settings > Show documentation comments as prose"
         z = ui.invoke(win, qt_item("show-prose"), "press")
@@ -5084,7 +5084,7 @@ program main(args)
         end watch
         G.answer = args[3]
         z = ui.invoke(win, qt_item("open-folder"), "press")
-        x = timer.cancel(answering)
+        x = timer.stop(answering)
         print "  action=" + G.last_action
         print "  pane visible: " + string(ui.read(win, gd, "visible"))
         print "what the pane says:"
@@ -5530,12 +5530,12 @@ program main(args)
         before_applies = G.edit_applies
         G.edit_misses = []
         agree = true
-        z = ui.caret_to(win, red, 2, 3)
+        z = ui.set(win, red, "caret", { line: 2, column: 3 })
         z = ui.key(win, red, "x")
         agree = agree and qt_model_is_editor(red)
         z = ui.replace_text(win, red, { line: 1, column: 3, line2: 3, column2: 2, text: "PH" + chr(10) + "é" + chr(10) + "G" })
         agree = agree and qt_model_is_editor(red)
-        z = ui.caret_to(win, red, 3, 1)
+        z = ui.set(win, red, "caret", { line: 3, column: 1 })
         z = ui.key(win, red, "Return")
         agree = agree and qt_model_is_editor(red)
         z = ui.key(win, red, "Ctrl+Z")
@@ -5553,13 +5553,13 @@ program main(args)
             "function two()" + chr(10) + "  return 2" + chr(10) + "end function" + chr(10))
         nav = studio_ui.nav_rows(G.app)
         G.app = studio_view_qt.render(win, G.app, "")
-        z = ui.caret_to(win, red, 1, 1)
+        z = ui.set(win, red, "caret", { line: 1, column: 1 })
         G.app = qt_sync_caret(G.app)
         print "  caret at line 1 — strip says: " + ui.read(win, "run_section", "text")
-        z = ui.caret_to(win, red, 6, 3)
+        z = ui.set(win, red, "caret", { line: 6, column: 3 })
         G.app = qt_sync_caret(G.app)
         print "  caret at line 6 — strip says: " + ui.read(win, "run_section", "text")
-        c = ui.caret(win, red)
+        c = ui.read(win, red, "caret")
         print "  and the caret reads back 1-based: line=" + string(c.line) + " column=" + string(c.column) + " selecting=" + string(c.selecting)
         z = ui.invoke(win, "run_btn", "press")
         print "  Run answered: " + G.last_action + " (" + G.last_detail + ")"
@@ -5568,7 +5568,7 @@ program main(args)
         ' what makes `qt.caret_to` safe to drive from a diagnostic, and why
         ' `qt_go_to_stopped` checks the length rather than catching.
         on error goto next
-        z = ui.caret_to(win, red, 999, 1)
+        z = ui.set(win, red, "caret", { line: 999, column: 1 })
         if error then
             print "  a line past the end is refused, as it should be"
             error.clear()
@@ -5908,7 +5908,7 @@ program main(args)
     ' cancelled, exit 0 with all of it. Found by the user leaving the window
     ' open and closing it, which no tier does -- gBASIC's own two Qt lifecycle
     ' fixtures both cancel, and I copied the timer without the cancel.
-    beat_off = timer.cancel(beat)
+    beat_off = timer.stop(beat)
     ' The session is written on the way out, exactly as the GTK path writes it
     ' from `close-request`. Here the window has already gone by the time
     ' `ui.run()` returns, so anything that has to be read off it is read in the
@@ -6027,7 +6027,7 @@ function qt_go_to_stopped(detail)
     if ln > count(split(doc.content, chr(10))) then
         return false
     end if
-    z = ui.caret_to(G.win, studio_shell_qt.part_editor(doc.id), ln, 1)
+    z = ui.set(G.win, studio_shell_qt.part_editor(doc.id), "caret", { line: ln, column: 1 })
     ' The model follows the widget, or the next poll would read the new caret,
     ' decide it moved, and redraw a second time for nothing.
     r = studio_ui.sync_cursor(G.app, doc.id, ln - 1, 0)
@@ -6057,7 +6057,7 @@ function qt_sync_caret(app)
     if doc = nothing then
         return app
     end if
-    c = ui.caret(G.win, studio_shell_qt.part_editor(doc.id))
+    c = ui.read(G.win, studio_shell_qt.part_editor(doc.id), "caret")
     if is_unknown(c) then
         return app
     end if

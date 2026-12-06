@@ -163,7 +163,7 @@ function prepared(user)
         p = studio_launch.with_figure(p, studio_paths.from_os(string(t)), inp)
         s = stray_font(p)
         if s != "" then
-            z = remove_tree(t)
+            z = delete_tree(t)
             p.refuse = "shoot: the pinned fonts did not take (fontconfig also sees " + s + "); is " + conf + " valid XML?"
             p.status = 2
             return p
@@ -199,7 +199,7 @@ function run_plan(p)
     s = process.wait(h)
     if p.cleanup then
         fr{dir} = p.figure_root
-        z = remove_tree(fr)
+        z = delete_tree(fr)
     end if
     if s.signal != 0 then
         exit(128 + s.signal)

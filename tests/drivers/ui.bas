@@ -3769,7 +3769,7 @@ program main(args)
     mk{file} = projdir + "/make.bas"
     write(mk, "load gsql\nprogram main(args)\n  db = gsql.connect(\"data/shop.gsql\", { create: true })\n  gsql.close(db)\nend program\n")
     made = process.run({ command: env("GBASIC"), args: ["make.bas"], cwd: projdir, timeout: 30 })
-    print "made the empty database: " + string(made.success)
+    print "made the empty database: " + string(made.ok)
     sf{file} = projdir + "/work.sql"
     write(sf, "-- @database shop\n\nselect 1;\n")
     setup{file} = projdir + "/setup.sql"
