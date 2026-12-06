@@ -219,7 +219,9 @@ library studio_model
             id: id,
             name: name,
             next_seq: 1,
-            active_project: "",
+            ' The ROOTS, each an independently expandable folder (still called
+            ' projects: one with a `.gstudio.json` is a project with its own
+            ' configuration; a plain reference folder is added as it is).
             projects: [],
             ' Single files added beside the roots (the browser shows them in
             ' a later step; the model carries them now).
@@ -227,7 +229,11 @@ library studio_model
             ' `focus_path` is the most recent file activation OR tree
             ' selection, whichever came last. It is what Git follows, and it
             ' is never where a running agent resolves paths.
-            nav: { selected_path: "", expanded: [], focus_path: "" },
+            ' `open_roots` is which ROOTS are expanded, by id -- apart from
+            ' `expanded`, which holds folders by path, because one folder can
+            ' be a root here and a subfolder of another root too, and opening
+            ' one must not open the other.
+            nav: { selected_path: "", expanded: [], focus_path: "", open_roots: [] },
             ' This workspace's tabs, in order: each names a document in the
             ' session's shared buffer set, with THIS workspace's caret and
             ' scroll in it. Two workspaces share a buffer and not a place.
@@ -419,10 +425,9 @@ library studio_model
         return 0 - 1
     end function
 
-    ' Add a project (name + folder path) to a workspace. The project receives a
-    ' stable id (proj-N) and becomes the active project if none is set. Returns
-    ' the updated workspace; the new id is `ws-after.active_project` only if it was
-    ' the first — use last_project() to read the new project regardless.
+    ' Add a root (name + folder path) to a workspace. It receives an id
+    ' (proj-N) and is added EXPANDED: a folder you just added is one you want
+    ' to see into. Returns the updated workspace; last_project() reads it.
     function add_project(ws, name, path)
         seq = ws.next_seq
         pid = "proj-" + seq
@@ -436,9 +441,30 @@ library studio_model
             path: path
         }
         ws.projects = append(ws.projects, proj)
-        if ws.active_project = "" then
-            ws.active_project = pid
+        return studio_model.open_root(ws, pid)
+    end function
+
+    function is_root_open(ws, project_id)
+        return contains(ws.nav.open_roots, project_id)
+    end function
+
+    function open_root(ws, project_id)
+        nav = ws.nav
+        if not contains(nav.open_roots, project_id) then
+            nav.open_roots = append(nav.open_roots, project_id)
         end if
+        ws.nav = nav
+        return ws
+    end function
+
+    function toggle_root(ws, project_id)
+        nav = ws.nav
+        if contains(nav.open_roots, project_id) then
+            nav.open_roots = remove_value(nav.open_roots, project_id)
+        else
+            nav.open_roots = append(nav.open_roots, project_id)
+        end if
+        ws.nav = nav
         return ws
     end function
 
@@ -451,19 +477,8 @@ library studio_model
         return ws.projects[n - 1]
     end function
 
-    ' Set the active project by id (validated). Returns the updated workspace.
-    function set_active_project(ws, project_id)
-        idx = studio_model._project_index(ws, project_id)
-        if idx < 0 then
-            error "studio_model: unknown project: " + project_id
-        end if
-        ws.active_project = project_id
-        return ws
-    end function
-
-    ' Remove a project from the workspace (does NOT touch its files on disk). If it
-    ' was the active project, activation falls back to the first remaining project
-    ' (or "" when none). Returns the updated workspace. Unknown id is a no-op.
+    ' Take a root out of the workspace (does NOT touch its files on disk), and
+    ' its expansion with it. Unknown id is a no-op. Returns the workspace.
     function remove_project(ws, project_id)
         kept = []
         for each p in ws.projects
@@ -472,10 +487,24 @@ library studio_model
             end if
         end for
         ws.projects = kept
-        if ws.active_project = project_id then
-            first = studio_model._first_project_id(ws)
-            ws.active_project = first
+        nav = ws.nav
+        nav.open_roots = remove_value(nav.open_roots, project_id)
+        ws.nav = nav
+        return ws
+    end function
+
+    ' ---- loose files ---------------------------------------------------------
+
+    ' A single file in the workspace, shown beside the roots (idempotent).
+    function add_file(ws, path)
+        if not contains(ws.files, path) then
+            ws.files = append(ws.files, path)
         end if
+        return ws
+    end function
+
+    function remove_file(ws, path)
+        ws.files = remove_value(ws.files, path)
         return ws
     end function
 
@@ -490,16 +519,6 @@ library studio_model
         proj.name = name
         ws.projects[idx] = proj
         return ws
-    end function
-
-    ' The id of the first project, or "" when the workspace has none.
-    function _first_project_id(ws)
-        n = count(ws.projects)
-        if n = 0 then
-            return ""
-        end if
-        p = ws.projects[0]
-        return p.id
     end function
 
     ' The project record with `id`, or nothing.
@@ -647,6 +666,10 @@ library studio_model
                 result[k] = defs[k]
             end if
         end for
+        ' A workspace from before there were several roots on show had ONE
+        ' active project whose tree was the one visible. Its root starts
+        ' expanded and the others collapsed, which is what was on screen.
+        old_active = result["active_project"]
         for each part in ["nav", "tabs"]
             sub = result[part]
             for each k in keys(defs[part])
@@ -657,6 +680,12 @@ library studio_model
             end for
             result[part] = sub
         end for
+        if not is_unknown(old_active) then
+            if old_active != "" then
+                result = studio_model.open_root(result, old_active)
+            end if
+            result = remove_key(result, "active_project")
+        end if
         result.schema_version = studio_model.schema_version()
         return result
     end function

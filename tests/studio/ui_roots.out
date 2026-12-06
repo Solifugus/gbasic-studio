@@ -1,0 +1,78 @@
+== Add Folder, Add File, and what Add File refuses ==
+-> Add Folder: adopted proj-2 ui_roots_beta
+-> Add File: file-added ui_roots_loose.txt
+   added ui_roots_loose.txt to the workspace
+-> Add File on a folder: is-folder ui_roots_beta
+-> Add File on nothing: no-file nope.txt
+nav rows=9
+  [project] ▾ Alpha
+  [dir]   ▸ docs
+  [dir]   ▸ src
+  [file]     README.md
+  [file]     main.bas
+  [project] ▾ ui_roots_beta
+  [dir]   ▸ lib
+  [file]     notes.md
+  [file]   ui_roots_loose.txt
+selected=ui_roots_loose.txt
+tabs=1
+  * doc-1 ui_roots_loose.txt
+== a folder expanded in EACH root, both at once ==
+-> expand Alpha's src: expand src
+-> expand beta's lib: expand lib
+nav rows=12
+  [project] ▾ Alpha
+  [dir]   ▸ docs
+  [dir]   ▾ src
+  [file]       a.bas
+  [file]       b.bas
+  [file]     README.md
+  [file]     main.bas
+  [project] ▾ ui_roots_beta
+  [dir]   ▾ lib
+  [file]       util.bas
+  [file]     notes.md
+  [file]   ui_roots_loose.txt
+selected=lib
+tabs=1
+  * doc-1 ui_roots_loose.txt
+== a file opened from each ==
+-> open src/a.bas: open opened doc-2
+git follows: src
+-> open lib/util.bas: open opened doc-3
+git follows: lib
+tabs: ui_roots_loose.txt,a.bas,util.bas  active: util.bas
+== selecting a folder moves Git's target, and both tabs stay ==
+-> select Alpha's docs: selected docs
+git follows: docs
+tabs: ui_roots_loose.txt,a.bas,util.bas  active: util.bas
+-> select the beta root: selected ui_roots_beta
+git follows: ui_roots_beta
+tabs: ui_roots_loose.txt,a.bas,util.bas  active: util.bas
+the header acts on: proj-2
+== activating a tab moves it back to that file's folder ==
+git follows: src
+the header acts on: proj-1
+== the loose file: opened from its row, and taken out of the workspace ==
+its menu: open, open-data, remove-file
+-> open it: open reused doc-1
+git follows its folder=true
+-> Remove from workspace: file-removed ui_roots_loose.txt
+   removed ui_roots_loose.txt from the workspace — the file is untouched
+nav rows=11
+  [project] ▾ Alpha
+  [dir]   ▸ docs
+  [dir]   ▾ src
+  [file]       a.bas
+  [file]       b.bas
+  [file]     README.md
+  [file]     main.bas
+  [project] ▾ ui_roots_beta
+  [dir]   ▾ lib
+  [file]       util.bas
+  [file]     notes.md
+selected=
+tabs=3
+  * doc-1 ui_roots_loose.txt
+    doc-2 a.bas
+    doc-3 util.bas

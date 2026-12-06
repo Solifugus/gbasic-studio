@@ -1,9 +1,8 @@
-src is row 3
+src is row 2
 -> activate src: expand src
 == expanded ==
-nav rows=8
-  [info] Workspace: ws
-  [project] ● Alpha
+nav rows=7
+  [project] ▾ Alpha
   [dir]   ▸ docs
   [dir]   ▾ src
   [file]       a.bas
@@ -14,9 +13,8 @@ selected=src
 tabs=0
 == collapse it again ==
 -> activate src again: collapse src
-nav rows=6
-  [info] Workspace: ws
-  [project] ● Alpha
+nav rows=5
+  [project] ▾ Alpha
   [dir]   ▸ docs
   [dir]   ▸ src
   [file]     README.md
@@ -26,9 +24,8 @@ tabs=0
 == a directory with nothing in it says so ==
 -> expand hollow: expand hollow
 -> expand dots: expand dots
-nav rows=10
-  [info] Workspace: ws
-  [project] ● Alpha
+nav rows=9
+  [project] ▾ Alpha
   [dir]   ▸ docs
   [dir]   ▾ dots
   [info]     (hidden files only)
@@ -40,14 +37,13 @@ nav rows=10
 selected=dots
 tabs=0
 == the notes are not rows you can act on ==
-the (empty) note is row 6
+the (empty) note is row 5
 its menu: (no menu)
 -> click it: none
 selection unchanged=[dots]
 == and a directory that HAS something gets no note at all ==
-nav rows=12
-  [info] Workspace: ws
-  [project] ● Alpha
+nav rows=11
+  [project] ▾ Alpha
   [dir]   ▸ docs
   [dir]   ▾ dots
   [info]     (hidden files only)

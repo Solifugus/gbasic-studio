@@ -3,7 +3,6 @@ settings.restore_last_session=true
 settings.recent_limit=10
 session.window=1024x768 max=true
 session.recent=/home/u/analytics/load.bas
-active_project=proj-1
 projects=1
   proj-1 Analytics
 diagnostics=settings:loaded;session:loaded;workspace:loaded

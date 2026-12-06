@@ -5,7 +5,7 @@ tabs shown:     main.bas,beta.bas
 active:         beta.bas
 hidden:         0
 == clicking the first root ==
--> click Alpha: project proj-1
+-> click Alpha: collapse ui_projtabs_proj
 documents open: 2
 tabs shown:     main.bas,beta.bas
 active:         beta.bas

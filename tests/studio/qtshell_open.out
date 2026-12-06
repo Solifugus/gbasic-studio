@@ -7,15 +7,14 @@
   status:  ready — ws — 1 project(s) — 1 open
 == the browser, which is a TREE with a depth the widget has ==
   heading: File
-    0 [Workspace: ws]
-    0 [● Alpha]
+    0 [▾ Alpha]
     1 [▸ docs]
     1 [▸ src]
     1 [  README.md]
     1 [  main.bas]
 == the menus are the toolkit's own now ==
   bar:     ["Project","File","Search","Run","Lesson","Settings"]
-  Project: ["New Project…","Open Folder…","Open Samples",unknown,"Add Project File","Close Project"]
+  Project: ["New Project…","Add Folder…","Add File…","Open Samples",unknown,"Add Project File","Remove Folder"]
   File: ["New File","New Folder","Open Data File…",unknown,"Rename Selected","Delete Selected",unknown,"Reload Changed Files","Close Tab",unknown,"Export as Markdown","Export as Measured Program"]
   Search: ["Find…","Replace…","Find in Files…",unknown,"Find Next","Find Previous",unknown,"Clear Marks"]
   Run: ["Run Section","Run Section and Go to the Next","Run All",unknown,"Stop","Force Stop",unknown,"Live","Restart Session"]

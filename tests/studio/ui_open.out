@@ -1,19 +1,17 @@
 == before: no tabs ==
-nav rows=6
-  [info] Workspace: ws
-  [project] ● Alpha
+nav rows=5
+  [project] ▾ Alpha
   [dir]   ▸ docs
   [dir]   ▸ src
   [file]     README.md
   [file]     main.bas
 selected=
 tabs=0
-main.bas is row 5
+main.bas is row 4
 -> activate main.bas: open opened doc-1
 == after: one tab, active ==
-nav rows=6
-  [info] Workspace: ws
-  [project] ● Alpha
+nav rows=5
+  [project] ▾ Alpha
   [dir]   ▸ docs
   [dir]   ▸ src
   [file]     README.md
@@ -23,9 +21,8 @@ tabs=1
   * doc-1 main.bas
 == a second file opens a second tab and takes activation ==
 -> activate README.md: open opened doc-2
-nav rows=6
-  [info] Workspace: ws
-  [project] ● Alpha
+nav rows=5
+  [project] ▾ Alpha
   [dir]   ▸ docs
   [dir]   ▸ src
   [file]     README.md
@@ -36,9 +33,8 @@ tabs=2
   * doc-2 README.md
 == re-activating an open file reuses its tab rather than duplicating it ==
 -> activate main.bas again: open reused doc-1
-nav rows=6
-  [info] Workspace: ws
-  [project] ● Alpha
+nav rows=5
+  [project] ▾ Alpha
   [dir]   ▸ docs
   [dir]   ▸ src
   [file]     README.md

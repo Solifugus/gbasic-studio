@@ -1,11 +1,12 @@
 == the header menus ==
 Project (project)
   new-project   New Project…
-  open-folder   Open Folder…
+  open-folder   Add Folder…
+  add-file      Add File…
   open-samples  Open Samples
   --
   project-file  Add Project File
-  close-project Close Project
+  close-project Remove Folder
 File (file)
   new-file      New File
   new-folder    New Folder
@@ -55,7 +56,7 @@ Settings (settings)
   --
   restore-sessionReopen last session on start
 == every item has a label and a hint, and no two share a label ==
-items=38 problems=0
+items=39 problems=0
 == an item nobody declared ==
   unknown -> no-such-item
   hint    -> []

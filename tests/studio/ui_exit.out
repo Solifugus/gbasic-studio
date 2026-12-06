@@ -2,9 +2,8 @@ dirty documents: 0
 dirty documents after typing: 1
 saved=settings,session,drafts
 == relaunching the same home ==
-nav rows=6
-  [info] Workspace: ws
-  [project] ● Alpha
+nav rows=5
+  [project] ▾ Alpha
   [dir]   ▸ docs
   [dir]   ▸ src
   [file]     README.md

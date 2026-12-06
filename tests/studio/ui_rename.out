@@ -4,9 +4,8 @@
 -> Rename onto a name already taken: exists README.md
 -> Rename to what it is already called: unchanged main.bas
 == nothing moved ==
-nav rows=6
-  [info] Workspace: ws
-  [project] ● Alpha
+nav rows=5
+  [project] ▾ Alpha
   [dir]   ▸ docs
   [dir]   ▸ src
   [file]     README.md
@@ -16,9 +15,8 @@ tabs=1
   * doc-1 main.bas
 -> Rename to entry.bas: renamed main.bas entry.bas
 == the row, the selection AND the open tab follow it ==
-nav rows=6
-  [info] Workspace: ws
-  [project] ● Alpha
+nav rows=5
+  [project] ▾ Alpha
   [dir]   ▸ docs
   [dir]   ▸ src
   [file]     README.md
@@ -27,9 +25,8 @@ selected=entry.bas
 tabs=1
   * doc-2 entry.bas
 -> Rename an unsaved document: dirty doc-2
-nav rows=6
-  [info] Workspace: ws
-  [project] ● Alpha
+nav rows=5
+  [project] ▾ Alpha
   [dir]   ▸ docs
   [dir]   ▸ src
   [file]     README.md
@@ -40,9 +37,8 @@ tabs=1
 -> activate src (expanding it): expand src
 -> Rename src to source: renamed src source
 == still expanded, under its new name ==
-nav rows=8
-  [info] Workspace: ws
-  [project] ● Alpha
+nav rows=7
+  [project] ▾ Alpha
   [dir]   ▸ docs
   [dir]   ▾ source
   [file]       a.bas

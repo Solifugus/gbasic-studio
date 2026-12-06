@@ -1,0 +1,36 @@
+== the first workspace holds the whole project ==
+overlay: overlay-saved
+  project ui_nested_proj, sections sec-3,sec-1,sec-2
+  branches: 1 next=2
+    * br-1 Experiment @sec-3
+  overlay: 1 section(s), 0 conflict(s)
+    ok      sec-2
+== a second workspace holds only the project's src/ ==
+-> open calc.bas through that root: open reused doc-1
+  project ui_nested_proj, sections sec-3,sec-1,sec-2
+  branches: 1 next=2
+    * br-1 Experiment @sec-3
+  overlay: 1 section(s), 0 conflict(s)
+    ok      sec-2
+the same project state=true
+== and after a save and a second launch ==
+in front: Reference
+  project ui_nested_proj, sections sec-3,sec-1,sec-2
+  branches: 1 next=2
+    * br-1 Experiment @sec-3
+  overlay: 1 section(s), 0 conflict(s)
+    ok      sec-2
+the same project state=true
+== with a .gstudio.json in the project, both roots agree again ==
+-> Add Project File: project-file .gstudio.json
+  project ui_nested_proj, sections sec-3,sec-1,sec-2
+  branches: 1 next=2
+    * br-1 Experiment @sec-3
+  overlay: 1 section(s), 0 conflict(s)
+    ok      sec-2
+  project ui_nested_proj, sections sec-3,sec-1,sec-2
+  branches: 1 next=2
+    * br-1 Experiment @sec-3
+  overlay: 1 section(s), 0 conflict(s)
+    ok      sec-2
+the same project state in both=true

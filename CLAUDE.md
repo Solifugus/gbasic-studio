@@ -103,7 +103,7 @@ directory with `GBASIC_PATH=lib`.
 ## Tests
 
 ```sh
-tests/run_studio.sh            # 241 cases, headless; honours GBASIC / GBASIC_STDLIB
+tests/run_studio.sh            # 243 cases, headless; honours GBASIC / GBASIC_STDLIB
 tests/run_studio_agent.sh      # 30 cases, headless AND offline (scripted transport)
 ```
 
@@ -510,8 +510,18 @@ over every root and the drop-down come next.
   `session.json` is copied ONCE to `session-v1.json` and never rewritten.
   `ui_wsmigrate` covers a shown tab, a hidden one and a draft across two
   launches; `ui_workspaces` is the shared-buffer acceptance test.
-- **No stored active project decides anything but the browser's tree** (that
-  goes in step 2). Git follows `nav.focus_path` -- set by a tree selection
+- **There is no active project (step 2).** Every root is on show at once,
+  each opened and closed on its own (`nav.open_roots`, by root ID -- apart
+  from `nav.expanded`, by path, because one folder can be a root here and a
+  subfolder of another root, and opening one must not open the other;
+  `ui_project` holds that). A root is added open. Loose files
+  (`ws.files`, Add File… -> `studio_ui.add_loose_file`) sit after the roots
+  and can be taken out ("Remove from workspace"). The "Workspace:" heading
+  row is gone (the drop-down names the workspace). Header items that need a
+  root -- Remove Folder (was Close Project), Add Project File -- act on
+  `studio_ui.root_in_focus`: the root holding the last selection or
+  activation. An old record's `active_project` opens that root on load and
+  is dropped. `ui_roots` is the browser acceptance test. Git follows `nav.focus_path` -- set by a tree selection
   (`set_selected_path`) and by activating or opening a document -- through
   `studio_ui.focus_dir`, a file's own folder since one root may hold several
   repositories. New File / New Folder: the selected folder, else the active
@@ -520,12 +530,17 @@ over every root and the drop-down come next.
   active document -- what an assistant's relative path and Find's default
   folder mean, and deliberately NOT the tree selection. Open Folder selects
   the folder it opened, which is what moves Git to it.
-- `project_path_for` looks over the roots of EVERY workspace, so which
-  project a file's anchors and results are filed under does not depend on
-  which workspace is in front.
+- **A file's PROJECT (its identity, `project_path_for`) is the nearest folder
+  holding a `.gstudio.json`, walking up from the file no higher than the
+  OUTERMOST root of ANY workspace holding it; with none, that outermost
+  root.** So a project's `src/` added as a reference root elsewhere is the
+  same project -- same anchors, branches, overlays (`ui_nested`, red under
+  the old deepest-root rule: a different project, and ids renumbered after a
+  relaunch). A nested folder with its own project file is its own project.
+  The cost: two roots nested WITHOUT a project file are now one project.
 - **Not yet:** Find's "all open files" still means every buffer, not this
-  workspace's tabs; removing a workspace (drafts kept, refused if a draft
-  cannot be written) comes with the drop-down.
+  workspace's tabs (Matthew: leave it; a "current workspace tabs" scope is
+  a separate decision).
 
 ### `qt.` IS `ui.` NOW (gBASIC push A, 2026-11-16)
 

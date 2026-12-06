@@ -7,9 +7,8 @@ selected=
 tabs=0
 -> Open Folder: adopted proj-1 ui_adopt_proj
 == the folder is a project now, named after itself, and browsable ==
-nav rows=6
-  [info] Workspace: workspace
-  [project] ● ui_adopt_proj
+nav rows=5
+  [project] ▾ ui_adopt_proj
   [dir]   ▸ docs
   [dir]   ▸ src
   [file]     README.md
@@ -18,9 +17,8 @@ selected=ui_adopt_proj
 tabs=0
 -> Open Folder on the folder already open: activated proj-1 ui_adopt_proj
 == activated rather than duplicated ==
-nav rows=6
-  [info] Workspace: workspace
-  [project] ● ui_adopt_proj
+nav rows=5
+  [project] ▾ ui_adopt_proj
   [dir]   ▸ docs
   [dir]   ▸ src
   [file]     README.md
@@ -34,9 +32,8 @@ projects=1
 -> Open Folder on a file: no-folder main.bas
 -> Open Folder on an empty path: no-path
 == untouched by all three ==
-nav rows=6
-  [info] Workspace: workspace
-  [project] ● ui_adopt_proj
+nav rows=5
+  [project] ▾ ui_adopt_proj
   [dir]   ▸ docs
   [dir]   ▸ src
   [file]     README.md
@@ -45,7 +42,7 @@ selected=ui_adopt_proj
 tabs=0
 == and what those two SAY, which is the whole point of them ==
 no folder: no folder at /srv/projects/ghost
-no path:   type a folder path into the name field, then press Open Folder
+no path:   type a folder path into the name field, then press Add Folder
 == a path as a PERSON types it ==
 ~             -> /home/u
 ~/dev/gdash   -> /home/u/dev/gdash

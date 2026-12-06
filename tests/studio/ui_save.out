@@ -1,8 +1,7 @@
 -> save with nothing open: none
 -> edit: dirty doc-1
-nav rows=6
-  [info] Workspace: ws
-  [project] ● Alpha
+nav rows=5
+  [project] ▾ Alpha
   [dir]   ▸ docs
   [dir]   ▸ src
   [file]     README.md
@@ -12,9 +11,8 @@ tabs=1
   * doc-1 * main.bas
 -> save: saved doc-1
 == clean again, and the tab marker is gone ==
-nav rows=6
-  [info] Workspace: ws
-  [project] ● Alpha
+nav rows=5
+  [project] ▾ Alpha
   [dir]   ▸ docs
   [dir]   ▸ src
   [file]     README.md

@@ -75,10 +75,10 @@
   key Ctrl+Shift+8 took=true, whitespace-on -> true
   key Ctrl+*       took=true, whitespace-off -> false
 -- the browser's own right-click menu, per row --
-  file    raised on row 4=true shown=true offers: open, open-data, rename, delete
-  dir     raised on row 2=true shown=true offers: new-file-here, new-folder-here, rename, delete
-  project raised on row 1=true shown=true offers: project-file, close-project
-  info    raised on row 0=true shown=false offers: (none)
+  file    raised on row 5=true shown=true offers: open, open-data, rename, delete
+  dir     raised on row 1=true shown=true offers: new-file-here, new-folder-here, rename, delete
+  project raised on row 0=true shown=true offers: project-file, close-project
+  info    raised on row 3=true shown=false offers: (none)
   (an all-hidden menu is not shown, which is Qt refusing rather
    than us: an empty one reads as a control that failed)
 -- Rename from that menu FILLS the field and does not rename --
@@ -103,5 +103,5 @@
   window:   false (closed on success)
   projects: 2
 -- Close Project, which had no toolbar button at all --
-  action: project-closed | closed (project) — the folder is untouched
+  action: project-closed | removed (project) from the workspace — the folder is untouched
   projects: 1

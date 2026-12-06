@@ -3,6 +3,7 @@ window studio
   menu "Project"
     item mi_new_project
     item mi_open_folder
+    item mi_add_file
     item mi_open_samples
     separator
     item mi_project_file
@@ -64,6 +65,7 @@ window studio
     item ctx_delete
     item ctx_project_file
     item ctx_close_project
+    item ctx_remove_file
   popup tab_menu
     item tabm_tab_close
     item tabm_tab_copy_path
@@ -158,10 +160,11 @@ window studio
 == and every option in it ==
   /studio                                             height=800 title=gBASIC Studio — ws width=1200
   /studio/mi_new_project                              label=New Project… tip=Open the New Project window: name it, choose where it goes, and pick what to create.
-  /studio/mi_open_folder                              label=Open Folder… tip=Choose a folder you already have and open it as a project. The chooser starts at a path typed in the name field, if there is one.
+  /studio/mi_open_folder                              label=Add Folder… tip=Choose a folder to add to this workspace as a root: a project or a plain reference folder. The chooser starts at a path typed in the name field, if there is one.
+  /studio/mi_add_file                                 label=Add File… tip=Choose a single file to add to this workspace, beside the folders, and open it.
   /studio/mi_open_samples                             label=Open Samples tip=Open a project of small sample programs, each saying what to try. Your own copy, made the first time, so edit them freely.
   /studio/mi_project_file                             label=Add Project File tip=Write a .gstudio.json in this project: a stable id so its saved state survives the folder moving, plus a place to list what the browser should hide and pin which gBASIC it runs under. Studio never creates this on its own.
-  /studio/mi_close_project                            label=Close Project tip=Take this project out of the workspace and close its tabs. The folder is untouched and Open Folder puts it back.
+  /studio/mi_close_project                            label=Remove Folder tip=Take the folder holding the current selection out of this workspace, and close its tabs here. The folder is untouched and Add Folder puts it back.
   /studio/mi_new_file                                 label=New File shortcut=Ctrl+N tip=Create a file named by the header field — in the selected folder, the folder holding the selected file, or the project root.
   /studio/mi_new_folder                               label=New Folder tip=Create a folder named by the header field — in the selected folder, the folder holding the selected file, or the project root.
   /studio/mi_open_data                                label=Open Data File… tip=Open a large delimited data file in the data view: read a window at a time, its rows that will not parse listed, and editable line by line.
@@ -202,12 +205,13 @@ window studio
   /studio/nav_menu/ctx_rename                         label=Rename…
   /studio/nav_menu/ctx_delete                         label=Delete
   /studio/nav_menu/ctx_project_file                   label=Add project file
-  /studio/nav_menu/ctx_close_project                  label=Close project
+  /studio/nav_menu/ctx_close_project                  label=Remove from workspace
+  /studio/nav_menu/ctx_remove_file                    label=Remove from workspace
   /studio/tab_menu/tabm_tab_close                     label=Close
   /studio/tab_menu/tabm_tab_copy_path                 label=Copy file path
   /studio/toolbar/save                                icon=SP_DialogSaveButton label=Save tip=Write the active document to disk. Over a file that changed underneath, press twice — the first press arms it.
   /studio/toolbar/tb_reload                           icon=SP_BrowserReload label=Reload tip=Check every open document against the file on disk: re-read the ones you have not edited, and flag the ones you have as conflicts. Nothing you typed is discarded.
-  /studio/toolbar/tb_open_folder                      icon=SP_DialogOpenButton label=Open Folder tip=Choose a folder you already have and open it as a project. The chooser starts at a path typed in the name field, if there is one.
+  /studio/toolbar/tb_open_folder                      icon=SP_DialogOpenButton label=Add Folder tip=Choose a folder to add to this workspace as a root: a project or a plain reference folder. The chooser starts at a path typed in the name field, if there is one.
   /studio/toolbar/tb_new_file                         icon=SP_FileIcon label=New File tip=Create a file named by the header field — in the selected folder, the folder holding the selected file, or the project root.
   /studio/toolbar/tb_new_folder                       icon=SP_FileDialogNewFolder label=New Folder tip=Create a folder named by the header field — in the selected folder, the folder holding the selected file, or the project root.
   /studio/toolbar/tb_whitespace                       checkable=true label=¶ tip=Draw spaces, tabs and line ends in the editor, so trailing blanks and a tab among spaces can be seen. Ctrl+Shift+8, or the ¶ on the toolbar.
@@ -260,7 +264,7 @@ window studio
   /studio/book/page_welcome                           margin=12 spacing=6
   /studio/book/page_welcome/welcome                   label=Open a file from the browser, or File ▸ New File.
 == every name it declares ==
-  mi_new_project mi_open_folder mi_open_samples mi_project_file mi_close_project mi_new_file mi_new_folder mi_open_data mi_rename mi_delete mi_reload mi_close_tab mi_export_md mi_export_measured mi_find mi_replace mi_find_in_files mi_find_next mi_find_prev mi_clear_marks mi_run_section mi_run_advance mi_run_all mi_stop mi_force_stop mi_live mi_restart_live mi_check_lesson mi_export_student mi_theme_system mi_theme_dark mi_text_bigger mi_text_smaller mi_text_reset mi_show_whitespace mi_show_inline mi_show_prose mi_restore_session nav_menu ctx_open ctx_open_data ctx_new_file_here ctx_new_folder_here ctx_rename ctx_delete ctx_project_file ctx_close_project tab_menu tabm_tab_close tabm_tab_copy_path toolbar save tb_reload tb_open_folder tb_new_file tb_new_folder tb_whitespace dock_files files text depth dock_console console run_strip run_btn run_all_btn stop_btn force_btn live_chk restart_btn snippet_btn schema_btn run_section run_standing run_state run_live run_branch prefix_head prefix_body target_head target_body err_head err_body dock_find find_title find_list dock_branch branch_list bind_btn ov_edit ov_save ov_compare ov_rebase ov_promote ov_discard ov_editor ov_diff dock_results results_body dock_tables table_list fetch_btn dock_git git_body dock_agent agent_head ask_btn agent_body status name_field book page_welcome welcome
+  mi_new_project mi_open_folder mi_add_file mi_open_samples mi_project_file mi_close_project mi_new_file mi_new_folder mi_open_data mi_rename mi_delete mi_reload mi_close_tab mi_export_md mi_export_measured mi_find mi_replace mi_find_in_files mi_find_next mi_find_prev mi_clear_marks mi_run_section mi_run_advance mi_run_all mi_stop mi_force_stop mi_live mi_restart_live mi_check_lesson mi_export_student mi_theme_system mi_theme_dark mi_text_bigger mi_text_smaller mi_text_reset mi_show_whitespace mi_show_inline mi_show_prose mi_restore_session nav_menu ctx_open ctx_open_data ctx_new_file_here ctx_new_folder_here ctx_rename ctx_delete ctx_project_file ctx_close_project ctx_remove_file tab_menu tabm_tab_close tabm_tab_copy_path toolbar save tb_reload tb_open_folder tb_new_file tb_new_folder tb_whitespace dock_files files text depth dock_console console run_strip run_btn run_all_btn stop_btn force_btn live_chk restart_btn snippet_btn schema_btn run_section run_standing run_state run_live run_branch prefix_head prefix_body target_head target_body err_head err_body dock_find find_title find_list dock_branch branch_list bind_btn ov_edit ov_save ov_compare ov_rebase ov_promote ov_discard ov_editor ov_diff dock_results results_body dock_tables table_list fetch_btn dock_git git_body dock_agent agent_head ask_btn agent_body status name_field book page_welcome welcome
 == the title carries the marker too, which is conventional ==
   cold: gBASIC Studio — ws
 == and where the record puts each dock, before any window exists ==

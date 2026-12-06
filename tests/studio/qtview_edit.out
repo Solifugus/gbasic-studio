@@ -11,8 +11,7 @@ Reload
   action=refreshed, tabs: ["main.bas","a.bas"]
 New Folder, with the field empty
   action=created
-  0 Workspace: workspace
-  0 ● qtview_edit_proj
+  0 ▾ qtview_edit_proj
   1 ▸ docs
   1 ▾ src
   2 ▸ new-folder-1

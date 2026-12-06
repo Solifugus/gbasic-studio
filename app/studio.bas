@@ -3019,7 +3019,7 @@ function on_qt_open_folder()
     path = qt_typed_name()
     if studio_ui.ui_can(G.app, "file_dialogs") then
         start = studio_ui.folder_start(G.app, qt_typed_name())
-        chosen = ui.choose_folder(G.win, { title: "Open Folder", folder: start })
+        chosen = ui.choose_folder(G.win, { title: "Add Folder", folder: start })
         if is_unknown(chosen) then
             G.last_action = "folder-cancelled"
             G.last_detail = ""
@@ -3043,12 +3043,7 @@ function on_qt_project_file()
 end function
 
 function on_qt_close_project()
-    ws = G.app.model.workspace
-    pid = ""
-    if ws != nothing then
-        pid = ws.active_project
-    end if
-    return qt_took(studio_ui.close_project(G.app, pid))
+    return qt_took(studio_ui.close_project(G.app, studio_ui.root_in_focus(G.app)))
 end function
 
 function on_qt_new_file()
@@ -4288,7 +4283,7 @@ program main(args)
         G.app = studio_view_qt.render(win, G.app, "")
         print "-- two projects, alpha active --"
         print qt_indent(join(qt_nav_cells(win), chr(10)))
-        active_before = G.app.model.workspace.active_project
+        expanded_before = join(G.app.model.workspace.nav.expanded, "|")
         print "Add project file, from the menu on BETA's row"
         z = ui.right_click(win, studio_shell_qt.part_browser(), qt_row_of("project", "beta"))
         z = ui.invoke(win, studio_shell_qt.part_nav_menu(), "hide")
@@ -4296,7 +4291,7 @@ program main(args)
         print "  action=" + G.last_action
         bf{file} = args[3] + "/.gstudio.json"
         print "  beta got the file=" + string(exists(bf))
-        print "  the active project did not move=" + string(G.app.model.workspace.active_project = active_before)
+        print "  no root was opened or closed by it=" + string(join(G.app.model.workspace.nav.expanded, "|") = expanded_before)
         print "Delete, from the menu on main.bas -- it ARMS, as the header's does"
         z = ui.right_click(win, studio_shell_qt.part_browser(), qt_row_of("file", "main.bas"))
         z = ui.invoke(win, studio_shell_qt.part_nav_menu(), "hide")
@@ -4807,7 +4802,7 @@ program main(args)
         z = ui.write(win, studio_shell_qt.part_name_field(), "")
         G.dialog_seen = nothing
         z = ui.invoke(win, qt_item("open-folder"), "press")
-        print "  the chooser, with nothing typed, starts at the active project: " + qt_dialog_said(args[3])
+        print "  the chooser, with nothing typed, starts at the active document's root: " + qt_dialog_said(args[3])
         print "  action=" + G.last_action + " -- activated, not duplicated: " + string(count(qt_nav_cells(win))) + " rows"
         pf{file} = args[3] + "/.gstudio.json"
         print "  the folder holds a project file: " + string(exists(pf))
@@ -5718,6 +5713,20 @@ program main(args)
         end for
 
         print "-- the browser's own right-click menu, per row --"
+        ' An INERT row to aim at: an expanded empty folder says "(empty)". The
+        ' workspace heading used to be one; the drop-down replaced it.
+        hollow = G.app.model.workspace.projects[0].path + "/hollow"
+        persist.ensure_dir(hollow)
+        hrows = studio_ui.nav_rows(G.app)
+        hi = 0
+        while hi < count(hrows)
+            if hrows[hi].kind = "dir" and hrows[hi].name = "hollow" then
+                hr = studio_ui.activate_row(G.app, hrows, hi)
+                G.app = hr.app
+            end if
+            hi = hi + 1
+        end while
+        z = qt_redraw()
         ' Each click is AIMED at its row (gBASIC §0.33), and the tier checks the
         ' menu was raised on that row -- see the note inside the loop for what
         ' the blind click before it was recording.

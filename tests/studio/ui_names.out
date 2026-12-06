@@ -5,9 +5,8 @@ a/b.bas   -> separator
 .         -> dots
   spaces  -> empty
 -> New File named notes.bas: created notes.bas doc-1
-nav rows=7
-  [info] Workspace: ws
-  [project] ● Alpha
+nav rows=6
+  [project] ▾ Alpha
   [dir]   ▸ docs
   [dir]   ▸ src
   [file]     README.md
@@ -19,9 +18,8 @@ tabs=1
 -> New File named notes.bas again: exists notes.bas
 -> New File named a/b.bas: invalid separator
 -> New Folder named vendor: created vendor
-nav rows=8
-  [info] Workspace: ws
-  [project] ● Alpha
+nav rows=7
+  [project] ▾ Alpha
   [dir]   ▸ docs
   [dir]   ▸ src
   [dir]   ▸ vendor

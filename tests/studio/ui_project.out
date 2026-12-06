@@ -1,22 +1,37 @@
-== Alpha active ==
-nav rows=7
-  [info] Workspace: ws
-  [project] ● Alpha
-  [project] ○ Beta
+== two roots, both open ==
+nav rows=8
+  [project] ▾ Alpha
   [dir]   ▸ docs
   [dir]   ▸ src
   [file]     README.md
   [file]     main.bas
-selected=
-tabs=0
-Beta is row 2
--> activate Beta: project proj-2
-== Beta active — the tree below is Beta's ==
-nav rows=5
-  [info] Workspace: ws
-  [project] ○ Alpha
-  [project] ● Beta
+  [project] ▾ Beta
   [file]     a.bas
   [file]     b.bas
 selected=
+tabs=0
+Beta is row 5
+-> activate Beta: collapse src
+== Beta closed; Alpha's src untouched ==
+nav rows=6
+  [project] ▾ Alpha
+  [dir]   ▸ docs
+  [dir]   ▸ src
+  [file]     README.md
+  [file]     main.bas
+  [project] ▸ Beta
+selected=src
+tabs=0
+-> activate Alpha's src: expand src
+== Alpha's src open; Beta still closed ==
+nav rows=8
+  [project] ▾ Alpha
+  [dir]   ▸ docs
+  [dir]   ▾ src
+  [file]       a.bas
+  [file]       b.bas
+  [file]     README.md
+  [file]     main.bas
+  [project] ▸ Beta
+selected=src
 tabs=0

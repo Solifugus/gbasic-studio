@@ -172,7 +172,7 @@ program main(args)
         app = studio.launch(home)
         print studio.nav_summary(app)
         ws = app.model.workspace
-        proj = studio_model.project_by_id(ws, ws.active_project)
+        proj = ws.projects[0]
         nodes = filetree.scan(proj.path, ws.nav.expanded)
         print "browser:"
         print filetree.dump(nodes)
@@ -202,7 +202,8 @@ program main(args)
         legacy_ws = studio_model.new_workspace("ws-1", "old-home")
         legacy_ws = studio_model.add_project(legacy_ws, "Alpha", "/home/u/alpha")
         legacy_ws = studio_model.add_project(legacy_ws, "Beta", "/home/u/beta")
-        legacy_ws = studio_model.set_active_project(legacy_ws, "proj-2")
+        ' What an old file held: one ACTIVE project, the one whose tree showed.
+        legacy_ws["active_project"] = "proj-2"
         persist.write_atomic(home + "/workspaces/ws-1.json", legacy_ws)
         legacy_session = studio_model.default_session()
         legacy_session.active_workspace = "ws-1"

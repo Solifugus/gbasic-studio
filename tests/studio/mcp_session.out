@@ -35,7 +35,7 @@ external offered: false
 frame offered: false
 -- open_folder  ok
    <slow>
-   status: opened slow
+   status: added slow to the workspace
 -- open_document  ok
    slow.bas
    status: ready — workspace — 1 project(s) — 1 open

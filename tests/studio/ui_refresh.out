@@ -1,7 +1,6 @@
 == two tabs open ==
-nav rows=6
-  [info] Workspace: ws
-  [project] ● Alpha
+nav rows=5
+  [project] ▾ Alpha
   [dir]   ▸ docs
   [dir]   ▸ src
   [file]     README.md
@@ -11,9 +10,8 @@ tabs=2
     doc-1 main.bas
   * doc-2 README.md
 -> Refresh: refreshed reloaded=doc-1 conflicts=doc-2 deleted=
-nav rows=6
-  [info] Workspace: ws
-  [project] ● Alpha
+nav rows=5
+  [project] ▾ Alpha
   [dir]   ▸ docs
   [dir]   ▸ src
   [file]     README.md

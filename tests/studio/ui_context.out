@@ -13,7 +13,8 @@ before the start: (no menu)
   rename -> Rename…
   delete -> Delete
   project-file -> Add project file
-  close-project -> Close project
+  close-project -> Remove from workspace
+  remove-file -> Remove from workspace
 == right-click selects, it does not open ==
 -> select main.bas: selected main.bas
 tabs=0
@@ -23,7 +24,7 @@ tabs=0
 still open=1
 == saved, and then it closes ==
 -> Close project: project-closed Alpha
-   closed Alpha — the folder is untouched
+   removed Alpha from the workspace — the folder is untouched
 projects=0
 tabs=0
 selection=[]

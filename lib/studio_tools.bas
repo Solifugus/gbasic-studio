@@ -619,7 +619,9 @@ library studio_tools
         if ws = nothing then
             return { workspace: "", projects: 0, active: "", root: "" }
         end if
-        proj = studio_model.project_by_id(ws, ws.active_project)
+        ' "active" is the root holding the current focus -- there is no stored
+        ' active project, every root being on show at once.
+        proj = studio_model.project_by_id(ws, studio_ui.root_in_focus(app))
         nm = ""
         root = ""
         if proj != nothing then

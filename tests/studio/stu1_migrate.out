@@ -4,7 +4,6 @@ settings.restore_last_session=true
 settings.recent_limit=10
 session.window=1200x800 max=false
 session.recent=
-active_project=proj-2
 projects=2
   proj-1 Alpha
   proj-2 Beta
@@ -18,7 +17,6 @@ settings.restore_last_session=true
 settings.recent_limit=10
 session.window=1200x800 max=false
 session.recent=
-active_project=proj-2
 projects=2
   proj-1 Alpha
   proj-2 Beta

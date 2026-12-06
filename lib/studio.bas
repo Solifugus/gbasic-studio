@@ -437,7 +437,7 @@ library studio
     end function
 
     ' Whether a workspace OTHER than the active one has this document open.
-    function _open_elsewhere(app, doc_id)
+    function open_elsewhere(app, doc_id)
         cur = ""
         if app.model.workspace != nothing then
             cur = app.model.workspace.id
@@ -509,7 +509,6 @@ library studio
         if ws = nothing then
             lines = append(lines, "projects=none")
         else
-            lines = append(lines, "active_project=" + ws.active_project)
             lines = append(lines, "projects=" + count(ws.projects))
             for each pr in ws.projects
                 lines = append(lines, "  " + pr.id + " " + pr.name)
@@ -630,7 +629,6 @@ library studio
         if ws = nothing then
             lines = append(lines, "projects=none")
         else
-            lines = append(lines, "active_project=" + ws.active_project)
             lines = append(lines, "projects=" + count(ws.projects))
             for each pr in ws.projects
                 lines = append(lines, "  " + pr.id + " " + pr.name)
@@ -726,7 +724,7 @@ library studio
     function close_document(app, id, decision)
         ws = app.model.workspace
         if ws != nothing then
-            if studio_model.has_tab(ws, id) and studio._open_elsewhere(app, id) then
+            if studio_model.has_tab(ws, id) and studio.open_elsewhere(app, id) then
                 ws = studio_model.remove_tab(ws, id)
                 app = studio.set_workspace(app, ws)
                 dm = app.dm

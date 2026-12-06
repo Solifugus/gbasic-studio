@@ -1217,7 +1217,7 @@ function _toolbar(app)
         studio_shell_qt._tb_item(app, "tb_reload", "Reload", "SP_BrowserReload",
                                  studio_ui.menu_hint("reload")),
         bare("separator"),
-        studio_shell_qt._tb_item(app, "tb_open_folder", "Open Folder", "SP_DialogOpenButton",
+        studio_shell_qt._tb_item(app, "tb_open_folder", "Add Folder", "SP_DialogOpenButton",
                                  studio_ui.menu_hint("open-folder")),
         studio_shell_qt._tb_item(app, "tb_new_file", "New File", "SP_FileIcon",
                                  studio_ui.menu_hint("new-file")),

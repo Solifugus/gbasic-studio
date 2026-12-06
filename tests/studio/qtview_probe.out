@@ -1,10 +1,9 @@
 -- the Qt shell, opened and rendered --
   title:    gBASIC Studio — workspace
   status:   ready — workspace — 1 project(s) — 0 open
-  rows:     6
+  rows:     5
   heading:  File
-    0 [Workspace: workspace]
-    0 [● (project)]
+    0 [▾ (project)]
     1 [▸ docs]
     1 [▸ src]
     1 [  README.md]

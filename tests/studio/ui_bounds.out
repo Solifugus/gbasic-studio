@@ -1,11 +1,9 @@
--> row 0 (the workspace header): none
 -> row -1: out-of-range
 -> row 9999: out-of-range
 -> row count(rows): out-of-range
 == model untouched by every one of them ==
-nav rows=6
-  [info] Workspace: ws
-  [project] ● Alpha
+nav rows=5
+  [project] ▾ Alpha
   [dir]   ▸ docs
   [dir]   ▸ src
   [file]     README.md

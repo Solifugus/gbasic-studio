@@ -14,15 +14,19 @@ plan: planned files=main.bas,README.md,LICENSE,.gitignore git=true projfile=true
 nothing was created=true
 == create it for real ==
 -> Create: project-created My Thing — main.bas, README.md, LICENSE, .gitignore, .gstudio.json, git
-nav rows=7
-  [info] Workspace: ws
-  [project] ○ Alpha
-  [project] ● My Thing
+nav rows=11
+  [project] ▾ Alpha
+  [dir]   ▸ docs
+  [dir]   ▸ made
+  [dir]   ▸ src
+  [file]     README.md
+  [file]     main.bas
+  [project] ▾ My Thing
   [file]     .gstudio.json
   [file]     LICENSE
   [file]     README.md
   [file]     main.bas
-selected=
+selected=my-thing
 tabs=0
 on disk: .git .gitignore .gstudio.json LICENSE README.md main.bas
 -- main.bas --

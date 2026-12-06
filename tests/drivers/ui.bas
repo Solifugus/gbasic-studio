@@ -301,6 +301,27 @@ function acts(rows, i)
 end function
 
 ' The tab row, by basename, which is what a user reads off it.
+' What a document's project state holds, as the ACTIVE workspace reaches
+' it: which project, the section ids, the branches and the overlay.
+function identity(app)
+  vw = studio_ui.view_for(app)
+  app = vw.app
+  ps = studio_ui.project_state(app)
+  app = ps.app
+  d = studio_docs.active_doc(app.dm)
+  print "  project " + leafof(ps.path) + ", sections " + secids(vw.st)
+  tree = studio_ui.branch_tree(app)
+  for each l in split(studio_branches.summary(tree, studio_ui.doc_key(d), vw.st), "\n")
+    print "  " + l
+  end for
+  ab = studio_ui.active_branch(app)
+  app = ab.app
+  for each l in studio_overlays.summary(studio_ui.overlays(app), ab.id, vw.st)
+    print "  " + l
+  end for
+  return { app: app, key: ps.key }
+end function
+
 ' The active workspace, its tabs and its active tab, path-free.
 function wsline(app)
   ws = app.model.workspace
@@ -553,10 +574,9 @@ program main(args)
     banner("initial rows")
     show(app)
 
-    banner("a second project, and it becomes active")
+    banner("a second root, shown beside the first")
     ws = app.model.workspace
     ws = studio_model.add_project(ws, "Beta", projdir + "/ghost")
-    ws = studio_model.set_active_project(ws, "proj-2")
     app = studio.set_workspace(app, ws)
     show(app)
   end if
@@ -644,13 +664,17 @@ program main(args)
     show(app)
   end if
 
-  ' ---- project: activating a project row reroots the tree ------------------
+  ' ---- project: a root row opens and closes its own tree --------------------
+  '
+  ' Every root is on show at once (there is no active project). Beta is
+  ' rooted at Alpha's src/, the same folder twice, so this is also the case
+  ' that a root's expansion is its OWN: collapsing Beta leaves Alpha's src
+  ' row as it was, and opening Alpha's src leaves Beta closed.
   if mode = "project" then
     ws = app.model.workspace
-    ' Beta is rooted at Alpha's src/, so activating it visibly reroots the tree.
     ws = studio_model.add_project(ws, "Beta", projdir + "/src")
     app = studio.set_workspace(app, ws)
-    banner("Alpha active")
+    banner("two roots, both open")
     show(app)
 
     rows = studio_ui.nav_rows(app)
@@ -658,15 +682,21 @@ program main(args)
     print "Beta is row " + i
     r = studio_ui.activate_row(app, rows, i)
     app = act("activate Beta", r)
-    banner("Beta active — the tree below is Beta's")
+    banner("Beta closed; Alpha's src untouched")
+    show(app)
+
+    rows = studio_ui.nav_rows(app)
+    r = studio_ui.activate_row(app, rows, row_index(rows, "dir", "src"))
+    app = act("activate Alpha's src", r)
+    banner("Alpha's src open; Beta still closed")
     show(app)
   end if
 
   ' ---- bounds: rows that must do nothing, and indexes that do not exist ----
   if mode = "bounds" then
     rows = studio_ui.nav_rows(app)
-    r = studio_ui.activate_row(app, rows, 0)
-    app = act("row 0 (the workspace header)", r)
+    ' (Row 0 was the inert "Workspace:" heading; the workspace drop-down
+    ' replaced it. The inert rows left are the notes, which ui_expand clicks.)
     r = studio_ui.activate_row(app, rows, -1)
     app = act("row -1", r)
     r = studio_ui.activate_row(app, rows, 9999)
@@ -777,7 +807,7 @@ program main(args)
     ' The directory must be real: a project whose path does not exist scans to an
     ' empty browser and is indistinguishable from a broken one.
     ws = app.model.workspace
-    p1 = studio_model.project_by_id(ws, ws.active_project)
+    p1 = studio_model.last_project(ws)
     pd{file} = p1.path
     print "project dir created=" + exists(pd)
     print "project dir leaf=" + studio_ui._leaf(p1.path)
@@ -837,7 +867,6 @@ program main(args)
     banner("the selection is in one root; another root was added after")
     ws2 = app.model.workspace
     ws2 = studio_model.add_project(ws2, "Beta", projdir + "/docs")
-    ws2 = studio_model.set_active_project(ws2, "proj-2")
     app = studio.set_workspace(app, ws2)
     print "selection still points at " + studio_ui._leaf(app.model.workspace.nav.selected_path)
     r = studio_ui.new_file(app, "")
@@ -3286,6 +3315,175 @@ program main(args)
     app = studio.switch_workspace(app, "ws-2")
     wsline(app)
     print "   " + docline(app, id)
+  end if
+
+  ' ---- roots: several folders and a loose file in one workspace --------------
+  '
+  ' Matthew's browser test (docs/ROADMAP.md, "Workspaces"): two independent
+  ' folders and one loose file; both folders expanded at once; a file opened
+  ' from each; and selecting a folder moves Git's target while both editor
+  ' tabs stay on show.
+  if mode = "roots" then
+    beta = projdir + "/../ui_roots_beta"
+    persist.ensure_dir(beta + "/lib")
+    uf{file} = beta + "/lib/util.bas"
+    write(uf, "print \"util\"\n")
+    nf{file} = beta + "/notes.md"
+    write(nf, "# notes\n")
+    loose = projdir + "/../ui_roots_loose.txt"
+    lf{file} = loose
+    write(lf, "a loose note\n")
+
+    banner("Add Folder, Add File, and what Add File refuses")
+    r = studio_ui.adopt_folder(app, beta)
+    app = act("Add Folder", r)
+    r = studio_ui.add_loose_file(app, loose)
+    app = act("Add File", r)
+    print "   " + studio_ui.action_notice(r.action, r.detail)
+    r = studio_ui.add_loose_file(app, beta)
+    app = act("Add File on a folder", r)
+    r = studio_ui.add_loose_file(app, projdir + "/nope.txt")
+    app = act("Add File on nothing", r)
+    show(app)
+
+    banner("a folder expanded in EACH root, both at once")
+    rows = studio_ui.nav_rows(app)
+    r = studio_ui.activate_row(app, rows, row_index(rows, "dir", "src"))
+    app = act("expand Alpha's src", r)
+    rows = studio_ui.nav_rows(app)
+    r = studio_ui.activate_row(app, rows, row_index(rows, "dir", "lib"))
+    app = act("expand beta's lib", r)
+    show(app)
+
+    banner("a file opened from each")
+    rows = studio_ui.nav_rows(app)
+    r = studio_ui.activate_row(app, rows, row_index(rows, "file", "a.bas"))
+    app = act("open src/a.bas", r)
+    print "git follows: " + studio_ui._leaf(studio_ui.git_root(app))
+    rows = studio_ui.nav_rows(app)
+    r = studio_ui.activate_row(app, rows, row_index(rows, "file", "util.bas"))
+    app = act("open lib/util.bas", r)
+    print "git follows: " + studio_ui._leaf(studio_ui.git_root(app))
+    print "tabs: " + tabnames(app) + "  active: " + leafof(studio_docs.active_doc(app.dm).path)
+
+    banner("selecting a folder moves Git's target, and both tabs stay")
+    rows = studio_ui.nav_rows(app)
+    r = studio_ui.select_row(app, rows, row_index(rows, "dir", "docs"))
+    app = act("select Alpha's docs", r)
+    print "git follows: " + studio_ui._leaf(studio_ui.git_root(app))
+    print "tabs: " + tabnames(app) + "  active: " + leafof(studio_docs.active_doc(app.dm).path)
+    rows = studio_ui.nav_rows(app)
+    r = studio_ui.select_row(app, rows, row_index(rows, "project", "ui_roots_beta"))
+    app = act("select the beta root", r)
+    print "git follows: " + studio_ui._leaf(studio_ui.git_root(app))
+    print "tabs: " + tabnames(app) + "  active: " + leafof(studio_docs.active_doc(app.dm).path)
+    print "the header acts on: " + studio_ui.root_in_focus(app)
+
+    banner("activating a tab moves it back to that file's folder")
+    for each d in app.dm.docs
+      if d.display_name = "a.bas" then
+        app = studio.set_active_document(app, d.id)
+      end if
+    end for
+    print "git follows: " + studio_ui._leaf(studio_ui.git_root(app))
+    print "the header acts on: " + studio_ui.root_in_focus(app)
+
+    banner("the loose file: opened from its row, and taken out of the workspace")
+    rows = studio_ui.nav_rows(app)
+    li = row_index(rows, "file", "ui_roots_loose.txt")
+    print "its menu: " + join(studio_ui.context_actions(rows, li), ", ")
+    r = studio_ui.activate_row(app, rows, li)
+    app = act("open it", r)
+    print "git follows its folder=" + string(studio_ui.git_root(app) = studio_docs._dirname(studio_docs._canonical(loose)))
+    r = studio_ui.remove_loose_file(app, studio_docs._canonical(loose))
+    app = act("Remove from workspace", r)
+    print "   " + studio_ui.action_notice(r.action, r.detail)
+    show(app)
+  end if
+
+  ' ---- nested: a project's src/ as a reference root elsewhere ---------------
+  '
+  ' Project identity must not depend on which workspace shows a file, nor on
+  ' which of its folders that workspace holds: a file reached through a root
+  ' that is only the project's src/ is still that project's -- its section
+  ' ids, its branches, its overlays -- with no project file and with one.
+  if mode = "nested" then
+    calc = projdir + "/src/calc.bas"
+    cf{file} = calc
+    write(cf, "function one()\n  return 1\nend function\n\nfunction two()\n  return 2\nend function\n")
+
+    banner("the first workspace holds the whole project")
+    rows = studio_ui.nav_rows(app)
+    r = studio_ui.activate_row(app, rows, row_index(rows, "dir", "src"))
+    app = r.app
+    rows = studio_ui.nav_rows(app)
+    r = studio_ui.activate_row(app, rows, row_index(rows, "file", "calc.bas"))
+    app = r.app
+    id = studio_docs.active_doc(app.dm).id
+    vw = studio_ui.view_for(app)
+    app = vw.app
+    ' An insertion above, so the ids are NOT in file order: a state derived
+    ' afresh would number them 1, 2, 3 and could not pass for this one.
+    app = studio.edit_document(app, id, "function zero()\n  return 0\nend function\n\nfunction one()\n  return 1\nend function\n\nfunction two()\n  return 2\nend function\n")
+    sv = studio_ui.save_active(app, "")
+    app = sv.app
+    r = studio_ui.sync_cursor(app, id, 0, 0)
+    app = r.app
+    brows = studio_ui.branch_rows(app)
+    app = brows.app
+    r = studio_ui.activate_branch_row(app, brows.rows, count(brows.rows) - 1, "Experiment")
+    app = r.app
+    r = studio_ui.sync_cursor(app, id, 9, 0)
+    app = r.app
+    b = studio_ui.begin_overlay(app)
+    app = b.app
+    r = studio_ui.save_overlay(app, "function two()\n  return 22\nend function")
+    app = r.app
+    print "overlay: " + r.action
+    key1 = ""
+    i1 = identity(app)
+    app = i1.app
+    key1 = i1.key
+
+    banner("a second workspace holds only the project's src/")
+    app = studio.create_workspace(app, "Reference")
+    ws = app.model.workspace
+    ws = studio_model.add_project(ws, "src only", projdir + "/src")
+    app = studio.set_workspace(app, ws)
+    rows = studio_ui.nav_rows(app)
+    r = studio_ui.activate_row(app, rows, row_index(rows, "file", "calc.bas"))
+    app = act("open calc.bas through that root", r)
+    r = studio_ui.sync_cursor(app, id, 9, 0)
+    app = r.app
+    i2 = identity(app)
+    app = i2.app
+    print "the same project state=" + string(i2.key = key1)
+
+    banner("and after a save and a second launch")
+    saved = studio.persist(app)
+    app = studio.launch(home)
+    print "in front: " + app.model.workspace.name
+    r = studio_ui.sync_cursor(app, id, 9, 0)
+    app = r.app
+    i3 = identity(app)
+    app = i3.app
+    print "the same project state=" + string(i3.key = key1)
+
+    banner("with a .gstudio.json in the project, both roots agree again")
+    app = studio.switch_workspace(app, "ws-1")
+    app["clock_fixed"] = 1758600000
+    r = studio_ui.add_project_file(app, "proj-1")
+    app = act("Add Project File", r)
+    r = studio_ui.sync_cursor(app, id, 9, 0)
+    app = r.app
+    i4 = identity(app)
+    app = i4.app
+    app = studio.switch_workspace(app, "ws-2")
+    r = studio_ui.sync_cursor(app, id, 9, 0)
+    app = r.app
+    i5 = identity(app)
+    app = i5.app
+    print "the same project state in both=" + string(i4.key = i5.key)
   end if
 
   ' ---- wsmigrate: a home from before workspaces -----------------------------

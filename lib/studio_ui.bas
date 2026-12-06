@@ -91,29 +91,49 @@ library studio_ui
     ' had inside the workspace — only the file they land in changed. It is NOT
     ' written on every mutation: the section fold runs at cursor-move rate.
 
-    ' Which project a document belongs to, by path prefix, LONGEST match first
-    ' so a project nested inside another wins. "" when the document is under no
-    ' project at all, which is a real case — a file can be opened by path with
-    ' no project adopted — and its state then lives in memory only.
+    ' Which project a document belongs to: its IDENTITY, the same whichever
+    ' workspace shows it, and whichever of its folders that workspace holds.
+    '
+    ' The nearest folder holding a `.gstudio.json`, walking up from the file
+    ' but no higher than the OUTERMOST root (of any workspace) that holds it;
+    ' with none, that outermost root. So a project's `src/` added as a
+    ' reference root elsewhere is still that project: its anchors, branches
+    ' and overlays. A nested folder with its own project file is a project of
+    ' its own, as it always was. "" when the document is under no root at
+    ' all, which is a real case -- a file can be opened by path with nothing
+    ' adopted -- and its state then lives in memory only.
     function project_path_for(app, doc)
         if doc = nothing then
             return ""
         end if
-        ' `_under` already exists here and already refuses "/a/srcery" as a
-        ' child of "/a/src" — the separator is part of the test.
-        '
-        ' Over the roots of EVERY workspace, not only the one in front: a file
-        ' open in two workspaces is one document with one history, so which
-        ' project it belongs to cannot depend on which workspace is showing.
-        best = ""
+        ' `_under` already refuses "/a/srcery" as a child of "/a/src" -- the
+        ' separator is part of the test.
+        outer = ""
         for each pr in studio_ui._all_roots(app)
             if studio_ui._under(doc.path, pr.path) then
-                if len(pr.path) > len(best) then
-                    best = pr.path
+                if outer = "" or len(pr.path) < len(outer) then
+                    outer = pr.path
                 end if
             end if
         end for
-        return best
+        if outer = "" then
+            return ""
+        end if
+        dir = studio_docs._dirname(doc.path)
+        while dir != ""
+            pf{file} = dir + "/.gstudio.json"
+            if exists(pf) then
+                return dir
+            end if
+            if dir = outer then
+                return outer
+            end if
+            if not studio_ui._under(dir, outer) then
+                return outer
+            end if
+            dir = studio_docs._dirname(dir)
+        end while
+        return outer
     end function
 
     ' The roots (projects) of every workspace the session holds, the one in
@@ -149,7 +169,7 @@ library studio_ui
         end if
         best = nothing
         for each pr in ws.projects
-            if studio_ui._under(path, pr.path) then
+            if pr.path = path or studio_ui._under(path, pr.path) then
                 if best = nothing then
                     best = pr
                 else
@@ -396,21 +416,34 @@ library studio_ui
             rows = append(rows, studio_ui._row("info", "or Open Folder… opens one you already have", 0, "", "", ""))
             return rows
         end if
-        rows = append(rows, studio_ui._row("info", "Workspace: " + ws.name, 0, "", "", ""))
-        for each pr in ws.projects
-            ' A STATUS marker, not indentation: which project is active. It is
-            ' the glyph rather than part of the name so the renderer can tell
-            ' the two apart, and `row_label` puts them back together.
-            marker = studio_ui.glyph_inactive()
-            if pr.id = ws.active_project then
-                marker = studio_ui.glyph_active()
-            end if
-            rows = append(rows, studio_ui._row("project", pr.name, 0, marker, pr.path, pr.id))
-        end for
-        proj = studio_model.project_by_id(ws, ws.active_project)
-        if proj = nothing then
+        ' No "Workspace: ..." heading: the window's workspace drop-down says
+        ' which workspace this is.
+        if count(ws.projects) = 0 and count(ws.files) = 0 then
+            rows = append(rows, studio_ui._row("info", "Add Folder… or Add File… puts work here", 0, "", "", ""))
             return rows
         end if
+        ' EVERY root, each expandable on its own, so several folders can be
+        ' browsed at once. A root's expansion is `nav.open_roots`, by id.
+        for each pr in ws.projects
+            open = studio_model.is_root_open(ws, pr.id)
+            glyph = studio_ui.glyph_closed()
+            if open then
+                glyph = studio_ui.glyph_open()
+            end if
+            rows = append(rows, studio_ui._row("project", pr.name, 0, glyph, pr.path, pr.id))
+            if open then
+                rows = studio_ui._root_rows(rows, ws, pr)
+            end if
+        end for
+        ' Loose files, beside the roots.
+        for each f in ws.files
+            rows = append(rows, studio_ui._row("file", studio_ui._leaf(f), 0, studio_ui.glyph_file(), f, ""))
+        end for
+        return rows
+    end function
+
+    ' An expanded root's tree, appended to `rows`.
+    function _root_rows(rows, ws, proj)
         ' The project's own say about what is not worth showing. Read per
         ' redraw on purpose (see `project_id`): `filetree.scan` below walks the
         ' tree anyway, so one small file is inside the noise, and editing
@@ -418,6 +451,15 @@ library studio_ui
         spec = studio_projfile.read_spec(proj.path)
         nodes = filetree.scan(proj.path, ws.nav.expanded)
         flat = filetree.flatten(nodes)
+        note = studio_ui._empty_note(flat, 0, 0 - 1, spec)
+        if note != "" then
+            here{dir} = proj.path
+            if not exists(here) then
+                note = "(folder not found)"
+            end if
+            rows = append(rows, studio_ui._row("info", note, 1, "", "", proj.id))
+            return rows
+        end if
         i = 0
         n = count(flat)
         while i < n
@@ -438,7 +480,7 @@ library studio_ui
                 end if
             end if
             ' One deeper than `filetree` counts, because everything in the tree
-            ' sits under the project row above it.
+            ' sits under its root's row.
             rows = append(rows, studio_ui._row(r.kind, r.name, r.depth + 1, glyph, r.path, proj.id))
             ' An EXPANDED directory with nothing to show says so.
             '
@@ -622,12 +664,19 @@ library studio_ui
             return { app: app, action: "none", detail: "" }
         end if
 
+        ' A ROOT opens and closes like a directory. There is no active project
+        ' to switch to: every root is on show at once.
         if kind = "project" then
             ws = app.model.workspace
-            ws = studio_model.set_active_project(ws, row.project_id)
+            was_open = studio_model.is_root_open(ws, row.project_id)
+            ws = studio_model.toggle_root(ws, row.project_id)
+            ws = studio_model.set_selected_path(ws, row.path)
             app = studio.set_workspace(app, ws)
-            app = studio_ui.focus_visible_doc(app)
-            return { app: app, action: "project", detail: row.project_id }
+            act = "expand"
+            if was_open then
+                act = "collapse"
+            end if
+            return { app: app, action: act, detail: row.path }
         end if
 
         if kind = "dir" then
@@ -1110,9 +1159,8 @@ library studio_ui
         persist.ensure_dir(dir)
         ws = studio_model.add_project(ws, name, dir)
         proj = studio_model.last_project(ws)
-        ws = studio_model.set_active_project(ws, proj.id)
+        ws = studio_model.set_selected_path(ws, dir)
         app = studio.set_workspace(app, ws)
-        app = studio_ui.focus_visible_doc(app)
         return { app: app, action: "created", detail: proj.id + " " + name }
     end function
 
@@ -1448,9 +1496,8 @@ library studio_ui
         end if
         ws = studio_model.add_project(ws, plan.name, plan.path)
         proj = studio_model.last_project(ws)
-        ws = studio_model.set_active_project(ws, proj.id)
+        ws = studio_model.set_selected_path(ws, plan.path)
         app = studio.set_workspace(app, ws)
-        app = studio_ui.focus_visible_doc(app)
         ' Its OWN action, not the "created" that New File answers with. That
         ' one reduces its detail to a single token, which for a project is the
         ' minted id — "created proj-1", about a thing the user named. Here the
@@ -1604,22 +1651,22 @@ library studio_ui
         persist.write_text_atomic(path, "")
         ' A file created inside a collapsed directory would exist and not be on
         ' screen, which reads as the button having done nothing.
-        if studio_ui._is_root(ws, dir) = false then
-            ws = studio_model.expand_path(ws, dir)
-        end if
+        ws = studio_ui._reveal(ws, dir)
         ws = studio_model.set_selected_path(ws, path)
         app = studio.set_workspace(app, ws)
         opened = studio.open_from_browser(app, studio_ui._root_id(app, path), path)
         return { app: opened.app, action: "created", detail: path + " " + opened.id }
     end function
 
-    function _is_root(ws, dir)
+    ' Open whatever has to be open for something just created in `dir` to be
+    ' on screen: the folder itself, and the root, if `dir` is one.
+    function _reveal(ws, dir)
         for each pr in ws.projects
             if pr.path = dir then
-                return true
+                ws = studio_model.open_root(ws, pr.id)
             end if
         end for
-        return false
+        return studio_model.expand_path(ws, dir)
     end function
 
     function _root_id(app, path)
@@ -1652,9 +1699,7 @@ library studio_ui
         end if
         path = dir + "/" + chosen.name
         persist.ensure_dir(path)
-        if studio_ui._is_root(ws, dir) = false then
-            ws = studio_model.expand_path(ws, dir)
-        end if
+        ws = studio_ui._reveal(ws, dir)
         app = studio.set_workspace(app, ws)
         return { app: app, action: "created", detail: path }
     end function
@@ -1737,12 +1782,7 @@ library studio_ui
             was_active = doc.id = app.dm.active
             c = studio.close_document(app, doc.id, "discard")
             app = c.app
-            proj = studio_model.project_by_id(ws, ws.active_project)
-            pid = ""
-            if proj != nothing then
-                pid = proj.id
-            end if
-            opened = studio.open_from_browser(app, pid, dest)
+            opened = studio.open_from_browser(app, studio_ui._root_id(app, dest), dest)
             app = opened.app
             if was_active then
                 app = studio.set_active_document(app, opened.id)
@@ -2542,7 +2582,7 @@ library studio_ui
     ' particular row shows.
     function context_all()
         return ["open", "open-data", "new-file-here", "new-folder-here", "rename", "delete",
-                "project-file", "close-project"]
+                "project-file", "close-project", "remove-file"]
     end function
 
     ' What this row offers, or [] for a row that offers nothing. An empty list
@@ -2557,6 +2597,11 @@ library studio_ui
         end if
         r = rows[index]
         if r.kind = "file" then
+            ' A LOOSE file (one of the workspace's own, beside the roots) can
+            ' be taken out of the workspace; a file inside a root cannot.
+            if r.depth = 0 and r.project_id = "" then
+                return ["open", "open-data", "remove-file"]
+            end if
             return ["open", "open-data", "rename", "delete"]
         end if
         if r.kind = "dir" then
@@ -2595,7 +2640,10 @@ library studio_ui
             return "Add project file"
         end if
         if action = "close-project" then
-            return "Close project"
+            return "Remove from workspace"
+        end if
+        if action = "remove-file" then
+            return "Remove from workspace"
         end if
         return action
     end function
@@ -3132,7 +3180,7 @@ library studio_ui
     function menus()
         out = []
         out = append(out, { id: "project", label: "Project",
-                            items: ["new-project", "open-folder", "open-samples", "-",
+                            items: ["new-project", "open-folder", "add-file", "open-samples", "-",
                                     "project-file", "close-project"] })
         out = append(out, { id: "file", label: "File",
                             items: ["new-file", "new-folder", "open-data", "-",
@@ -3198,7 +3246,10 @@ library studio_ui
             return "New Project…"
         end if
         if action = "open-folder" then
-            return "Open Folder…"
+            return "Add Folder…"
+        end if
+        if action = "add-file" then
+            return "Add File…"
         end if
         if action = "open-samples" then
             return "Open Samples"
@@ -3207,7 +3258,7 @@ library studio_ui
             return "Add Project File"
         end if
         if action = "close-project" then
-            return "Close Project"
+            return "Remove Folder"
         end if
         if action = "new-file" then
             return "New File"
@@ -3420,7 +3471,10 @@ library studio_ui
             return "Open the New Project window: name it, choose where it goes, and pick what to create."
         end if
         if action = "open-folder" then
-            return "Choose a folder you already have and open it as a project. The chooser starts at a path typed in the name field, if there is one."
+            return "Choose a folder to add to this workspace as a root: a project or a plain reference folder. The chooser starts at a path typed in the name field, if there is one."
+        end if
+        if action = "add-file" then
+            return "Choose a single file to add to this workspace, beside the folders, and open it."
         end if
         if action = "open-samples" then
             return "Open a project of small sample programs, each saying what to try. Your own copy, made the first time, so edit them freely."
@@ -3429,7 +3483,7 @@ library studio_ui
             return "Write a .gstudio.json in this project: a stable id so its saved state survives the folder moving, plus a place to list what the browser should hide and pin which gBASIC it runs under. Studio never creates this on its own."
         end if
         if action = "close-project" then
-            return "Take this project out of the workspace and close its tabs. The folder is untouched and Open Folder puts it back."
+            return "Take the folder holding the current selection out of this workspace, and close its tabs here. The folder is untouched and Add Folder puts it back."
         end if
         if action = "new-file" then
             return "Create a file named by the header field — in the selected folder, the folder holding the selected file, or the project root."
@@ -3567,8 +3621,11 @@ library studio_ui
         end if
         under = []
         for each d in app.dm.docs
-            if studio_ui._under(d.path, proj.path) then
-                dirty = studio_docs.is_dirty(d)
+            ' Only THIS workspace's tabs, and a document another workspace
+            ' still has open loses nothing here: its tab goes, its buffer stays.
+            mine = studio_model.has_tab(ws, d.id)
+            if mine and studio_ui._under(d.path, proj.path) then
+                dirty = studio_docs.is_dirty(d) and not studio.open_elsewhere(app, d.id)
                 if dirty then
                     ' Its OWN action, not the `dirty` that Delete answers with.
                     ' That one says "save main.bas first", which is true and
@@ -3605,12 +3662,88 @@ library studio_ui
         if inside then
             ws = studio_model.set_selected_path(ws, "")
         end if
+        if studio_ui._under(ws.nav.focus_path, proj.path) then
+            ws = studio_model.set_focus(ws, "")
+        end if
         ws = studio_model.remove_project(ws, project_id)
         app = studio.set_workspace(app, ws)
-        ' Closing a project promotes another one, so the notebook has to follow
-        ' it — the same retarget every other change of active project does.
-        app = studio_ui.focus_visible_doc(app)
         return { app: app, action: "project-closed", detail: proj.name }
+    end function
+
+    ' The root a HEADER item acts on (Remove Folder, Add Project File): the one
+    ' holding the most recent selection or activation, else the one holding the
+    ' active document, else the first. "" when the workspace has none.
+    function _root_in_focus_id(app)
+        ws = app.model.workspace
+        if ws = nothing then
+            return ""
+        end if
+        r = studio_ui.root_for(app, ws.nav.focus_path)
+        if r = nothing then
+            d = studio_docs.active_doc(app.dm)
+            if d != nothing then
+                r = studio_ui.root_for(app, d.path)
+            end if
+        end if
+        if r = nothing then
+            if count(ws.projects) > 0 then
+                return ws.projects[0].id
+            end if
+            return ""
+        end if
+        return r.id
+    end function
+
+    function root_in_focus(app)
+        return studio_ui._root_in_focus_id(app)
+    end function
+
+    ' ---- Add File: a single file beside the roots --------------------------
+    '
+    ' The file is added to the workspace's browser and opened. A directory is
+    ' refused (Add Folder is for that), and so is a path that is not there.
+    function add_loose_file(app, raw)
+        p = trim(raw)
+        if p = "" then
+            return { app: app, action: "no-path", detail: "" }
+        end if
+        path = studio_ui.expand_path(p, studio_ui.home_dir(), studio_ui.launch_dir())
+        path = studio_docs._canonical(path)
+        if studio_docs._is_dir(path) then
+            return { app: app, action: "is-folder", detail: path }
+        end if
+        f{file} = path
+        if not exists(f) then
+            return { app: app, action: "no-file", detail: path }
+        end if
+        ws = app.model.workspace
+        if ws = nothing then
+            app = studio.create_registered_workspace(app, "workspace")
+            ws = app.model.workspace
+        end if
+        ws = studio_model.add_file(ws, path)
+        ws = studio_model.set_selected_path(ws, path)
+        app = studio.set_workspace(app, ws)
+        o = studio.open_file(app, studio_ui._root_id(app, path), path)
+        return { app: o.app, action: "file-added", detail: path }
+    end function
+
+    ' Take a loose file out of the workspace. The file on disk is untouched
+    ' and its tab, if open, stays open.
+    function remove_loose_file(app, path)
+        ws = app.model.workspace
+        if ws = nothing then
+            return { app: app, action: "none", detail: "" }
+        end if
+        if not contains(ws.files, path) then
+            return { app: app, action: "none", detail: "" }
+        end if
+        ws = studio_model.remove_file(ws, path)
+        if ws.nav.selected_path = path then
+            ws = studio_model.set_selected_path(ws, "")
+        end if
+        app = studio.set_workspace(app, ws)
+        return { app: app, action: "file-removed", detail: path }
     end function
 
     ' ---- what the window says back (STU-2D) ---------------------------------
@@ -3678,7 +3811,7 @@ library studio_ui
             return "no folder at " + detail
         end if
         if action = "no-path" then
-            return "type a folder path into the name field, then press Open Folder"
+            return "type a folder path into the name field, then press Add Folder"
         end if
         ' Named, so it reads as a statement about THIS file rather than about
         ' the button. Studio opens supporting files on purpose; it just cannot
@@ -3698,10 +3831,22 @@ library studio_ui
         ' "<project-id> <name>" — a user knows the folder by its name, not by an
         ' id Studio minted.
         if action = "adopted" then
-            return "opened " + studio_ui._token_leaf(detail, 1)
+            return "added " + studio_ui._token_leaf(detail, 1) + " to the workspace"
         end if
         if action = "activated" then
-            return "switched to " + studio_ui._token_leaf(detail, 1)
+            return studio_ui._token_leaf(detail, 1) + " is already in the workspace"
+        end if
+        if action = "file-added" then
+            return "added " + leaf + " to the workspace"
+        end if
+        if action = "file-removed" then
+            return "removed " + leaf + " from the workspace — the file is untouched"
+        end if
+        if action = "is-folder" then
+            return detail + " is a folder — Add Folder adds one"
+        end if
+        if action = "no-file" then
+            return "no file at " + detail
         end if
         ' The WHOLE path, like no-folder: the leaf is `.gstudio.json` for every
         ' project there has ever been, so it is the directory that says which
@@ -3715,7 +3860,7 @@ library studio_ui
         if action = "project-closed" then
             ' The directory is still there and Open Folder puts it back, so the
             ' line says what happened rather than warning about it.
-            return "closed " + detail + " — the folder is untouched"
+            return "removed " + detail + " from the workspace — the folder is untouched"
         end if
         if action = "no-project" then
             return "open a project first"
@@ -4519,15 +4664,15 @@ library studio_ui
         spec = studio_projfile.read_spec(path)
         for each pr in ws.projects
             if pr.path = path then
-                ws = studio_model.set_active_project(ws, pr.id)
-                ' Opening a folder is pointing at it: it becomes the tree
-                ' selection, which is what Git and New File follow.
+                ' Adding a folder already there is pointing at it: it is
+                ' expanded and becomes the tree selection, which is what Git
+                ' and New File follow.
+                ws = studio_model.open_root(ws, pr.id)
                 ws = studio_model.set_selected_path(ws, path)
                 if spec.name != "" then
                     ws = studio_model.rename_project(ws, pr.id, spec.name)
                 end if
                 app = studio.set_workspace(app, ws)
-                app = studio_ui.focus_visible_doc(app)
                 pr2 = studio_model.project_by_id(ws, pr.id)
                 return { app: app, action: "activated", detail: pr.id + " " + pr2.name }
             end if
@@ -4538,10 +4683,8 @@ library studio_ui
         end if
         ws = studio_model.add_project(ws, name, path)
         proj = studio_model.last_project(ws)
-        ws = studio_model.set_active_project(ws, proj.id)
         ws = studio_model.set_selected_path(ws, path)
         app = studio.set_workspace(app, ws)
-        app = studio_ui.focus_visible_doc(app)
         return { app: app, action: "adopted", detail: proj.id + " " + name }
     end function
 
@@ -4569,7 +4712,7 @@ library studio_ui
         ' happened was that the tree jumped.
         want = project_id
         if want = "" then
-            want = ws.active_project
+            want = studio_ui._root_in_focus_id(app)
         end if
         proj = studio_model.project_by_id(ws, want)
         if proj = nothing then
@@ -6241,12 +6384,7 @@ library studio_ui
         row = res.rows[index]
         id = studio_docs.find_open(app.dm, row.path)
         if id = "" then
-            ws = app.model.workspace
-            pid = ""
-            if ws != nothing then
-                pid = ws.active_project
-            end if
-            o = studio.open_file(app, pid, row.path)
+            o = studio.open_file(app, studio_ui._root_id(app, row.path), row.path)
             app = o.app
             id = o.id
         end if
