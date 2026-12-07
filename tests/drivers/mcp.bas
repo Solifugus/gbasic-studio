@@ -99,7 +99,7 @@ program main(args)
                     { t: "caret_to", a: { text: "sales = []" } },
                     { t: "execute_section", a: {} }, { t: "run_state", a: {} },
                     { t: "save_document", a: {} }, { t: "shot_script", a: {} },
-                    { t: "capture", a: studio_mcp.verb_args("capture", { part: "tables" }, 1) }]
+                    { t: "capture", a: studio_mcp.verb_args("capture", { part: "branch" }, 1) }]
         steps = studio_mcp.record(steps, st.t, st.a)
     end for
     print "  recorded " + string(count(steps)) + " of 9, captures " + string(studio_mcp.captures(steps))

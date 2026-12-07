@@ -16,11 +16,11 @@ pulsing the name field (the Run button's highlight comes off)
   run button emphasis: none
   name field emphasis: strong
   and the pulse took itself off: true
-revealing the Tables pane raises its dock
-  action=point_at — reveal tables (pane)
+revealing the Section pane raises its dock
+  action=point_at — reveal results (pane)
 annotating line 1 of the editor
   note marks: [1]
 pointing somewhere else takes the notes away
   note marks: []
 pointing at something that is not there
-  action=point_at — no widget named "run_panel"; there is browser, tabs, editor, gutter, run_strip, output, results, branches, tables, assistant, name_field, run_button, save_button, project_menu, file_menu, overlay_strip
+  action=point_at — no widget named "run_panel"; there is browser, tabs, editor, gutter, run_strip, output, results, branches, assistant, name_field, run_button, save_button, project_menu, file_menu, overlay_strip

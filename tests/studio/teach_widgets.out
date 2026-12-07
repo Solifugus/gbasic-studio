@@ -15,8 +15,6 @@ widgets an agent may point at:
       can: highlight, pulse, reveal
   branches (pane) — the branch selector for the section at the caret
       can: highlight, pulse, reveal
-  tables (pane) — the table offers for the latest run
-      can: highlight, pulse, reveal
   assistant (pane) — the assistant pane
       can: highlight, pulse, reveal
   name_field (control) — the header field that names new files, folders and branches

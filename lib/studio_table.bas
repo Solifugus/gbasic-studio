@@ -480,7 +480,7 @@ library studio_table
         if not src.sampled then
             return ""
         end if
-        return "Showing the " + string(src.known) + " rows the run kept. Fetch all rows, in the Tables pane, runs the section again to show all " + string(src.n) + "."
+        return "Showing the " + string(src.known) + " rows the run kept. Fetch all rows, below, runs the section again to show all " + string(src.n) + "."
     end function
 
     ' The grid's title line. A sampled source states the shortfall in the same

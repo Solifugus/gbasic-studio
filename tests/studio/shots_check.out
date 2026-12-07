@@ -26,7 +26,7 @@
   refused line 12: capture needs "file"
   refused line 13: caret_to text must not be empty
   refused line 14: caret_to column is 1-based
-  refused line 15: raise pane must be one of results, branch, tables, git, agent
+  refused line 15: raise pane must be one of results, branch, git, agent
   refused line 16: open_window: the main window is always open
   refused line 17: open_window row is the Tables row, so only a table takes one
   refused line 18: capture window must be one of main, table, newproject, snippet, schema
@@ -61,7 +61,6 @@
   [console] -> [dock_console]
   [toolbar] -> [toolbar]
   [results] -> [dock_results]
-  [tables] -> [dock_tables]
   [branch] -> [dock_branch]
   [git] -> [dock_git]
   [agent] -> [dock_agent]

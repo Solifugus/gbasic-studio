@@ -1,21 +1,20 @@
 -- before any run --
-  the pane offers: (nothing tabular in the latest run)
+  tables under the section: 0
 -- Run: running
   finished: ran
-  the pane offers: rows: 1200 rows
--- selecting the offer opens the grid window --
+  tables under the section: res-sec-1-rows
+-- Open Table, on the table's bar, opens the grid window --
   action:  table
   caption: rows: 50 of 1200 rows (sampled — the run that made them has ended)
-  note:    [Showing the 50 rows the run kept. Fetch all rows, in the Tables pane, runs the section again to show all 1200.]
+  note:    [Showing the 50 rows the run kept. Fetch all rows, below, runs the section again to show all 1200.]
   rows:    50
   columns: id, name, score
   aligned: right | left | right
   first:   0 | row 0 | 0
   last:    49 | row 49 | 73.5
--- Fetch all rows, which RUNS THE SECTION AGAIN --
-  action:  fetching (rows -> 1200 rows)
-  finished: ran
-  reopened: table
+-- Fetch all rows, in that window, which RUNS THE SECTION AGAIN --
+  action:  fetching (rows)
+  finished: ran, and the window opened again on the whole table
   caption: rows: 1200 rows
   note:    []
   rows:    1200
@@ -23,6 +22,6 @@
   aligned: right | left | right
   first:   0 | row 0 | 0
   last:    1199 | row 1199 | 1798.5
--- the nothing-to-offer row opens nothing --
-  the pane offers: (nothing tabular in the latest run)
-  action:  no-table
+  a whole table offers no Fetch: true
+-- a section with nothing tabular has no table under it --
+  tables under the section: 0

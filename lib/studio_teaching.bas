@@ -73,7 +73,6 @@ library studio_teaching
         out = append(out, studio_teaching._w("output", "pane", "the prefix, target and error output panes"))
         out = append(out, studio_teaching._w("results", "pane", "the results pane for the section at the caret"))
         out = append(out, studio_teaching._w("branches", "pane", "the branch selector for the section at the caret"))
-        out = append(out, studio_teaching._w("tables", "pane", "the table offers for the latest run"))
         out = append(out, studio_teaching._w("assistant", "pane", "the assistant pane"))
         out = append(out, studio_teaching._w("name_field", "control", "the header field that names new files, folders and branches"))
         out = append(out, studio_teaching._w("run_button", "control", "the Run button"))

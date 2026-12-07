@@ -353,7 +353,6 @@ program main(args)
     ' rather than the string being written here and there.
     nav = studio_ui.nav_rows(app)
     branches = qt_branch_subject(app)
-    tables = studio_shell_qt.table_subject(studio_ui.table_rows(app).rows)
     finds = studio_shell_qt.find_subject(app)
     print "  open:  " + string(ui.open(win))
 
@@ -446,7 +445,6 @@ program main(args)
     win = studio_shell_qt.window_for(app)
     nav = studio_ui.nav_rows(app)
     branches = qt_branch_subject(app)
-    tables = studio_shell_qt.table_subject(studio_ui.table_rows(app).rows)
     finds = studio_shell_qt.find_subject(app)
     print "== one document, and something typed into it =="
     print "  open:  " + string(ui.open(win))

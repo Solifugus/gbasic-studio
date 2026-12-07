@@ -949,7 +949,7 @@ done
 for m in sqlconn rows open expand project bounds tabs edit save newproj refresh \
          newfile newfolder adopt exit \
          names rename delete closetab notice \
-         run runstop runerr runrefuse badsyntax filetypes projfile projpin newproj2 panes context menus settings projtabs anchors cursor drafts branch table overlay overlay_conflict inline measured lesson portable steps builders tableblock live find bigfile edits workspaces wsmigrate roots nested wsmenu; do
+         run runstop runerr runrefuse badsyntax filetypes projfile projpin newproj2 panes context menus settings projtabs anchors cursor drafts branch table overlay overlay_conflict inline measured lesson portable steps builders tableblock live find bigfile edits workspaces wsmigrate roots nested nestedgrow wsmenu; do
     run_ui "$m"
 done
 
@@ -1388,6 +1388,13 @@ fi
         rm -rf "$qh" "$qp"; mkdir -p "$qh" "$qp"
         printf 'function twice(x)\n  return x * 2\nend function\n\nprint "twice 21 is " + twice(21)\nprint "second line"\nrows = []\nrows = append(rows, { id: 1, name: "a" })\nrows = append(rows, { id: 2, name: "b" })\n\nfunction half(x)\n  return x / 2\nend function\n\ny = 1 / 0\n' > "$qp/nb.bas"
         qt_mode_tier qtview_inline inline "$qh" "$qp" "each section's result under it, read back off the editor"
+        # OPEN TABLE opens the block pressed, not the caret's section: two
+        # sections each make a table, the caret sits in a third, and each
+        # table's bar is pressed and the grid window read back.
+        qh="$tmproot/qtview_opentable"; qp="$tmproot/qtview_opentable_proj"
+        rm -rf "$qh" "$qp"; mkdir -p "$qh" "$qp"
+        printf 'people = []\npeople = append(people, { name: "Ada", age: 36 })\npeople = append(people, { name: "Grace", age: 45 })\npeople = append(people, { name: "Linus", age: 21 })\n\x27\x27 Cities next.\ncities = []\ncities = append(cities, { city: "Rome" })\ncities = append(cities, { city: "Oslo" })\n\x27\x27 And a section with no table.\nprint "done"\n' > "$qp/two.bas"
+        qt_mode_tier qtview_opentable opentable "$qh" "$qp" "Open Table opens the block pressed, wherever the caret is"
     fi
 
     # DOCUMENTATION COMMENTS AS PROSE (gBASIC §0.38 B): `''` runs folded with

@@ -20,9 +20,10 @@ Open Samples: samples-opened, on top: 01_sections.bas
   target: <HELLO FROM SECTION ONE!
 >
 == 02_tables.bas
-  the pane offers: sales: 1200 rows | summary: 4 rows
+  tables under the section: res-sec-1-sales | res-sec-1-summary
   sales: 50 of 1200 rows (sampled — the run that made them has ended)
   in the order the run made them: 1
+  Fetch all rows: ran -- sales: 1200 rows
 == 03_errors.bas
   Errors (1): target [sec-3] 23:32  undefined function: count_of -- no function, library function or builtin of that name is in scope at this call (has_builtin("count_of") asks without raising)
   the failing line in the file: 23
@@ -76,7 +77,7 @@ Open Samples: samples-opened, on top: 01_sections.bas
       1 line(s) unchanged below
 == 07_sql.sql
   Run All: ran
-  the pane offers: rows: 4 rows
+  tables under the select: res-sec-4-rows
   Schema… finds: planets -- asked: pragma table_info("planets")
 == 08_lesson.bas
   Check Lesson: checked 3 exercise(s): the solutions pass 3 of 3, and none is already done in the student edition

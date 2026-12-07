@@ -6,8 +6,8 @@
 {"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"caret_to","arguments":{"text":"sales = []"}}}
 {"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"execute_section","arguments":{}}}
 {"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"section_at_cursor","arguments":{}}}
-{"jsonrpc":"2.0","id":8,"method":"tools/call","params":{"name":"raise","arguments":{"pane":"tables"}}}
-{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{"name":"capture","arguments":{"part":"tables"}}}
+{"jsonrpc":"2.0","id":8,"method":"tools/call","params":{"name":"raise","arguments":{"pane":"branch"}}}
+{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{"name":"capture","arguments":{"part":"branch"}}}
 {"jsonrpc":"2.0","id":10,"method":"tools/call","params":{"name":"open_window","arguments":{"window":"table"}}}
 {"jsonrpc":"2.0","id":11,"method":"tools/call","params":{"name":"capture","arguments":{"window":"table"}}}
 {"jsonrpc":"2.0","id":12,"method":"tools/call","params":{"name":"save_document","arguments":{}}}

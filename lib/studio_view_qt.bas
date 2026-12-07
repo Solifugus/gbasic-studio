@@ -285,15 +285,6 @@ function render_run(win, app)
         branches = append(branches, { line: studio_ui.branch_line(r) })
     end for
     z = ui.refresh(win, studio_shell_qt.part_branches())
-
-    ' THE TABLES PANE IS A TABLE TOO, for the same reason: a row is clicked to
-    ' open the grid. The click dispatcher re-derives `table_rows` and indexes it
-    ' the way this list was built, and the "(nothing tabular...)" row sits past
-    ' the end of that array, so a click on it answers `no-table` by itself.
-    tr = studio_ui.table_rows(app)
-    app = tr.app
-    tables = studio_shell_qt.table_subject(tr.rows)
-    z = ui.refresh(win, studio_shell_qt.part_tables())
     return app
 end function
 

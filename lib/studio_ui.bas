@@ -92,25 +92,35 @@ library studio_ui
     ' had inside the workspace — only the file they land in changed. It is NOT
     ' written on every mutation: the section fold runs at cursor-move rate.
 
-    ' Which project a document belongs to: its IDENTITY, the same whichever
-    ' workspace shows it, and whichever of its folders that workspace holds.
+    ' Which project a document belongs to: its IDENTITY, which must not depend
+    ' on which workspace shows it, on which of its folders that workspace
+    ' holds, or on folders being added and removed over time. In order:
     '
-    ' The nearest folder holding a `.gstudio.json`, walking up from the file
-    ' but no higher than the OUTERMOST root (of any workspace) that holds it;
-    ' with none, that outermost root. So a project's `src/` added as a
-    ' reference root elsewhere is still that project: its anchors, branches
-    ' and overlays. A nested folder with its own project file is a project of
-    ' its own, as it always was. "" when the document is under no root at
-    ' all, which is a real case -- a file can be opened by path with nothing
-    ' adopted -- and its state then lives in memory only.
+    '   1. The nearest folder holding a `.gstudio.json`, walking up from the
+    '      file no higher than the outermost root (of any workspace) holding
+    '      it. A declared project is its own identity.
+    '   2. EXISTING WORK WINS: the nearest folder, at ANY height, whose saved
+    '      state already holds this file's sections -- the state in memory
+    '      first, then the files in <home>/state. So adding a parent root, or
+    '      removing one, cannot move a file away from its anchors, branches
+    '      and overlays (`ui_nestedgrow`: src/ first, its parent added and
+    '      removed, the work found every time).
+    '   3. A file with no work anywhere: the outermost root holding it.
+    '
+    ' "" when the document is under no root at all -- a file opened by path
+    ' with nothing adopted -- and its state then lives in memory only.
+    '
+    ' Steps 2 and 3 read state files, so their answer is CACHED per document,
+    ' for as long as the set of roots is unchanged. Step 1 is stats only and
+    ' is asked every time, so a hand-written `.gstudio.json` still takes
+    ' effect at once.
     function project_path_for(app, doc)
         if doc = nothing then
             return ""
         end if
-        ' `_under` already refuses "/a/srcery" as a child of "/a/src" -- the
-        ' separator is part of the test.
+        roots = studio_ui._all_roots(app)
         outer = ""
-        for each pr in studio_ui._all_roots(app)
+        for each pr in roots
             if studio_ui._under(doc.path, pr.path) then
                 if outer = "" or len(pr.path) < len(outer) then
                     outer = pr.path
@@ -126,15 +136,92 @@ library studio_ui
             if exists(pf) then
                 return dir
             end if
-            if dir = outer then
-                return outer
+            if dir = outer or not studio_ui._under(dir, outer) then
+                dir = ""
+            else
+                dir = studio_docs._dirname(dir)
             end if
-            if not studio_ui._under(dir, outer) then
-                return outer
+        end while
+        sig = studio_ui._roots_sig(roots)
+        cache = app["projfor"]
+        if not is_unknown(cache) then
+            if cache.sig = sig then
+                hit = cache.map[doc.path]
+                if not is_unknown(hit) then
+                    return hit
+                end if
+            end if
+        end if
+        found = studio_ui._where_work_is(app, doc)
+        if found = "" then
+            found = outer
+        end if
+        return found
+    end function
+
+    ' Remember a document's project (see `project_path_for`). Kept apart from
+    ' the lookup so the lookup stays a function of the app, not a mutation.
+    function remember_project(app, doc, path)
+        if doc = nothing then
+            return app
+        end if
+        sig = studio_ui._roots_sig(studio_ui._all_roots(app))
+        cache = app["projfor"]
+        if is_unknown(cache) then
+            cache = { sig: sig, map: {} }
+        end if
+        if cache.sig != sig then
+            cache = { sig: sig, map: {} }
+        end if
+        m = cache.map
+        m[doc.path] = path
+        cache.map = m
+        app["projfor"] = cache
+        return app
+    end function
+
+    function _roots_sig(roots)
+        out = []
+        for each pr in roots
+            out = append(out, pr.path)
+        end for
+        return join(out, chr(10))
+    end function
+
+    ' The nearest folder above a document whose saved state holds its
+    ' sections: the state held in memory, then each ancestor's state file.
+    ' "" when there is none.
+    function _where_work_is(app, doc)
+        dk = studio_ui.doc_key(doc)
+        held = app["pstate"]
+        dir = studio_docs._dirname(doc.path)
+        while dir != "" and dir != "/"
+            if not is_unknown(held) then
+                if held != nothing then
+                    if held.path = dir and studio_ui._holds_doc(held.state, dk) then
+                        return dir
+                    end if
+                end if
+            end if
+            key = studio_projects.key_for(dir, "")
+            sf{file} = studio_projects.state_path(app.paths.home, key)
+            if exists(sf) then
+                if studio_ui._holds_doc(studio_projects.open(app.paths.home, key), dk) then
+                    return dir
+                end if
             end if
             dir = studio_docs._dirname(dir)
         end while
-        return outer
+        return ""
+    end function
+
+    function _holds_doc(state, doc_key)
+        for each e in studio_sections._bundle(state.sections)
+            if e.doc_id = doc_key then
+                return true
+            end if
+        end for
+        return false
     end function
 
     ' The roots (projects) of every workspace the session holds, the one in
@@ -244,6 +331,7 @@ library studio_ui
     function project_state(app)
         doc = studio_docs.active_doc(app.dm)
         want = studio_ui.project_path_for(app, doc)
+        app = studio_ui.remember_project(app, doc, want)
         held = app["pstate"]
         if not is_unknown(held) then
             if held != nothing then
@@ -8039,7 +8127,10 @@ library studio_ui
                             origin[tid] = { name: tv.name, result_id: r.result_id, sid: e.sid }
                             app["inline_tables"] = origin
                             item = { id: tid, line: e.line, kind: "table", tone: "output",
-                                     title: "Table -- " + studio_table.caption(tv.name, src) + studio_results._standing_note(e.standing),
+                                     ' The bar is the Open Table action (its `title`
+                                     ' press), and SAYS so: a block can hold no
+                                     ' button (asked of gBASIC, docs/gbasic_asks.md).
+                                     title: "Table -- " + studio_table.caption(tv.name, src) + studio_results._standing_note(e.standing) + " -- Open Table",
                                      content: studio_ui.table_block_content(src, contains(default(plan["tall"], []), tid)),
                                      resizable: true,
                                      collapsed: contains(plan.folded, tid) }
@@ -9539,27 +9630,6 @@ library studio_ui
     ' offers, the opening, and the fetch — all over plain data, so the window's
     ' part stays "read a row index, call one of these, ask for a redraw".
 
-    ' What the latest result for the section at the caret can be opened as. One
-    ' row per variable that has any affordance at all; a section whose variables
-    ' are all scalars produces none, and the pane shows nothing rather than an
-    ' empty table button.
-    function table_rows(app)
-        o = studio_ui.output_source(app)
-        app = o.app
-        rows = []
-        if o.kind != "stored" then
-            return { app: app, rows: rows }
-        end if
-        for each v in studio_results.vars_of(app.paths.home, o.store, o.result)
-            t = studio_table.tier(v)
-            if t != "none" then
-                rows = append(rows, { name: v.name, tier: t, count: studio_table.row_count(v),
-                                      label: studio_table.offer_line(v), var: v })
-            end if
-        end for
-        return { app: app, rows: rows }
-    end function
-
     ' Open one. An EXPORT is preferred over the capture sample whenever one
     ' exists, and the two are not interchangeable: the sample is fifty rows the
     ' run happened to keep, the export is the table. `caption` says which is on
@@ -9579,89 +9649,66 @@ library studio_ui
         return { app: ab.app, stamp: studio_table.stamp_for(fp, ab.id) }
     end function
 
-    function open_table(app, rows, index)
-        if index < 0 then
-            return { app: app, action: "no-table", detail: "", src: studio_table._empty_source(), caption: "" }
-        end if
-        if index >= count(rows) then
-            return { app: app, action: "no-table", detail: "", src: studio_table._empty_source(), caption: "" }
-        end if
-        row = rows[index]
-        doc = studio_docs.active_doc(app.dm)
-        src = studio_table._empty_source()
-        if doc != nothing then
-            o = studio_ui.output_source(app)
-            app = o.app
-            if o.kind = "stored" then
-                ts = studio_ui.table_stamp(app, o)
-                app = ts.app
-                src = studio_table.matching_export(app.paths.home, doc.path, row.name, ts.stamp)
-            end if
-        end if
-        if src.kind = "none" then
-            src = studio_table.from_preview(row.var)
-        end if
-        cap = studio_table.caption(row.name, src)
-        return { app: app, action: "table", detail: cap, src: src, caption: cap }
-    end function
-
-    ' Fetch the whole thing. This RUNS THE SECTION AGAIN, and says so: under the
-    ' replay model there is no other way to get data out of a run that has ended,
-    ' and a button that silently re-executed someone's code would be a worse
-    ' surprise than a slow one.
+    ' Fetch the whole of THE TABLE UNDER A BLOCK. This RUNS ITS SECTION AGAIN,
+    ' and the grid window's button says so: under the replay model there is no
+    ' other way to get data out of a run that has ended, and a button that
+    ' silently re-executed someone's code would be a worse surprise than a
+    ' slow one.
     '
-    ' It is an ordinary run in every other respect — same section, same source,
-    ' same branch bindings — with one extra epilogue that writes the variable out.
-    ' That matters for correctness, not tidiness: an export taken from a
-    ' differently-configured run would be a table of numbers that never coexisted.
-    function fetch_table(app, rows, index)
-        if index < 0 then
-            return { app: app, action: "no-table", detail: "", active: false }
+    ' The section is the BLOCK's, never the caret's -- the grid window may be
+    ' showing a table from anywhere in the file. It is an ordinary run in every
+    ' other respect -- same source, same branch bindings -- with one extra
+    ' epilogue that writes the variable out. That matters for correctness: an
+    ' export taken from a differently-configured run would be a table of
+    ' numbers that never coexisted. The stamp is the section's fingerprint as
+    ' it is NOW, which the result this run records will carry too.
+    function fetch_block_table(app, id)
+        none = { app: app, action: "no-table", detail: id, active: false }
+        origin = app["inline_tables"]
+        if is_unknown(origin) then
+            return none
         end if
-        if index >= count(rows) then
-            return { app: app, action: "no-table", detail: "", active: false }
+        o = origin[id]
+        if is_unknown(o) then
+            return none
         end if
-        row = rows[index]
         doc = studio_docs.active_doc(app.dm)
         if doc = nothing then
             return { app: app, action: "no-doc", detail: "", active: false }
         end if
-        persist.ensure_dir(studio_table.tables_dir(app.paths.home))
-        path = studio_table.export_path(app.paths.home, doc.path, row.name)
-        ' The stamp is taken from the section as it is NOW, which is the same
-        ' fingerprint the result this run is about to record will carry. Taking it
-        ' from the old result instead would stamp the new export with the identity
-        ' of the code it replaced.
-        o = studio_ui.output_source(app)
-        app = o.app
+        v = studio_ui.view_for(app)
+        app = v.app
+        sec = studio_sections.section_by_id(v.st, o.sid)
+        if sec = nothing then
+            return { app: app, action: "no-section", detail: o.sid, active: false }
+        end if
+        r = nothing
+        for each x in v.store.results
+            if x.result_id = o.result_id then
+                r = x
+            end if
+        end for
         stamp = ""
-        if o.kind = "stored" then
-            ts = studio_ui.table_stamp(app, o)
+        if r != nothing then
+            ts = studio_ui.table_stamp(app, { result: r, store: v.store })
             app = ts.app
             stamp = ts.stamp
         end if
-        app["table_fetch"] = { name: row.name, path: path, stamp: stamp }
-        r = studio_ui.run_section(app, doc.cursor.line, doc.cursor.column)
-        app = r.app
+        persist.ensure_dir(studio_table.tables_dir(app.paths.home))
+        path = studio_table.export_path(app.paths.home, doc.path, o.name)
+        app["table_fetch"] = { name: o.name, path: path, stamp: stamp }
+        run = studio_ui.run_section(app, sec.start_line - 1, 0)
+        app = run.app
         app["table_fetch"] = nothing
-        ' Any outcome in which the run actually STARTED reports as a fetch. It
-        ' would be wrong to key this on "running": whether the child is still
-        ' alive by the time the call returns is a race with how fast the section
-        ' is, and a button whose reported action depends on that would say two
-        ' different things about the same click.
-        if r.action = "refused" then
-            return { app: app, action: r.action, detail: r.detail, active: r.active }
-        end if
-        if r.action = "no-doc" then
-            return { app: app, action: r.action, detail: r.detail, active: r.active }
-        end if
-        if r.action = "no-section" then
-            return { app: app, action: r.action, detail: r.detail, active: r.active }
-        end if
-        if r.action = "no-parse" then
-            return { app: app, action: r.action, detail: r.detail, active: r.active }
-        end if
-        return { app: app, action: "fetching", detail: row.name + " -> " + row.count + " rows", active: r.active }
+        ' Any outcome in which the run actually STARTED reports as a fetch:
+        ' whether the child is still alive when this returns is a race with
+        ' how fast the section is.
+        for each refusal in ["refused", "no-doc", "no-section", "no-parse", "live-fetch"]
+            if run.action = refusal then
+                return { app: app, action: run.action, detail: run.detail, active: run.active }
+            end if
+        end for
+        return { app: app, action: "fetching", detail: o.name, active: run.active }
     end function
 
     ' ---- cold state (STU-5 §10.3) -------------------------------------------

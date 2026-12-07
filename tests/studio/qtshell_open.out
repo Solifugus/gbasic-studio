@@ -33,11 +33,10 @@
 == the furniture, asked of the WINDOW rather than of the record ==
   files:   left, tabbed with 0
   console: bottom, tabbed with 1
-  branch:  right, tabbed with 4
-  results: right, tabbed with 4
-  tables:  right, tabbed with 4
-  git:     right, tabbed with 4
-  agent:   right, tabbed with 4
+  branch:  right, tabbed with 3
+  results: right, tabbed with 3
+  git:     right, tabbed with 3
+  agent:   right, tabbed with 3
   and the editor is the CENTRAL widget, which is docked to nothing:
     tabs:  (not docked)
 == the editor round-trips the document ==

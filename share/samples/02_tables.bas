@@ -1,16 +1,18 @@
 ' 02 — Tables: looking at data in a grid.
 '
 ' When a run leaves behind something that looks like a table -- a list of
-' records with the same fields -- the Tables pane on the right offers it.
+' records with the same fields -- it is shown as a table under the section
+' that made it.
 '
 ' Try this:
 '   1. Put the cursor anywhere in this file and press Run Section.
-'   2. Open the Tables tab. It offers `sales` and `summary`.
-'   3. Click `sales`. A window opens with the first 50 rows: the run kept a
-'      SAMPLE, and the caption says so. The rows are in the order the program
-'      made them -- to see them in another order, sort them in the code.
-'   4. Press "Fetch all rows" in the Tables pane. That runs the section again
-'      and keeps every row; click `sales` again to see all 1,200.
+'   2. Two tables appear under the section: `sales` and `summary`.
+'   3. Click the bar on top of `sales` (it ends "Open Table"). A window opens
+'      with the first 50 rows: the run kept a SAMPLE, and the caption says
+'      so. The rows are in the order the program made them -- to see them in
+'      another order, sort them in the code.
+'   4. Press "Fetch all rows" in that window. That runs the section again and
+'      keeps every row, and the window then shows all 1,200.
 
 sales = []
 for n = 0 to 1199

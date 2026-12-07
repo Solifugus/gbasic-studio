@@ -1,0 +1,19 @@
+after the three runs: res-sec-1-people@4 table output, res-sec-2-cities@8 table output, res-sec-3@10 text output, doc-5@5 markdown, doc-9@9 markdown
+the caret is in: section: sec-2 statements
+Open Table on the people block
+  table, the grid window open: true
+    people: 3 rows
+    first: Ada | last: Linus
+  the caret has not moved: section: sec-2 statements
+the caret is in: section: sec-1 statements
+Open Table on the cities block
+  table, the grid window open: true
+    cities: 2 rows
+    first: Rome | last: Oslo
+  the caret has not moved: section: sec-1 statements
+the caret is in: section: sec-3 statements
+Open Table on the people block
+  table, the grid window open: true
+    people: 3 rows
+    first: Ada | last: Linus
+  the caret has not moved: section: sec-3 statements

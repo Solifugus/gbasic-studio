@@ -561,8 +561,7 @@ function on_qt_editor_block()
         t = studio_ui.open_block_table(G.app, r.detail)
         G.app = t.app
         if t.action = "table" then
-            G.table_index = 0 - 1
-            z = qt_open_grid(t.caption, t.src)
+            z = qt_open_grid(t.caption, t.src, r.detail)
         end if
         return qt_took(t)
     end if
@@ -605,11 +604,12 @@ function qt_blocks_probe()
     return studio_ui.ui_can(G.app, "notebook")
 end function
 
-' ---- the Tables pane and the grid window (STU-8) ---------------------------
+' ---- the grid window (STU-8) ------------------------------------------------
 '
-' A row of the Tables pane was selected: open it. `open_table` decides what is
-' on screen -- an export when one matches, the capture's sample otherwise, and
-' the caption saying which -- and this is the adapter around it.
+' Opened by Open Table, the bar of a table under its section (the Tables pane
+' is gone). `open_block_table` decides what is on screen -- an export when one
+' matches, the capture's sample otherwise, and the caption saying which -- and
+' this is the adapter around it.
 '
 ' ONE GRID WINDOW AT A TIME, the GTK constraint kept for the same reason: the
 ' cell function is handed (row, column) and nothing else, so it cannot tell
@@ -617,45 +617,25 @@ end function
 ' second open window would repaint itself with the newest table's rows the
 ' moment it scrolled. Replacing the window keeps the invariant the callback has.
 '
-' SELECTION OPENS, as it selects a branch: `qt.select` fires
-' `itemSelectionChanged` and nothing can synthesise a click. The pane's rows are
-' few, and the one remembered (`G.table_index`) is what Fetch acts on.
-function on_qt_table_row()
-    if G.redrawing then
-        return nothing
-    end if
-    idx = ui.selected(G.win, studio_shell_qt.part_tables())
-    if is_unknown(idx) then
-        return nothing
-    end if
-    tr = studio_ui.table_rows(G.app)
-    G.app = tr.app
-    r = studio_ui.open_table(G.app, tr.rows, idx)
-    if r.action = "table" then
-        G.table_index = idx
-        z = qt_open_grid(r.caption, r.src)
-    end if
-    z = qt_took(r)
-    ' AND THE SELECTION IS LET GO, or the row cannot be opened twice: a click
-    ' on the row already selected changes nothing, fires nothing, and reads as
-    ' a dead pane -- found by the tier, which closed the grid and selected the
-    ' same offer again. Inside the guard, because clearing it is a selection
-    ' change too and echoes straight back here.
-    G.redrawing = true
-    z = ui.select(G.win, studio_shell_qt.part_tables(), unknown)
-    G.redrawing = false
-    return nothing
-end function
-
-function qt_open_grid(caption, src)
+' The grid window for a table block (`block`, its id): the sample offers
+' Fetch all rows, which acts on that block's section.
+function qt_open_grid(caption, src, block)
     if G.tablewin != nothing then
         if ui.is_open(G.tablewin) then
             z = ui.close(G.tablewin)
         end if
     end if
     G.table_src = src
+    G.grid_block = block
+    fetchable = false
+    if src.kind != "none" then
+        fetchable = src.sampled and block != ""
+    end if
     w = studio_shell_qt.table_window(caption, studio_table.caption_note(src), src.cols,
-                                     studio_table.numeric_columns(src))
+                                     studio_table.numeric_columns(src), fetchable)
+    if fetchable then
+        w = qt_on(w, studio_shell_qt.part_grid_fetch(), "pressed", on_qt_grid_fetch)
+    end if
     if count(src.cols) > 0 then
     end if
     G.tablewin = w
@@ -703,12 +683,34 @@ end function
 ' and polls like Run, because it IS a run. It acts on the row last opened --
 ' the GTK shell's "selected row, or the first" -- since a refresh between the
 ' click and the press can clear the table's own selection.
-function on_qt_fetch()
-    tr = studio_ui.table_rows(G.app)
-    G.app = tr.app
-    r = studio_ui.fetch_table(G.app, tr.rows, G.table_index)
+' FETCH ALL ROWS, in the grid window: the section of the block the window
+' was opened from runs again, writing the whole table out, and polls like
+' Run because it IS a run. When it ends the poller opens the grid again on
+' the export (`qt_fetch_done`) -- not here: a window is never rebuilt from
+' its own handler.
+function on_qt_grid_fetch()
+    r = studio_ui.fetch_block_table(G.app, G.grid_block)
     G.polling = r.active
+    if r.action = "fetching" then
+        G.fetch_block = G.grid_block
+    end if
     return qt_took(r)
+end function
+
+' A finished fetch: the grid window again, on the same block, which now
+' finds the export.
+function qt_fetch_done()
+    if G.fetch_block = "" then
+        return nothing
+    end if
+    id = G.fetch_block
+    G.fetch_block = ""
+    t = studio_ui.open_block_table(G.app, id)
+    G.app = t.app
+    if t.action = "table" then
+        z = qt_open_grid(t.caption, t.src, id)
+    end if
+    return nothing
 end function
 
 ' The `tables` mode's two helpers. A run is waited for on a CLOCK, never a
@@ -740,6 +742,7 @@ function qt_run_wait(secs)
         end if
     end while
     z = qt_redraw()
+    z = qt_fetch_done()
     return G.last_action
 end function
 
@@ -1131,8 +1134,7 @@ function on_qt_fw_close()
 end function
 
 ' A row of the Search results pane: its file opened, the match selected. The
-' selection is let go afterwards, as the Tables pane's is, so the same row
-' can be clicked again.
+' selection is let go afterwards, so the same row can be clicked again.
 function on_qt_find_row()
     if G.redrawing then
         return nothing
@@ -2289,14 +2291,43 @@ function qt_sample_run()
     return qt_tables_wait()
 end function
 
-function qt_table_offers(win)
+' Whether a window has a part by this name -- asked of the window, whose
+' refusal of an unknown name is the answer. For a tier, never a renderer.
+function qt_has_part(w, name)
+    on error goto next
+    v = ui.read(w, name, "visible")
+    if error then
+        return false
+    end if
+    return true
+end function
+
+' The TABLE blocks under the active editor's sections, by id, as Qt holds them.
+function qt_table_blocks(win)
     out = []
-    i = 0
-    for each r in studio_ui.table_rows(G.app).rows
-        out = append(out, ui.cell(win, studio_shell_qt.part_tables(), i, "label"))
-        i += 1
+    doc = studio_docs.active_doc(G.app.dm)
+    if doc = nothing then
+        return out
+    end if
+    for each b in ui.blocks(win, studio_shell_qt.part_editor(doc.id))
+        if b.kind = "table" then
+            out = append(out, b.id)
+        end if
     end for
     return out
+end function
+
+' Open Table on the first table block whose id ends in `name` ("" for the
+' first of all), as a person's press on its bar.
+function qt_open_table_block(win, name)
+    doc = studio_docs.active_doc(G.app.dm)
+    for each id in qt_table_blocks(win)
+        if name = "" or ends_with(id, "-" + name) then
+            z = ui.block_press(win, studio_shell_qt.part_editor(doc.id), id, "title")
+            return id
+        end if
+    end for
+    return ""
 end function
 
 ' THE FIRST ARRANGEMENT, for a home with no saved layout. Two things a
@@ -2456,7 +2487,8 @@ end function
 function qt_shot_window(a)
     w = a.window
     if w = "table" then
-        z = ui.select(G.win, studio_shell_qt.part_tables(), default(a["row"], 0))
+        ' The first table under a section, opened from its bar.
+        z = qt_open_table_block(G.win, "")
     end if
     if w = "newproject" then
         z = ui.invoke(G.win, qt_item("new-project"), "press")
@@ -3407,8 +3439,6 @@ function qt_wire(win)
     win = qt_on(win, files, "activated", on_qt_nav_clicked)
     win = qt_on(win, files, "context", on_qt_nav_context)
     win = qt_on(win, studio_shell_qt.part_branches(), "chosen", on_qt_branch_row)
-    win = qt_on(win, studio_shell_qt.part_tables(), "chosen", on_qt_table_row)
-    win = qt_on(win, studio_shell_qt.part_fetch(), "pressed", on_qt_fetch)
     win = qt_on(win, studio_shell_qt.part_tabs(), "changed", on_qt_tab_changed)
     ' Naming the handler is what asks for the context-menu policy, as for the
     ' browser.
@@ -3640,9 +3670,9 @@ program main(args)
           ' The DOCUMENT a tab's right-click menu was raised on, and whether
           ' it appeared -- see `on_qt_tab_context`.
           tab_ctx_doc: "", tab_ctx_shown: false,
-          ' The grid window, the source its cells are read from, and the Tables
-          ' row it was opened from -- see `on_qt_table_row`.
-          tablewin: nothing, table_src: nothing, table_index: 0,
+          ' The grid window, the source its cells are read from, the table
+          ' block it was opened from, and a fetch in flight for one.
+          tablewin: nothing, table_src: nothing, grid_block: "", fetch_block: "",
           ' The snippet window and the rows it was built from.
           snipwin: nothing, snip_rows: [],
           ' The schema window, its tables, and the picked table's columns.
@@ -3772,8 +3802,6 @@ program main(args)
     for each br in studio_ui.branch_rows(G.app).rows
         branches = append(branches, { line: studio_ui.branch_line(br) })
     end for
-    ' And the Tables pane's, for the same reason.
-    tables = studio_shell_qt.table_subject(studio_ui.table_rows(G.app).rows)
     finds = studio_shell_qt.find_subject(G.app)
     ' THEMED BEFORE IT OPENS. `qt.theme` needs no display and is remembered
     ' until there is a QApplication to put it on, which is upstream's stated
@@ -4061,8 +4089,8 @@ program main(args)
         print "  name field emphasis: " + ui.read(win, studio_shell_qt.part_name_field(), "emphasis")
         G.app = qt_expire_pulse(G.app, monotonic() + 60)
         print "  and the pulse took itself off: " + string(ui.read(win, studio_shell_qt.part_name_field(), "emphasis") = "none")
-        print "revealing the Tables pane raises its dock"
-        z = qt_point("tables", "reveal", "")
+        print "revealing the Section pane raises its dock"
+        z = qt_point("results", "reveal", "")
         print "  action=" + G.last_action + " — " + G.last_detail
         ed = studio_shell_qt.part_editor(studio_docs.active_doc(G.app.dm).id)
         print "annotating line 1 of the editor"
@@ -4110,7 +4138,7 @@ program main(args)
         end if
         if count(args) > 5 then
             if args[5] = "table" then
-                z = ui.select(win, studio_shell_qt.part_tables(), 0)
+                z = qt_open_table_block(win, "")
             end if
             if args[5] = "newproject" then
                 z = ui.invoke(win, qt_item("new-project"), "press")
@@ -4214,10 +4242,13 @@ program main(args)
         ed = qt_sample_open("02_tables.bas")
         z = qt_sample_caret(ed, "sales = []")
         z = qt_sample_run()
-        print "  the pane offers: " + join(qt_table_offers(win), " | ")
-        z = ui.select(win, studio_shell_qt.part_tables(), 0)
+        print "  tables under the section: " + join(qt_table_blocks(win), " | ")
+        z = qt_open_table_block(win, "sales")
         print "  " + ui.read(G.tablewin, "grid_caption", "text")
         print "  in the order the run made them: " + ui.cell(G.tablewin, studio_shell_qt.part_grid(), 0, "c3")
+        z = ui.invoke(G.tablewin, studio_shell_qt.part_grid_fetch(), "press")
+        went = qt_tables_wait()
+        print "  Fetch all rows: " + went + " -- " + ui.read(G.tablewin, "grid_caption", "text")
         z = ui.close(G.tablewin)
 
         print "== 03_errors.bas"
@@ -4285,7 +4316,7 @@ program main(args)
         print "  Run All: " + went
         z = qt_sample_caret(ed, "select name")
         z = qt_sample_run()
-        print "  the pane offers: " + join(qt_table_offers(win), " | ")
+        print "  tables under the select: " + join(qt_table_blocks(win), " | ")
         z = ui.invoke(win, "schema_btn", "press")
         names = []
         for each t in G.schema_tables
@@ -5176,6 +5207,56 @@ program main(args)
         return nothing
     end if
 
+    if mode = "opentable" then
+        ' OPEN TABLE opens THAT block's result, wherever the caret is. Two
+        ' sections each make a table; the caret goes to a third section, and
+        ' each table's title is pressed in turn -- the grid window must show
+        ' the table under the block pressed (its caption and its first and
+        ' last rows, read back off the grid), never the caret's section's.
+        rows = studio_ui.nav_rows(G.app)
+        ro = studio_ui.activate_row(G.app, rows, studio_qt_row_index(rows, "file", "two.bas"))
+        G.app = ro.app
+        G.app.clock_fixed = 1000
+        nav = studio_ui.nav_rows(G.app)
+        G.app = studio_view_qt.render(win, G.app, "")
+        did = studio_docs.active_doc(G.app.dm).id
+        ed = studio_shell_qt.part_editor(did)
+        for each at in [qt_line_of(ed, "people = []"), qt_line_of(ed, "cities = []"), qt_line_of(ed, "print \"done\"")]
+            z = ui.set(win, ed, "caret", { line: at, column: 1 })
+            G.app = qt_sync_caret(G.app)
+            z = ui.invoke(win, "run_btn", "press")
+            went = qt_tables_wait()
+        end for
+        print "after the three runs: " + qt_inline_report(win, ed)
+        ' Each table opened with the caret in the OTHER table's section -- the
+        ' case where "the caret's table" and "the block pressed" disagree --
+        ' and once more with the caret in a section with no table at all.
+        for each p in [{ name: "people", caret: "cities = []" }, { name: "cities", caret: "people = []" }, { name: "people", caret: "print \"done\"" }]
+            name = p.name
+            z = ui.set(win, ed, "caret", { line: qt_line_of(ed, p.caret), column: 1 })
+            G.app = qt_sync_caret(G.app)
+            print "the caret is in: " + ui.read(win, "run_section", "text")
+            tb = ""
+            for each b in ui.blocks(win, ed)
+                if ends_with(b.id, "-" + name) then
+                    tb = b.id
+                end if
+            end for
+            print "Open Table on the " + name + " block"
+            z = ui.block_press(win, ed, tb, "title")
+            print "  " + G.last_action + ", the grid window open: " + string(qt_np_open(G.tablewin))
+            if qt_np_open(G.tablewin) then
+                g = studio_shell_qt.part_grid()
+                n = ui.rows(G.tablewin, g)
+                print "    " + ui.read(G.tablewin, "grid_caption", "text")
+                print "    first: " + ui.cell(G.tablewin, g, 0, "c0") + " | last: " + ui.cell(G.tablewin, g, n - 1, "c0")
+                z = ui.close(G.tablewin)
+            end if
+            print "  the caret has not moved: " + ui.read(win, "run_section", "text")
+        end for
+        return nothing
+    end if
+
     if mode = "prose" then
         ' DOCUMENTATION COMMENTS AS PROSE, read back off the editor: the
         ' blocks Qt holds and the folds it holds, after every step, and the
@@ -5318,38 +5399,35 @@ program main(args)
         nav = studio_ui.nav_rows(G.app)
         G.app = studio_view_qt.render(win, G.app, "")
         print "-- before any run --"
-        print "  the pane offers: " + ui.cell(win, studio_shell_qt.part_tables(), 0, "label")
+        print "  tables under the section: " + string(count(qt_table_blocks(win)))
         r = studio_ui.run_section(G.app, 0, 0)
         G.app = r.app
         print "-- Run: " + r.action
         went = qt_tables_wait()
         print "  finished: " + went
-        print "  the pane offers: " + ui.cell(win, studio_shell_qt.part_tables(), 0, "label")
+        print "  tables under the section: " + join(qt_table_blocks(win), " | ")
 
-        print "-- selecting the offer opens the grid window --"
-        z = ui.select(win, studio_shell_qt.part_tables(), 0)
+        print "-- Open Table, on the table's bar, opens the grid window --"
+        z = qt_open_table_block(win, "rows")
         print "  action:  " + G.last_action
         z = qt_tables_report()
 
-        print "-- Fetch all rows, which RUNS THE SECTION AGAIN --"
-        z = ui.invoke(win, studio_shell_qt.part_fetch(), "press")
+        print "-- Fetch all rows, in that window, which RUNS THE SECTION AGAIN --"
+        z = ui.invoke(G.tablewin, studio_shell_qt.part_grid_fetch(), "press")
         print "  action:  " + G.last_action + " (" + G.last_detail + ")"
         went = qt_tables_wait()
-        print "  finished: " + went
-        z = ui.select(win, studio_shell_qt.part_tables(), 0)
-        print "  reopened: " + G.last_action
+        print "  finished: " + went + ", and the window opened again on the whole table"
         z = qt_tables_report()
+        print "  a whole table offers no Fetch: " + string(not qt_has_part(G.tablewin, studio_shell_qt.part_grid_fetch()))
 
-        print "-- the nothing-to-offer row opens nothing --"
+        print "-- a section with nothing tabular has no table under it --"
+        z = ui.close(G.tablewin)
         G.app.dm = studio_docs.edit(G.app.dm, studio_docs.active_doc(G.app.dm).id, "x = 1" + chr(10))
         G.app = studio_view_qt.render(win, G.app, "")
         r = studio_ui.run_section(G.app, 0, 0)
         G.app = r.app
         went = qt_tables_wait()
-        print "  the pane offers: " + ui.cell(win, studio_shell_qt.part_tables(), 0, "label")
-        z = ui.select(win, studio_shell_qt.part_tables(), 0)
-        print "  action:  " + G.last_action
-        z = ui.close(G.tablewin)
+        print "  tables under the section: " + string(count(qt_table_blocks(win)))
         return nothing
     end if
 
@@ -5387,9 +5465,6 @@ program main(args)
         ' THE BRANCH PANE IS A TABLE now, so there is no body to read: its
         ' rows are what it holds, and a row is `studio_ui.branch_line`.
         print "  branches: " + string(qt_branch_cells(win))
-        ' A TABLE now as well; its first row is the offer, or the sentence saying
-        ' there is none.
-        print "  tables:   [" + ui.cell(win, studio_shell_qt.part_tables(), 0, "label") + "]"
         print "  git:      [" + ui.read(win, "git_body", "text") + "]"
         print "  dark is checked: " + string(ui.read(win, studio_shell_qt.part_item("theme-dark"), "checked"))
 
@@ -6109,6 +6184,9 @@ program main(args)
                             went = qt_go_to_stopped(t.detail)
                         end if
                         z = qt_redraw()
+                        ' A Fetch all rows that ended: the grid window again,
+                        ' now on the whole table.
+                        z = qt_fetch_done()
                     end if
                 end if
                 ' THE BUFFER SYNC, on the editor's `changed` and not every

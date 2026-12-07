@@ -130,6 +130,10 @@ MCP bridge.
 
 ### The right pane, Section and tables
 
+- **Done 2026-12-06:** the rename, Open Table (the table's bar, which says
+  so; the grid window on that block's result, wherever the caret is; Fetch
+  all rows in the grid window) and the Tables dock removed. Still open: a
+  real button on a block (docs/gbasic_asks.md) and hover.
 - **"For the section at the cursor" is renamed "Section".** It stays: it
   follows the active document and the caret, and shows several values
   together and lets a record or array be opened.

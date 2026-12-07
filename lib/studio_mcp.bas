@@ -119,7 +119,7 @@ library studio_mcp
                       properties: { window: { type: "string", enum: wins }, row: { type: "number" } },
                       required: ["window"] } })
         out = append(out, { name: "capture", tier: "local",
-            description: "A picture of the window, or of one part of it, returned as a PNG image. part is files, editor, console, toolbar, results, branch, tables, git or agent (omit it for the whole window); window is main unless a second window is open. Check what you did with the read tools; this is for seeing how it looks.",
+            description: "A picture of the window, or of one part of it, returned as a PNG image. part is files, editor, console, toolbar, results, branch, git or agent (omit it for the whole window); window is main unless a second window is open. Check what you did with the read tools; this is for seeing how it looks.",
             schema: { type: "object",
                       properties: { window: { type: "string", enum: studio_shots.windows() },
                                     part: { type: "string" },

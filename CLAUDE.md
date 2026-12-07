@@ -103,7 +103,7 @@ directory with `GBASIC_PATH=lib`.
 ## Tests
 
 ```sh
-tests/run_studio.sh            # 246 cases, headless; honours GBASIC / GBASIC_STDLIB
+tests/run_studio.sh            # 248 cases, headless; honours GBASIC / GBASIC_STDLIB
 tests/run_studio_agent.sh      # 30 cases, headless AND offline (scripted transport)
 ```
 
@@ -530,14 +530,20 @@ over every root and the drop-down come next.
   active document -- what an assistant's relative path and Find's default
   folder mean, and deliberately NOT the tree selection. Open Folder selects
   the folder it opened, which is what moves Git to it.
-- **A file's PROJECT (its identity, `project_path_for`) is the nearest folder
-  holding a `.gstudio.json`, walking up from the file no higher than the
-  OUTERMOST root of ANY workspace holding it; with none, that outermost
-  root.** So a project's `src/` added as a reference root elsewhere is the
-  same project -- same anchors, branches, overlays (`ui_nested`, red under
-  the old deepest-root rule: a different project, and ids renumbered after a
-  relaunch). A nested folder with its own project file is its own project.
-  The cost: two roots nested WITHOUT a project file are now one project.
+- **A file's PROJECT (its identity, `project_path_for`), in order:** (1)
+  the nearest folder holding a `.gstudio.json`, no higher than the
+  outermost root of any workspace holding the file; (2) EXISTING WORK WINS
+  -- the nearest folder at ANY height whose saved state already holds this
+  file's sections, the in-memory state first, then `<home>/state`; (3) for
+  a file with no work anywhere, the outermost root. So changing a folder
+  list cannot strand work: `ui_nested` (a project's `src/` as a root
+  elsewhere), `ui_nestedgrow` (src/ first, its parent added and removed;
+  and work filed under a parent that is then removed). Under a rule from
+  the roots alone, adding the parent hid the branch and overlay and a
+  relaunch renumbered the ids (measured). Steps 2-3 read state files, so
+  their answer is cached per document (`app.projfor`) while the set of
+  roots is unchanged; step 1 is stats and asked every time. The cost: two
+  nested roots without a project file are one project for a new file.
 - **The drop-down (step 3)** is a `choice` at the top of the Files pane
   (`ws_pick`), where the heading row was; the renderer fills it with
   `ui.options` only when the names change and writes the one in front only
@@ -585,6 +591,29 @@ over every root and the drop-down come next.
 - **Not yet:** Find's "all open files" still means every buffer, not this
   workspace's tabs (Matthew: leave it; a "current workspace tabs" scope is
   a separate decision).
+
+### Open Table, and no Tables pane (2026-12-06)
+
+- **The Tables dock is GONE.** A table a section made is shown under it
+  (the inline block); its title bar is the Open Table action and says so
+  ("... -- Open Table": a block can hold no button, asked of gBASIC). It
+  opens the grid window on THAT block's result (`open_block_table`: block
+  id -> result id), never the caret's -- `qtview_opentable` presses each
+  table's bar with the caret in the OTHER table's section, red when the
+  choice is made by the caret.
+- **Fetch all rows is the grid window's button**, shown only for a sample
+  opened from a block (`table_window`'s `fetchable`). `fetch_block_table`
+  runs THAT block's section (from its start line), stamped from the
+  block's result; when the run ends the poller (or `qt_run_wait`) opens the
+  grid again on the export (`qt_fetch_done`) -- never from the button's
+  own handler. `table_rows`, `open_table` and `fetch_table` went with the
+  pane; `ui_table` and `ui_sqlrun` reach tables through their blocks.
+- "For the section at the cursor" is called **Section**.
+- The samples' "Try this" (02, 07) now say the table under the section,
+  and `qtview_samples` presses Fetch all rows in the grid window. Shots and
+  MCP lost `tables` as a pane; the MCP session captures Branches, which no
+  run changes (the Section pane's capture can differ from a replay that
+  waited a run out).
 
 ### `qt.` IS `ui.` NOW (gBASIC push A, 2026-11-16)
 

@@ -1,0 +1,51 @@
+== work in src/, the only root there is ==
+  project src, sections sec-3,sec-1,sec-2
+  branches: 1 next=2
+    * br-1 Experiment @sec-3
+  overlay: 1 section(s), 0 conflict(s)
+    ok      sec-2
+== its PARENT added as a root of another workspace, same session ==
+-> open calc.bas through the parent: open reused doc-1
+  project src, sections sec-3,sec-1,sec-2
+  branches: 1 next=2
+    * br-1 Experiment @sec-3
+  overlay: 1 section(s), 0 conflict(s)
+    ok      sec-2
+the same work=true
+  project src, sections sec-3,sec-1,sec-2
+  branches: 1 next=2
+    * br-1 Experiment @sec-3
+  overlay: 1 section(s), 0 conflict(s)
+    ok      sec-2
+back in the first workspace, the same work=true
+== after a save and a second launch, through the parent ==
+  project src, sections sec-3,sec-1,sec-2
+  branches: 1 next=2
+    * br-1 Experiment @sec-3
+  overlay: 1 section(s), 0 conflict(s)
+    ok      sec-2
+the same work=true
+== the parent root removed again ==
+-> Remove Folder: project-closed whole project
+  project src, sections sec-3,sec-1,sec-2
+  branches: 1 next=2
+    * br-1 Experiment @sec-3
+  overlay: 1 section(s), 0 conflict(s)
+    ok      sec-2
+the same work=true
+  project src, sections sec-3,sec-1,sec-2
+  branches: 1 next=2
+    * br-1 Experiment @sec-3
+  overlay: 1 section(s), 0 conflict(s)
+    ok      sec-2
+and after another launch=true
+== the other way: work filed under the parent, then the parent removed ==
+-> Add Folder, the parent again: adopted proj-2 ui_nestedgrow_proj
+  project ui_nestedgrow_proj, sections sec-3,sec-1,sec-2
+  branches: 0 next=1
+  overlay: none (this branch differs only in state)
+-> Remove Folder, the parent: project-closed ui_nestedgrow_proj
+  project ui_nestedgrow_proj, sections sec-3,sec-1,sec-2
+  branches: 0 next=1
+  overlay: none (this branch differs only in state)
+only src/ is a root now, and the work is found above it=true

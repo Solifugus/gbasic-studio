@@ -2,11 +2,11 @@
 2  33 tools
 3  ok  samples
 4  ok  02_tables.bas
-5  ok  02_tables.bas:15  section: sec-1 statements
+5  ok  02_tables.bas:17  section: sec-1 statements
 6  ok  ran sec-1 finished
 7  ok  {"section_id":"sec-1","label":"section: sec-1 statements"}
-8  ok  tables
-9  ok  capture-1.png  385x422
+8  ok  branch
+9  ok  capture-1.png  276x422
 9  ok  image/png, PNG signature true
 10  ok  table
 11  ok  capture-2.png  900x600
@@ -21,8 +21,8 @@
       | {"tool":"open_document","args":{"path":"02_tables.bas"}}
       | {"tool":"caret_to","args":{"text":"sales = []"}}
       | {"tool":"execute_section"}
-      | {"tool":"raise","args":{"pane":"tables"}}
-      | {"tool":"capture","args":{"part":"tables","file":"capture-1.png","scale":1}}
+      | {"tool":"raise","args":{"pane":"branch"}}
+      | {"tool":"capture","args":{"part":"branch","file":"capture-1.png","scale":1}}
       | {"tool":"open_window","args":{"window":"table"}}
       | {"tool":"capture","args":{"window":"table","file":"capture-2.png","scale":1}}
 lines that are not JSON-RPC: 0

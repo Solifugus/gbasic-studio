@@ -322,6 +322,20 @@ function identity(app)
   return { app: app, key: ps.key }
 end function
 
+' The table block for a variable under the active document's sections, as
+' the editor is sent it: { app, id, title }, id "" when there is none.
+function table_block(app, name)
+  p = studio_ui.inline_plan(app)
+  it = studio_ui.inline_items(app, p)
+  app = it.app
+  for each b in it.items
+    if b.kind = "table" and ends_with(b.id, "-" + name) then
+      return { app: app, id: b.id, title: b.title }
+    end if
+  end for
+  return { app: app, id: "", title: "" }
+end function
+
 ' The active workspace, its tabs and its active tab, path-free.
 function wsline(app)
   ws = app.model.workspace
@@ -1399,38 +1413,39 @@ program main(args)
     r = studio_ui.sync_cursor(app, id, 0, 0)
     app = r.app
 
-    banner("nothing has run, so there is nothing to offer")
-    t = studio_ui.table_rows(app)
-    app = t.app
-    print "offers: " + count(t.rows)
+    ' The table is reached as a person reaches it: the block under the
+    ' section, and Open Table on it (`open_block_table`); Fetch all rows is
+    ' the grid window's (`fetch_block_table`), and acts on that block.
+    banner("nothing has run, so there is no table under the section")
+    tb = table_block(app, "rows")
+    app = tb.app
+    print "table block: [" + tb.id + "]"
 
     print "-> Run"
     r = studio_ui.run_section(app, 0, 0)
     app = drive(r.app)
 
-    banner("what the result can be opened as")
-    t = studio_ui.table_rows(app)
-    app = t.app
-    for each row in t.rows
-      print "  " + row.label
-    end for
+    banner("the table under the section")
+    tb = table_block(app, "rows")
+    app = tb.app
+    print "  " + tb.id + "  [" + tb.title + "]"
 
-    banner("opening one WITHOUT fetching shows the capture sample, and says so")
-    o = studio_ui.open_table(app, t.rows, 0)
+    banner("Open Table WITHOUT fetching shows the capture sample, and says so")
+    o = studio_ui.open_block_table(app, tb.id)
     app = o.app
     print "caption: " + o.caption
     show_source(o.src)
 
-    banner("fetching runs the section again and writes the whole table out")
-    f = studio_ui.fetch_table(app, t.rows, 0)
+    banner("Fetch all rows runs the section again and writes the whole table out")
+    f = studio_ui.fetch_block_table(app, tb.id)
     app = f.app
     print "action=" + f.action + " " + f.detail
     app = drive(app)
 
-    banner("now the same click opens the whole table")
-    t2 = studio_ui.table_rows(app)
-    app = t2.app
-    o2 = studio_ui.open_table(app, t2.rows, 0)
+    banner("now Open Table on the same block opens the whole table")
+    tb = table_block(app, "rows")
+    app = tb.app
+    o2 = studio_ui.open_block_table(app, tb.id)
     app = o2.app
     print "caption: " + o2.caption
     show_source(o2.src)
@@ -1439,9 +1454,9 @@ program main(args)
     c = studio_table.cell(o2.src, 1100, 1)
     print "  [1100][1] = " + c.text + "   rows decoded: " + c.src.decodes
 
-    banner("an index nobody offered is refused, not guessed at")
-    o3 = studio_ui.open_table(app, t2.rows, 9)
-    print "action=" + o3.action
+    banner("a block nobody showed is refused, not guessed at")
+    print "open: " + studio_ui.open_block_table(app, "res-nothing").action
+    print "fetch: " + studio_ui.fetch_block_table(app, "res-nothing").action
 
     ' The failure this guards against: an export is keyed by document and
     ' variable name, so editing the code and running again would otherwise serve
@@ -1453,19 +1468,19 @@ program main(args)
     app = r.app
     r = studio_ui.run_section(app, 0, 0)
     app = drive(r.app)
-    t3 = studio_ui.table_rows(app)
-    app = t3.app
-    o4 = studio_ui.open_table(app, t3.rows, 0)
+    tb = table_block(app, "rows")
+    app = tb.app
+    o4 = studio_ui.open_block_table(app, tb.id)
     app = o4.app
     print "caption: " + o4.caption
     print "  (the 1200-row export is still on disk; it is an export of other code)"
 
     banner("fetching again re-stamps it, and the whole table comes back")
-    f2 = studio_ui.fetch_table(app, t3.rows, 0)
+    f2 = studio_ui.fetch_block_table(app, tb.id)
     app = drive(f2.app)
-    t4 = studio_ui.table_rows(app)
-    app = t4.app
-    o5 = studio_ui.open_table(app, t4.rows, 0)
+    tb = table_block(app, "rows")
+    app = tb.app
+    o5 = studio_ui.open_block_table(app, tb.id)
     print "caption: " + o5.caption
   end if
 
@@ -3486,6 +3501,127 @@ program main(args)
     print "the same project state in both=" + string(i4.key = i5.key)
   end if
 
+  ' ---- nestedgrow: the folder list changes UNDER existing work -------------
+  '
+  ' Matthew's edge case: src/ is added FIRST and work is done there (section
+  ' ids out of file order, a branch, an overlay); its PARENT is added later
+  ' as a root of another workspace, and later removed again. No change to
+  ' a workspace's folder list may make that work disappear -- in the same
+  ' session (the state still in memory) or after a relaunch.
+  if mode = "nestedgrow" then
+    calc = projdir + "/src/calc.bas"
+    cf{file} = calc
+    write(cf, "function one()\n  return 1\nend function\n\nfunction two()\n  return 2\nend function\n")
+    ws = app.model.workspace
+    ws = studio_model.remove_project(ws, "proj-1")
+    ws = studio_model.add_project(ws, "src", projdir + "/src")
+    app = studio.set_workspace(app, ws)
+
+    banner("work in src/, the only root there is")
+    rows = studio_ui.nav_rows(app)
+    r = studio_ui.activate_row(app, rows, row_index(rows, "file", "calc.bas"))
+    app = r.app
+    id = studio_docs.active_doc(app.dm).id
+    vw = studio_ui.view_for(app)
+    app = vw.app
+    app = studio.edit_document(app, id, "function zero()\n  return 0\nend function\n\nfunction one()\n  return 1\nend function\n\nfunction two()\n  return 2\nend function\n")
+    sv = studio_ui.save_active(app, "")
+    app = sv.app
+    r = studio_ui.sync_cursor(app, id, 0, 0)
+    app = r.app
+    brows = studio_ui.branch_rows(app)
+    app = brows.app
+    r = studio_ui.activate_branch_row(app, brows.rows, count(brows.rows) - 1, "Experiment")
+    app = r.app
+    r = studio_ui.sync_cursor(app, id, 9, 0)
+    app = r.app
+    b = studio_ui.begin_overlay(app)
+    app = b.app
+    r = studio_ui.save_overlay(app, "function two()\n  return 22\nend function")
+    app = r.app
+    i1 = identity(app)
+    app = i1.app
+
+    banner("its PARENT added as a root of another workspace, same session")
+    app = studio.create_workspace(app, "Parent")
+    ws = app.model.workspace
+    ws = studio_model.add_project(ws, "whole project", projdir)
+    app = studio.set_workspace(app, ws)
+    rows = studio_ui.nav_rows(app)
+    r = studio_ui.activate_row(app, rows, row_index(rows, "dir", "src"))
+    app = r.app
+    rows = studio_ui.nav_rows(app)
+    r = studio_ui.activate_row(app, rows, row_index(rows, "file", "calc.bas"))
+    app = act("open calc.bas through the parent", r)
+    r = studio_ui.sync_cursor(app, id, 9, 0)
+    app = r.app
+    i2 = identity(app)
+    app = i2.app
+    print "the same work=" + string(i2.key = i1.key)
+    app = studio.switch_workspace(app, "ws-1")
+    r = studio_ui.sync_cursor(app, id, 9, 0)
+    app = r.app
+    i3 = identity(app)
+    app = i3.app
+    print "back in the first workspace, the same work=" + string(i3.key = i1.key)
+
+    banner("after a save and a second launch, through the parent")
+    saved = studio.persist(app)
+    app = studio.launch(home)
+    app = studio.switch_workspace(app, "ws-2")
+    r = studio_ui.sync_cursor(app, id, 9, 0)
+    app = r.app
+    i4 = identity(app)
+    app = i4.app
+    print "the same work=" + string(i4.key = i1.key)
+
+    banner("the parent root removed again")
+    r = studio_ui.close_project(app, "proj-1")
+    app = act("Remove Folder", r)
+    app = studio.switch_workspace(app, "ws-1")
+    r = studio_ui.sync_cursor(app, id, 9, 0)
+    app = r.app
+    i5 = identity(app)
+    app = i5.app
+    print "the same work=" + string(i5.key = i1.key)
+    saved = studio.persist(app)
+    app = studio.launch(home)
+    r = studio_ui.sync_cursor(app, id, 9, 0)
+    app = r.app
+    i6 = identity(app)
+    app = i6.app
+    print "and after another launch=" + string(i6.key = i1.key)
+
+    banner("the other way: work filed under the parent, then the parent removed")
+    other = projdir + "/src/other.bas"
+    of{file} = other
+    write(of, "function a()\n  return 1\nend function\n\nfunction b()\n  return 2\nend function\n")
+    app = studio.switch_workspace(app, "ws-2")
+    r = studio_ui.adopt_folder(app, projdir)
+    app = act("Add Folder, the parent again", r)
+    o = studio.open_file(app, "", other)
+    app = o.app
+    oid = o.id
+    vw = studio_ui.view_for(app)
+    app = vw.app
+    app = studio.edit_document(app, oid, "function z()\n  return 0\nend function\n\nfunction a()\n  return 1\nend function\n\nfunction b()\n  return 2\nend function\n")
+    sv = studio_ui.save_active(app, "")
+    app = sv.app
+    j1 = identity(app)
+    app = j1.app
+    saved = studio.persist(app)
+    app = studio.launch(home)
+    app = studio.switch_workspace(app, "ws-2")
+    r = studio_ui.close_project(app, studio_ui.root_in_focus(app))
+    app = act("Remove Folder, the parent", r)
+    app = studio.switch_workspace(app, "ws-1")
+    o = studio.open_file(app, "", other)
+    app = o.app
+    j2 = identity(app)
+    app = j2.app
+    print "only src/ is a root now, and the work is found above it=" + string(j2.key = j1.key)
+  end if
+
   ' ---- wsmenu: the Workspace menu and the drop-down's model --------------------
   '
   ' New (named, or "Workspace N"), Rename (unique names), switching by the
@@ -4355,12 +4491,10 @@ program main(args)
 
     banner("run the select: its rows are an ordinary captured variable")
     app = sqlrun(app, id, 7)
-    tr = studio_ui.table_rows(app)
-    app = tr.app
-    for each t in tr.rows
-      print "  offer: " + t.label
-    end for
-    ot = studio_ui.open_table(app, tr.rows, 0)
+    tb = table_block(app, "rows")
+    app = tb.app
+    print "  the table under the select: " + tb.id
+    ot = studio_ui.open_block_table(app, tb.id)
     app = ot.app
     print "  grid: " + ot.caption
     src = ot.src

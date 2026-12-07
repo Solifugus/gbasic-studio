@@ -280,31 +280,8 @@ function part_branches()
     return "branch_list"
 end function
 
-' THE TABLES PANE (STU-8), the same arrangement the branch pane has: a table
-' that shows a subject read out of the frame that calls `qt.open`/`qt.refresh`.
-function tables_subject()
-    return "tables"
-end function
-
-' What the Tables pane's table shows: one row per offer, or one row saying
-' there are none -- a blank table reads as a pane that failed to fill.
-function table_subject(rows)
-    out = []
-    for each r in rows
-        out = append(out, { label: r.label })
-    end for
-    if count(out) = 0 then
-        out = append(out, { label: "(nothing tabular in the latest run)" })
-    end if
-    return out
-end function
-
-function part_tables()
-    return "table_list"
-end function
-
-function part_fetch()
-    return "fetch_btn"
+function part_grid_fetch()
+    return "grid_fetch"
 end function
 
 ' THE GRID WINDOW, and the name of the FUNCTION its table asks for cells.
@@ -567,7 +544,9 @@ function heading_style()
     return "font-weight: bold;"
 end function
 
-function table_window(caption, note, cols, numeric)
+' `fetchable`: a sample whose run can be repeated to export the whole table
+' -- the button says what pressing it does.
+function table_window(caption, note, cols, numeric, fetchable)
     u = studio_style.unit()
     fields = []
     i = 0
@@ -602,6 +581,15 @@ function table_window(caption, note, cols, numeric)
                               items: fields })
     else
         body = append(body, part("text", "grid_empty", { label: "(nothing to show)" }))
+    end if
+    if fetchable then
+        ' FETCH re-runs the section, and its label says so -- a button that
+        ' silently re-executed somebody's code would be a worse surprise than a
+        ' slow one. It is here, beside the sample it would replace.
+        body = append(body, box("row", { margin: 0, spacing: u }, [
+            part("button", studio_shell_qt.part_grid_fetch(),
+                 { label: "Fetch all rows (runs the section again)" }),
+            bare("stretch") ]))
     end if
     return { kind: "window", name: studio_shell_qt.table_window_name(),
              options: { title: "gBASIC Studio — table", width: 900, height: 600 },
@@ -1299,24 +1287,11 @@ function _side_docks(app)
         if p.id = "branch" then
             body = studio_shell_qt._branch_body(app)
         else
-            if p.id = "tables" then
-                ' THE TABLE OFFERS, CLICKABLE: a row opens the grid window.
-                ' Fetch re-runs the section, and its label says so -- a button
-                ' that silently re-executed somebody's code would be a worse
-                ' surprise than a slow one.
-                body = box("column", { margin: 0, spacing: studio_style.unit() }, [
-                    show_table(studio_shell_qt.part_tables(),
-                               studio_shell_qt.tables_subject(),
-                               [ column_of("label", "Table") ]),
-                    part("button", studio_shell_qt.part_fetch(),
-                         { label: "Fetch all rows (runs the section again)" }) ])
+            if p.id = "agent" then
+                body = studio_shell_qt._agent_body()
             else
-                if p.id = "agent" then
-                    body = studio_shell_qt._agent_body()
-                else
-                    ' `results` and `git` are prose and were never lists.
-                    body = part("memo", p.id + "_body", {})
-                end if
+                ' `results` and `git` are prose and were never lists.
+                body = part("memo", p.id + "_body", {})
             end if
         end if
         out = append(out, dock(studio_shell_qt.part_side_dock(p.id), p.label,
@@ -1591,9 +1566,6 @@ function teach_target(app, name)
     if name = "branches" then
         return { part: studio_shell_qt.part_branches(), dock: studio_shell_qt.part_side_dock("branch") }
     end if
-    if name = "tables" then
-        return { part: studio_shell_qt.part_tables(), dock: studio_shell_qt.part_side_dock("tables") }
-    end if
     if name = "assistant" then
         return { part: "agent_body", dock: studio_shell_qt.part_side_dock("agent") }
     end if
@@ -1617,7 +1589,7 @@ end function
 ' a name the window can find are the same set.
 function teachable()
     return ["browser", "tabs", "editor", "gutter", "run_strip", "output",
-            "results", "branches", "tables", "assistant", "name_field",
+            "results", "branches", "assistant", "name_field",
             "run_button", "save_button", "project_menu",
             "file_menu", "overlay_strip"]
 end function
@@ -1625,11 +1597,11 @@ end function
 function side_panes()
     out = []
     out = append(out, { id: "branch", label: "Branches" })
-    ' The results heading says what the pane is KEYED TO, not what it is: the
-    ' body already opens with "Results — sec-N", so a heading reading "Results"
-    ' put the word on two consecutive lines. Same wording as the GTK pane.
-    out = append(out, { id: "results", label: "For the section at the cursor" })
-    out = append(out, { id: "tables", label: "Tables" })
+    ' "Section" (Matthew, 2026-12-06): the pane follows the section the caret
+    ' is in, and its body opens with "Results — sec-N".
+    out = append(out, { id: "results", label: "Section" })
+    ' No Tables pane: a table under its section opens in the grid window from
+    ' its own bar (Open Table), and Fetch all rows is in that window.
     out = append(out, { id: "git", label: "Git" })
     out = append(out, { id: "agent", label: "Assistant" })
     return out

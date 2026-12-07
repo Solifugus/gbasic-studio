@@ -10,8 +10,8 @@
 {"tool": "move_cursor", "args": {"line": 0}}
 {"tool": "section_at_cursor"}
 {"tool": "point_at", "args": {"widget": "results", "gesture": "highlight"}}
-{"tool": "raise", "args": {"pane": "tables"}}
+{"tool": "raise", "args": {"pane": "results"}}
 {"tool": "capture", "args": {"file": "window.png", "scale": 1}}
-{"tool": "capture", "args": {"part": "tables", "file": "part-tables.png"}}
+{"tool": "capture", "args": {"part": "results", "file": "part-results.png"}}
 {"tool": "open_window", "args": {"window": "table"}}
 {"tool": "capture", "args": {"window": "table", "file": "grid.png", "scale": 1.5}}

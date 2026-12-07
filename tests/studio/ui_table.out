@@ -1,20 +1,20 @@
-== nothing has run, so there is nothing to offer ==
-offers: 0
+== nothing has run, so there is no table under the section ==
+table block: []
 -> Run
    exec: run: finished [sec-1] — exit 0
-== what the result can be opened as ==
-  rows: 1200 rows
-== opening one WITHOUT fetching shows the capture sample, and says so ==
+== the table under the section ==
+  res-sec-1-rows  [Table -- rows: 50 of 1200 rows (sampled — the run that made them has ended) -- Open Table]
+== Open Table WITHOUT fetching shows the capture sample, and says so ==
 caption: rows: 50 of 1200 rows (sampled — the run that made them has ended)
 source: preview
   columns: id | name | score
   rows: 50 of 1200
   sampled: true
   decoded so far: 0
-== fetching runs the section again and writes the whole table out ==
-action=fetching rows -> 1200 rows
+== Fetch all rows runs the section again and writes the whole table out ==
+action=fetching rows
    exec: run: finished [sec-1] — exit 0
-== now the same click opens the whole table ==
+== now Open Table on the same block opens the whole table ==
 caption: rows: 1200 rows
 source: export
   columns: id | name | score
@@ -23,8 +23,9 @@ source: export
   decoded so far: 0
 == and it is still lazy: a cell decodes its row and no others ==
   [1100][1] = row 1100   rows decoded: 1
-== an index nobody offered is refused, not guessed at ==
-action=no-table
+== a block nobody showed is refused, not guessed at ==
+open: no-table
+fetch: no-table
 == editing the code and running again abandons the old export ==
    exec: run: finished [sec-1] — exit 0
 caption: rows: 50 of 1300 rows (sampled — the run that made them has ended)
