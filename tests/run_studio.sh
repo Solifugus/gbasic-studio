@@ -961,6 +961,10 @@ export GBASIC_STUDIO_ASSISTANT_CHILD="$PWD/tests/drivers/stub_assistant.bas"
 export GBASIC_STUDIO_STUB_GATE="$tmproot/assistant_gate"
 run_ui asstwo
 run_ui asttray
+export GBASIC_STUDIO_CLAUDE="$PWD/tests/drivers/stub_claude"
+export GBASIC_STUDIO_STUB_GATE="$tmproot/assistant_cli_gate"
+run_ui astcli
+unset GBASIC_STUDIO_CLAUDE
 unset GBASIC_STUDIO_ASSISTANT_CHILD GBASIC_STUDIO_STUB_GATE
 
 # DOCUMENTATION COMMENTS AS PROSE: the runs, the plan, the caret opening one,

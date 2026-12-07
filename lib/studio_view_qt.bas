@@ -133,6 +133,7 @@ function render_assistant(win, app)
     end if
     v = studio_ui.assistant_view(app)
     app = v.app
+    z = ui.set(win, "asst_agent", "text", v.agent)
     if ui.read(win, "asst_log", "text") != v.transcript then
         z = ui.write(win, "asst_log", v.transcript)
     end if

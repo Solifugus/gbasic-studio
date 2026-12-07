@@ -1471,6 +1471,7 @@ function _assistant_page()
     u = studio_style.unit()
     return captioned_named("tab", "Assistant", studio_shell_qt.part_assistant_page(), [
         box("column", { margin: u, spacing: u }, [
+            part("text", "asst_agent", { label: "", wrap: true }),
             part("memo", "asst_log", { read_only: true }),
             part("text", "asst_state", { label: "" }),
             part("text", "asst_tray_head", { label: "", bold: true }),

@@ -95,6 +95,10 @@ writes into a project of yours unless you ask it to.
   list at the top of the Files pane.
 - **An Assistant** tab with one continuing conversation per workspace; Attach
   to Assistant brings in a file or a section's result, shown before you send.
+  It answers with an API provider, or (**Assistant ▸ Answer with Claude
+  Code**) with the Claude Code CLI on your own sign-in: one CLI conversation
+  per workspace, resumed after a relaunch, with Studio's read-only tools when
+  AI sessions may connect.
 - **Claude Code, connected to the Studio you have open.** Turn on **Settings ▸
   Let AI Sessions Connect**, then register the bridge once:
 

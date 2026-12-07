@@ -168,6 +168,10 @@ library studio_model
             ' Whether an AI session (Claude Code, through `./studio bridge`) may
             ' connect to this window. OFF: an opt-in, made in Settings.
             ai_connect: false,
+            ' Who answers in the Assistant tab: "provider" (an API key, one
+            ' request at a time) or "claude-code" (the Claude Code CLI on the
+            ' person's own sign-in, a conversation it keeps per workspace).
+            assistant_backend: "provider",
             recent_limit: 10
         }
     end function

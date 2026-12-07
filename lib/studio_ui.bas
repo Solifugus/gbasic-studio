@@ -1114,7 +1114,18 @@ library studio_ui
         if cwd = "" then
             cwd = app.paths.home
         end if
-        return studio_assistant.send(app, ws.id, text, cwd, studio_ui.assistant_context(app, cwd), "")
+        o = { backend: studio_ui.assistant_backend(app), provider: "", ws_name: ws.name,
+              tools_ok: studio_ui.ai_connect(app) }
+        ' Claude Code keeps its conversation in the directory it started in.
+        c = studio_assistant.conversation(app, ws.id)
+        app = c.app
+        if o.backend = "claude-code" then
+            cli = default(c.conv["cli"], { session: "", cwd: "" })
+            if cli.session != "" then
+                cwd = cli.cwd
+            end if
+        end if
+        return studio_assistant.send(app, ws.id, text, cwd, studio_ui.assistant_context(app, cwd), o)
     end function
 
     function workspace_name_of(app, ws_id)
@@ -1141,7 +1152,28 @@ library studio_ui
         w = studio_assistant.pending(app, ws.id)
         return { app: app, transcript: studio_assistant.transcript(c.conv, w),
                  tray: studio_assistant.tray_text(app, ws.id), waiting: count(w),
-                 attached: count(studio_assistant.tray(app, ws.id)) }
+                 attached: count(studio_assistant.tray(app, ws.id)),
+                 agent: studio_ui.assistant_agent_line(app, c.conv) }
+    end function
+
+    ' Who is answering, and where: for Claude Code the workspace it is bound
+    ' to, the directory it runs in, its session, and whether Studio's tools
+    ' reach it.
+    function assistant_agent_line(app, conv)
+        ws = app.model.workspace
+        if studio_ui.assistant_backend(app) != "claude-code" then
+            return "Answering: an API provider, for workspace " + ws.name
+        end if
+        cli = default(conv["cli"], { session: "", cwd: "" })
+        where = "starts in " + studio_ui.work_dir(app)
+        if cli.session != "" then
+            where = "in " + cli.cwd + " -- session " + mid(cli.session, 0, 8)
+        end if
+        tools = "Studio's tools: off (Settings > Let AI Sessions Connect)"
+        if studio_ui.ai_connect(app) then
+            tools = "Studio's tools: on, read-only"
+        end if
+        return "Answering: Claude Code, for workspace " + ws.name + ", " + where + ". " + tools + ". Its own file and shell permissions are Claude Code's."
     end function
 
     ' ---- Attach to Assistant ------------------------------------------------
@@ -3483,6 +3515,28 @@ library studio_ui
         return "AI: " + join(names, ", ")
     end function
 
+    ' Which backend answers in the Assistant tab. Guarded: anything but the
+    ' two known names is the provider.
+    function assistant_backend(app)
+        v = app.model.settings["assistant_backend"]
+        if is_string(v) then
+            if v = "claude-code" then
+                return v
+            end if
+        end if
+        return "provider"
+    end function
+
+    function set_assistant_backend(app, b)
+        if studio_ui.assistant_backend(app) = b then
+            return { app: app, action: "backend-same", detail: b }
+        end if
+        st = app.model.settings
+        st.assistant_backend = b
+        app.model.settings = st
+        return { app: app, action: "backend-set", detail: b }
+    end function
+
     function toggle_ai_connect(app)
         st = app.model.settings
         now = not studio_ui.ai_connect(app)
@@ -3586,6 +3640,7 @@ library studio_ui
         ' THE ASSISTANT, a centre tab with one conversation per workspace.
         out = append(out, { id: "assistant", label: "Assistant",
                             items: ["open-assistant", "close-assistant", "-",
+                                    "backend-provider", "backend-claude", "-",
                                     "attach-active", "attach-result", "attach-pick", "-",
                                     "clear-attachments"] })
         out = append(out, { id: "lesson", label: "Lesson",
@@ -3645,6 +3700,12 @@ library studio_ui
         end if
         if action = "open-assistant" then
             return "Open Assistant"
+        end if
+        if action = "backend-provider" then
+            return "Answer with an API Provider"
+        end if
+        if action = "backend-claude" then
+            return "Answer with Claude Code"
         end if
         if action = "close-assistant" then
             return "Close Assistant Tab"
@@ -3837,6 +3898,9 @@ library studio_ui
         if action = "ai-connect" then
             return true
         end if
+        if action = "backend-provider" or action = "backend-claude" then
+            return true
+        end if
         return false
     end function
 
@@ -3865,6 +3929,12 @@ library studio_ui
         end if
         if action = "ai-connect" then
             return studio_ui.ai_connect(app)
+        end if
+        if action = "backend-provider" then
+            return studio_ui.assistant_backend(app) = "provider"
+        end if
+        if action = "backend-claude" then
+            return studio_ui.assistant_backend(app) = "claude-code"
         end if
         return false
     end function
@@ -3906,6 +3976,12 @@ library studio_ui
         end if
         if action = "add-file" then
             return "Choose a single file to add to this workspace, beside the folders, and open it."
+        end if
+        if action = "backend-provider" then
+            return "The Assistant asks an API provider (a key in Studio's secret store or the environment), one request at a time."
+        end if
+        if action = "backend-claude" then
+            return "The Assistant is the Claude Code CLI, on your own sign-in: one conversation per workspace, kept by the CLI and resumed after a relaunch, in the folder it started in. Studio's tools reach it when Let AI Sessions Connect is on; its own file and shell permissions are its own."
         end if
         if action = "open-assistant" then
             return "Open this workspace's Assistant: one conversation that continues across sessions. A reply may take a while; you can go on working, and switch workspaces."
@@ -4486,6 +4562,18 @@ library studio_ui
         end if
         if action = "assistant-opened" or action = "assistant-closed" or action = "assistant-front" then
             return ""
+        end if
+        if action = "backend-set" then
+            if detail = "claude-code" then
+                return "the Assistant answers with Claude Code"
+            end if
+            return "the Assistant answers with an API provider"
+        end if
+        if action = "backend-same" then
+            return ""
+        end if
+        if action = "assistant-busy" then
+            return "this workspace's Assistant is still answering -- wait for it, or ask in another workspace"
         end if
         if action = "assistant-sent" then
             return "sent -- the reply will appear in this workspace's Assistant"

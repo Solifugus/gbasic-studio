@@ -386,6 +386,69 @@ function qt_tail_lines(text, n)
   return join(lines, "\n")
 end function
 
+' Tick the Assistant until a workspace's Claude Code request has streamed
+' something, under a clock.
+function until_streamed(app, ws_id)
+  deadline = monotonic() + 30
+  while monotonic() < deadline
+    t = studio_ui.assistant_tick(app)
+    app = t.app
+    for each r in studio_assistant.pending(app, ws_id)
+      if trim(default(r["live"], "")) != "" then
+        return app
+      end if
+    end for
+    sleep(0.05)
+  end while
+  print "TIMED OUT waiting for " + ws_id + " to stream"
+  return app
+end function
+
+' Release a workspace's stand-in CLI request (its gate is its session) and
+' tick until it is filed.
+function release_cli(app, gate, ws_id)
+  ps = studio_assistant.pending(app, ws_id)
+  if count(ps) = 0 then
+    print "nothing pending in " + ws_id
+    return app
+  end if
+  rid = ps[0].id
+  g{file} = gate + "/release-" + ps[0].session
+  write(g, "go")
+  deadline = monotonic() + 30
+  while monotonic() < deadline
+    t = studio_ui.assistant_tick(app)
+    app = t.app
+    for each d in t.done
+      if d.id = rid then
+        return app
+      end if
+    end for
+    sleep(0.05)
+  end while
+  print "TIMED OUT waiting for " + rid
+  return app
+end function
+
+' Paths out of a line: the two folders by their names.
+function scrub_paths(t, a, b)
+  return replace(replace(t, studio_docs._canonical(a), "<alpha>"), studio_docs._canonical(b), "<beta>")
+end function
+
+' A line with each workspace's CLI session id named by its workspace: the ids
+' are random, which workspace holds which is the claim.
+function scrub_sessions(app, t)
+  for each w in ["ws-1", "ws-2"]
+    cli = studio_assistant.conversation(app, w).conv["cli"]
+    if not is_unknown(cli) then
+      if cli.session != "" then
+        t = replace(t, mid(cli.session, 0, 8), "<" + w + "'s session>")
+      end if
+    end if
+  end for
+  return t
+end function
+
 ' The active workspace, its tabs and its active tab, path-free.
 function wsline(app)
   ws = app.model.workspace
@@ -3689,6 +3752,102 @@ program main(args)
     app = release_and_wait(app, gate, r.detail)
     v = studio_ui.assistant_view(app)
     print "and A's composer is empty again: " + string(v.attached)
+  end if
+
+  ' ---- astcli: the Assistant on Claude Code, one CLI conversation per workspace -
+  '
+  ' The CLI is the stand-in (tests/drivers/stub_claude). Two workspaces in
+  ' two folders, each asking; a switch while one is streaming; replies
+  ' released out of order; a relaunch and a follow-up that must RESUME the
+  ' same CLI conversation in the same folder -- with the active file now in
+  ' another folder; then Let AI Sessions Connect off (no Studio tools), and
+  ' an operation the CLI's own permissions deny.
+  if mode = "astcli" then
+    gate = env("GBASIC_STUDIO_STUB_GATE")
+    persist.ensure_dir(gate)
+    wa{file} = projdir + "/WHERE.txt"
+    write(wa, "alpha\n")
+    beta = projdir + "/../ui_astcli_beta"
+    persist.ensure_dir(beta)
+    wb{file} = beta + "/WHERE.txt"
+    write(wb, "beta\n")
+    bf{file} = beta + "/b.bas"
+    write(bf, "print 2\n")
+    r = studio_ui.set_assistant_backend(app, "claude-code")
+    app = act("Answer with Claude Code", r)
+    r = studio_ui.toggle_ai_connect(app)
+    app = act("Let AI Sessions Connect", r)
+
+    banner("A asks; the reply streams and is held")
+    o = studio.open_file(app, "proj-1", projdir + "/main.bas")
+    app = o.app
+    r = studio_ui.open_assistant(app)
+    app = r.app
+    v = studio_ui.assistant_view(app)
+    print scrub_sessions(app, scrub_paths(v.agent, projdir, beta))
+    r = studio_ui.assistant_send(app, "report your workspace")
+    app = act("Send", r)
+    app = until_streamed(app, "ws-1")
+    print qt_tail_lines(studio_ui.assistant_view(app).transcript, 3)
+
+    banner("B, while A is still answering: B asks too")
+    app = studio.create_workspace(app, "B")
+    r = studio_ui.adopt_folder(app, beta)
+    app = r.app
+    o = studio.open_file(app, "", beta + "/b.bas")
+    app = o.app
+    r = studio_ui.open_assistant(app)
+    app = r.app
+    r = studio_ui.assistant_send(app, "report your workspace from B")
+    app = act("Send", r)
+    r = studio_ui.assistant_send(app, "and another")
+    app = act("Send again while B answers", r)
+    print "   " + studio_ui.action_notice(r.action, r.detail)
+    app = until_streamed(app, "ws-2")
+    v = studio_ui.assistant_view(app)
+    print scrub_sessions(app, scrub_paths(v.agent, projdir, beta))
+    print qt_tail_lines(v.transcript, 3)
+
+    banner("A's reply released, with B in front; then B's")
+    app = release_cli(app, gate, "ws-1")
+    print "in front: " + app.model.workspace.name + "; still answering in B: " + string(count(studio_assistant.pending(app, "ws-2")))
+    app = release_cli(app, gate, "ws-2")
+    show_conv(app, "ws-1")
+    show_conv(app, "ws-2")
+    ca = studio_assistant.conversation(app, "ws-1").conv.cli
+    cb = studio_assistant.conversation(app, "ws-2").conv.cli
+    print "two CLI conversations: " + string(ca.session != cb.session) + "; A's in " + leafof(ca.cwd) + ", B's in " + leafof(cb.cwd)
+
+    banner("relaunched: a follow-up in A, its active file now in beta")
+    saved = studio.persist(app)
+    app = studio.launch(home)
+    app = studio.switch_workspace(app, "ws-1")
+    r = studio_ui.adopt_folder(app, beta)
+    app = r.app
+    o = studio.open_file(app, "", beta + "/b.bas")
+    app = o.app
+    print "the active file's folder: " + leafof(studio_ui.work_dir(app))
+    print scrub_sessions(app, scrub_paths(studio_ui.assistant_view(app).agent, projdir, beta))
+    r = studio_ui.assistant_send(app, "what did I ask you before?")
+    app = act("Send", r)
+    app = release_cli(app, gate, "ws-1")
+    print qt_tail_lines(studio_ui.assistant_view(app).transcript, 2)
+    print "the same CLI conversation: " + string(studio_assistant.conversation(app, "ws-1").conv.cli.session = ca.session)
+
+    banner("Let AI Sessions Connect off: no Studio tools reach it")
+    r = studio_ui.toggle_ai_connect(app)
+    app = act("Let AI Sessions Connect", r)
+    print scrub_sessions(app, scrub_paths(studio_ui.assistant_view(app).agent, projdir, beta))
+    r = studio_ui.assistant_send(app, "report your workspace again")
+    app = act("Send", r)
+    app = release_cli(app, gate, "ws-1")
+    print qt_tail_lines(studio_ui.assistant_view(app).transcript, 1)
+
+    banner("an operation Claude Code's own permissions deny")
+    r = studio_ui.assistant_send(app, "please run a shell command")
+    app = act("Send", r)
+    app = release_cli(app, gate, "ws-1")
+    print qt_tail_lines(studio_ui.assistant_view(app).transcript, 2)
   end if
 
   ' ---- nestedgrow: the folder list changes UNDER existing work -------------

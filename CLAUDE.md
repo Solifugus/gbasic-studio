@@ -103,7 +103,7 @@ directory with `GBASIC_PATH=lib`.
 ## Tests
 
 ```sh
-tests/run_studio.sh            # 251 cases, headless; honours GBASIC / GBASIC_STDLIB
+tests/run_studio.sh            # 252 cases, headless; honours GBASIC / GBASIC_STDLIB
 tests/run_studio_agent.sh      # 30 cases, headless AND offline (scripted transport)
 ```
 
@@ -641,6 +641,46 @@ requests in flight; `studio_ui` the presses; the window a centre tab.
 - `qtview_assistant` drives all of it in the window (held reply, two
   workspaces, drafts, attachments, Where was I? offline) and the teaching
   cues after it.
+
+### The Assistant on Claude Code (2026-12-06, a prototype)
+
+Assistant > Answer with Claude Code (`settings.assistant_backend`,
+"provider" by default) makes a request `claude -p --output-format
+stream-json --verbose --permission-prompts none` with the message on stdin
+(`studio_assistant._send_claude`).
+
+- **One CLI conversation per workspace**: `conv.cli { session, cwd }`,
+  persisted with the conversation (`open_conv` dropped it once, and a
+  follow-up after a relaunch forgot everything -- `ui_astcli` caught it).
+  The first request `--session-id <uuid4>`, every later one `--resume`,
+  ALWAYS from `cli.cwd`: the CLI keeps sessions per directory, so the
+  directory is bound when the session starts, whatever the active file is
+  later. One request at a time per workspace (`assistant-busy`). A first
+  request that dies before the CLI's `init` clears the session, so the next
+  starts one rather than resuming nothing.
+- **Studio's tools**: only while Let AI Sessions Connect is on, as
+  `--mcp-config` running `<root>/studio bridge <home> --workspace <ws ID>`
+  (the window binds by name OR id -- the live run found it bound by name
+  only) with `--allowedTools mcp__studio`. Off, no server, and the tab says so.
+- **The CLI's own permissions are left alone**: no `--permission-mode`; with
+  nobody at a prompt, `--permission-prompts none` denies what would have
+  asked, and `permission_denials` is shown under the reply.
+- **ANTHROPIC_API_KEY is emptied in the child**, so the CLI uses the
+  person's own sign-in: measured, with it set the CLI answered from that
+  key's account ("Credit balance is too low").
+- **Streaming**: `_claude_absorb` parses complete stream-json lines into the
+  request's `live` text (assistant text, tool uses); the poller redraws only
+  the Assistant page while it streams, and the reply is filed in ITS
+  workspace's conversation at `result`. The tab's `asst_agent` line names
+  the backend, workspace, directory, session and whether Studio's tools reach it.
+- `ui_astcli` drives it with `tests/drivers/stub_claude` (stream-json,
+  sessions kept and refused as the CLI does, a release gate per session).
+  `tests/drivers/live_assistant.bas` is the LIVE test, not in the suite (a
+  real sign-in; a model's words are no golden). Run 2026-12-06: A and B
+  each answered "bound to workspace A/B, folder alpha/beta" through
+  `mcp__studio__workspace`, B sent while A ran; after a relaunch A's
+  follow-up resumed the same session (9d81b97d…) and said what was asked
+  before, still bound to A in alpha.
 
 ### The MCP bridge: AI sessions connected to the OPEN window (2026-12-06)
 

@@ -83,6 +83,15 @@ library studio_assistant
             c.messages = raw.messages
         end if
         c.next = default(raw["next"], count(c.messages) + 1)
+        ' Claude Code's conversation for this workspace: its session and the
+        ' folder it lives in (dropping this lost a follow-up's memory after a
+        ' relaunch -- `ui_astcli` caught it).
+        cli = raw["cli"]
+        if is_record(cli) then
+            if is_string(cli["session"]) and is_string(cli["cwd"]) then
+                c.cli = { session: cli.session, cwd: cli.cwd }
+            end if
+        end if
         return c
     end function
 
@@ -251,7 +260,11 @@ library studio_assistant
     ' Send `text` (with the tray) from workspace `ws_id`, in `cwd`, with the
     ' context Studio supplies. The message is in the conversation at once; the
     ' reply comes later, through `tick`. Answers { app, action, detail }.
-    function send(app, ws_id, text, cwd, context, provider)
+    '
+    ' `o`: { backend, provider, ws_name, tools_ok } -- which backend answers,
+    ' and for Claude Code the workspace's name and whether Studio's tools may
+    ' reach it (Let AI Sessions Connect).
+    function send(app, ws_id, text, cwd, context, o)
         tray = studio_assistant.tray(app, ws_id)
         if trim(text) = "" and count(tray) = 0 then
             return { app: app, action: "assistant-empty", detail: "" }
@@ -259,6 +272,10 @@ library studio_assistant
         c = studio_assistant.conversation(app, ws_id)
         app = c.app
         conv = c.conv
+        if default(o["backend"], "provider") = "claude-code" then
+            return studio_assistant._send_claude(app, conv, ws_id, text, cwd, context, tray, o)
+        end if
+        provider = default(o["provider"], "")
         msg = { role: "user", text: text, attachments: tray, cwd: cwd,
                 sent: studio_assistant.sent_text(context, tray, text) }
         conv = studio_assistant._append(conv, msg)
@@ -294,6 +311,208 @@ library studio_assistant
         return { app: app, action: "assistant-sent", detail: rid }
     end function
 
+    ' ---- the Claude Code backend --------------------------------------------
+    '
+    ' The CLI, on the person's own sign-in (an API key in the environment
+    ' would take precedence, so the child's ANTHROPIC_API_KEY is emptied --
+    ' measured: with it set the CLI answered from that key's account). One
+    ' CONVERSATION PER WORKSPACE, kept by the CLI: `conv.cli` holds its
+    ' session id and the directory it was started in, the first request
+    ' passes `--session-id`, every later one `--resume` FROM THAT DIRECTORY
+    ' (the CLI keeps sessions per directory) -- so a follow-up after a
+    ' relaunch is the same conversation in the same place. One request at a
+    ' time per workspace: two runs resuming one session would collide.
+    '
+    ' Studio's tools come through the bridge (`--mcp-config`, `./studio bridge
+    ' --workspace <id>`), only while Let AI Sessions Connect is on, and only
+    ' they are pre-allowed. The CLI's own file and shell permissions are left
+    ' as the person's settings make them; with nobody at a prompt,
+    ' `--permission-prompts none` denies what would have asked, and the reply
+    ' says what was denied.
+
+    function claude_command()
+        c = default(env("GBASIC_STUDIO_CLAUDE"), "")
+        if c = "" then
+            c = default(process.which("claude"), "")
+        end if
+        return c
+    end function
+
+    function uuid4()
+        hex = "0123456789abcdef"
+        out = ""
+        i = 0
+        while i < 32
+            d = floor(random() * 16)
+            if i = 12 then
+                d = 4
+            end if
+            if i = 16 then
+                d = 8 + floor(random() * 4)
+            end if
+            out = out + mid(hex, d, 1)
+            if i = 7 or i = 11 or i = 15 or i = 19 then
+                out = out + "-"
+            end if
+            i = i + 1
+        end while
+        return out
+    end function
+
+    function _launcher()
+        root = studio_assistant._root()
+        if root = "" then
+            return ""
+        end if
+        return root + "/studio"
+    end function
+
+    ' The bridge, bound to this workspace by its ID (a name can be changed).
+    function mcp_config(home, ws_id)
+        e = {}
+        for each k in ["GBASIC", "GBASIC_STDLIB"]
+            v = default(env(k), "")
+            if v != "" then
+                e[k] = v
+            end if
+        end for
+        srv = { command: studio_assistant._launcher(), args: ["bridge", home, "--workspace", ws_id], env: e }
+        servers = {}
+        servers["studio"] = srv
+        c = {}
+        c["mcpServers"] = servers
+        return json_encode(c)
+    end function
+
+    function claude_system(ws_name)
+        return "You are the Assistant inside gBASIC Studio, an IDE for the gBASIC language, working for the Studio workspace '" + ws_name + "'. The tools of the MCP server named 'studio' read that workspace -- its folders, files, sections and runs -- and are read-only. Each message starts with what Studio knows about the workspace."
+    end function
+
+    function _send_claude(app, conv, ws_id, text, cwd, context, tray, o)
+        if count(studio_assistant.pending(app, ws_id)) > 0 then
+            return { app: app, action: "assistant-busy", detail: "" }
+        end if
+        cli = default(conv["cli"], { session: "", cwd: "" })
+        resume = cli.session != ""
+        if resume then
+            cwd = cli.cwd
+        else
+            cli = { session: studio_assistant.uuid4(), cwd: cwd }
+        end if
+        msg = { role: "user", text: text, attachments: tray, cwd: cwd, backend: "claude-code",
+                sent: studio_assistant.sent_text(context, tray, text) }
+        conv = studio_assistant._append(conv, msg)
+        rid = ws_id + "-" + conv.messages[count(conv.messages) - 1].id
+        app = studio_assistant.clear_tray(app, ws_id)
+        cmd = studio_assistant.claude_command()
+        if cmd = "" then
+            conv = studio_assistant._append(conv, { role: "error", text: "no claude command was found (install Claude Code, or set GBASIC_STUDIO_CLAUDE)", request: rid })
+            app = studio_assistant._store(app, conv)
+            return { app: app, action: "assistant-failed", detail: "no claude command" }
+        end if
+        a = ["-p", "--output-format", "stream-json", "--verbose", "--permission-prompts", "none"]
+        if resume then
+            a = append(append(a, "--resume"), cli.session)
+        else
+            a = append(append(a, "--session-id"), cli.session)
+        end if
+        a = append(append(a, "--append-system-prompt"), studio_assistant.claude_system(default(o["ws_name"], ws_id)))
+        tools_ok = default(o["tools_ok"], false)
+        if tools_ok then
+            a = append(append(a, "--mcp-config"), studio_assistant.mcp_config(app.paths.home, ws_id))
+            a = append(append(a, "--allowedTools"), "mcp__studio")
+        end if
+        on error goto next
+        h = process.start({ command: cmd, args: a, cwd: cwd, stdin: "pipe",
+                            env: { ANTHROPIC_API_KEY: "" } })
+        if error then
+            conv = studio_assistant._append(conv, { role: "error", text: error.message, request: rid })
+            app = studio_assistant._store(app, conv)
+            return { app: app, action: "assistant-failed", detail: error.message }
+        end if
+        on error stop
+        n = h.write(msg.sent + "\n")
+        x = h.close_stdin()
+        conv.cli = cli
+        app = studio_assistant._store(app, conv)
+        s = studio_assistant.state(app)
+        s.requests = append(s.requests, { id: rid, ws_id: ws_id, cwd: cwd, handle: h, out: "", err: "",
+                                          kind: "claude", buf: "", live: "", tools: [], result: nothing,
+                                          init: false, fresh: not resume, session: cli.session,
+                                          tools_ok: tools_ok, studio_tools: "" })
+        app = studio_assistant._put(app, s)
+        return { app: app, action: "assistant-sent", detail: rid }
+    end function
+
+    ' Complete stream-json lines out of a Claude Code request's output, into
+    ' what it has said so far (`live`), the tools it used, and its result.
+    function _claude_absorb(r, more)
+        r.buf = r.buf + more
+        changed = false
+        while find(r.buf, "\n") != nothing
+            at = find(r.buf, "\n")
+            line = mid(r.buf, 0, at)
+            r.buf = mid(r.buf, at + 1, len(r.buf) - at - 1)
+            d = try_decode(line)
+            if d.ok then
+                if is_record(d.value) then
+                    v = d.value
+                    t = default(v["type"], "")
+                    if t = "system" and default(v["subtype"], "") = "init" then
+                        r.init = true
+                        r.session = default(v["session_id"], r.session)
+                        for each m in default(v["mcp_servers"], [])
+                            if default(m["name"], "") = "studio" then
+                                r.studio_tools = default(m["status"], "")
+                            end if
+                        end for
+                    end if
+                    if t = "assistant" then
+                        for each c in default(default(v["message"], {})["content"], [])
+                            if default(c["type"], "") = "text" then
+                                r.live = r.live + c.text + "\n"
+                                changed = true
+                            end if
+                            if default(c["type"], "") = "tool_use" then
+                                r.tools = append(r.tools, default(c["name"], "?"))
+                                r.live = r.live + "*(" + default(c["name"], "?") + ")*\n"
+                                changed = true
+                            end if
+                        end for
+                    end if
+                    if t = "result" then
+                        r.result = v
+                    end if
+                end if
+            end if
+        end while
+        return { r: r, changed: changed }
+    end function
+
+    ' A finished Claude Code request, as the message filed for it.
+    function _claude_reply(r)
+        msg = { role: "assistant", text: "", request: r.id, cwd: r.cwd, backend: "claude-code",
+                session: r.session, tools: r.tools, denied: [] }
+        if r.result = nothing then
+            why = trim(r.err)
+            if why = "" then
+                why = "Claude Code ended without an answer"
+            end if
+            msg.role = "error"
+            msg.text = why
+            return msg
+        end if
+        msg.text = default(r.result["result"], "")
+        if default(r.result["is_error"], false) then
+            msg.role = "error"
+        end if
+        msg.session = default(r.result["session_id"], r.session)
+        for each dn in default(r.result["permission_denials"], [])
+            msg.denied = append(msg.denied, default(dn["tool_name"], "?"))
+        end for
+        return msg
+    end function
+
     ' The requests still waiting, for one workspace or ("") all.
     function pending(app, ws_id)
         out = []
@@ -311,14 +530,22 @@ library studio_assistant
     function tick(app)
         s = studio_assistant.state(app)
         if count(s.requests) = 0 then
-            return { app: app, done: [] }
+            return { app: app, done: [], streamed: false }
         end if
         still = []
         finished = []
+        streamed = false
         for each r in s.requests
             c = process.read(r.handle)
             r.out = r.out + c.stdout
             r.err = r.err + c.stderr
+            if default(r["kind"], "") = "claude" then
+                ab = studio_assistant._claude_absorb(r, c.stdout)
+                r = ab.r
+                if ab.changed then
+                    streamed = true
+                end if
+            end if
             p = process.poll(r.handle)
             if p.running then
                 still = append(still, r)
@@ -326,6 +553,9 @@ library studio_assistant
                 c = process.read(r.handle)
                 r.out = r.out + c.stdout
                 r.err = r.err + c.stderr
+                if default(r["kind"], "") = "claude" then
+                    r = studio_assistant._claude_absorb(r, c.stdout + "\n").r
+                end if
                 process.release(r.handle)
                 finished = append(finished, r)
             end if
@@ -334,15 +564,30 @@ library studio_assistant
         app = studio_assistant._put(app, s)
         done = []
         for each r in finished
-            reply = studio_assistant._reply_of(r)
             cv = studio_assistant.conversation(app, r.ws_id)
             app = cv.app
-            conv = studio_assistant._append(cv.conv, { role: reply.role, text: reply.text,
-                                                       request: r.id, cwd: r.cwd })
+            conv = cv.conv
+            if default(r["kind"], "") = "claude" then
+                msg = studio_assistant._claude_reply(r)
+                conv = studio_assistant._append(conv, msg)
+                cli = default(conv["cli"], { session: "", cwd: "" })
+                if r.fresh and not r.init then
+                    ' The session was never made (the CLI stopped first): the
+                    ' next request starts one rather than resuming nothing.
+                    cli.session = ""
+                else
+                    cli.session = msg.session
+                end if
+                conv.cli = cli
+            else
+                reply = studio_assistant._reply_of(r)
+                conv = studio_assistant._append(conv, { role: reply.role, text: reply.text,
+                                                        request: r.id, cwd: r.cwd })
+            end if
             app = studio_assistant._store(app, conv)
             done = append(done, { id: r.id, ws_id: r.ws_id })
         end for
-        return { app: app, done: done }
+        return { app: app, done: done, streamed: streamed }
     end function
 
     ' The child's one JSON line -- the last line that decodes -- or what went
@@ -451,15 +696,32 @@ library studio_assistant
                 end if
             end if
             if m.role = "assistant" then
-                out = append(out, "**Assistant**")
+                head = "**Assistant**"
+                if default(m["backend"], "") = "claude-code" then
+                    head = "**Claude Code**"
+                end if
+                out = append(out, head)
+                if count(default(m["tools"], [])) > 0 then
+                    out = append(out, "*used: " + join(m.tools, ", ") + "*")
+                end if
                 out = append(out, m.text)
+                if count(default(m["denied"], [])) > 0 then
+                    out = append(out, "*not allowed by Claude Code's own permissions (nobody was there to approve): " + join(m.denied, ", ") + "*")
+                end if
             end if
             if m.role = "error" then
                 out = append(out, "**Studio** -- no reply: " + m.text)
             end if
         end for
         for each r in waiting
-            out = append(out, "*waiting for the reply to " + r.id + "...*")
+            if default(r["kind"], "") = "claude" then
+                out = append(out, "**Claude Code** *-- answering...*")
+                if trim(default(r["live"], "")) != "" then
+                    out = append(out, trim(r.live))
+                end if
+            else
+                out = append(out, "*waiting for the reply to " + r.id + "...*")
+            end if
         end for
         if count(out) = 0 then
             return "*No conversation yet. Write below and press Send.*"

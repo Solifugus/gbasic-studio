@@ -2176,9 +2176,12 @@ function qt_ai_put(s)
     return nothing
 end function
 
+' A workspace by its NAME (what a person types after --workspace) or its ID
+' (what the Assistant's own Claude Code session is given: a name can be
+' changed under a running session, an id cannot).
 function qt_ai_workspace(name)
     for each w in studio.workspace_list(G.app)
-        if w.name = name then
+        if w.name = name or w.id = name then
             return w
         end if
     end for
@@ -2319,6 +2322,20 @@ function qt_control_tick()
         ok{file} = G.control + "/ai-off-done"
         write(ok, G.last_action)
     end if
+    ' "send": "<workspace>\t<message>" -- that workspace brought to the front
+    ' through the picker, its Assistant opened, the message typed into the
+    ' composer and Send pressed.
+    sd{file} = G.control + "/send"
+    if exists(sd) then
+        parts = split(read(sd), chr(9))
+        delete(sd)
+        z = ui.write(G.win, studio_shell_qt.part_ws_pick(), parts[0])
+        z = ui.invoke(G.win, qt_item("open-assistant"), "press")
+        z = ui.write(G.win, "asst_input", parts[1])
+        z = ui.invoke(G.win, "asst_send", "press")
+        ok{file} = G.control + "/sent-" + parts[0]
+        write(ok, G.last_action + " " + G.last_detail + chr(10) + ui.read(G.win, "asst_agent", "text"))
+    end if
     q{file} = G.control + "/quit"
     if exists(q) then
         delete(q)
@@ -2328,6 +2345,14 @@ function qt_control_tick()
 end function
 
 ' ---- the Assistant tab ------------------------------------------------------
+
+function on_qt_backend_provider()
+    return qt_took(studio_ui.set_assistant_backend(G.app, "provider"))
+end function
+
+function on_qt_backend_claude()
+    return qt_took(studio_ui.set_assistant_backend(G.app, "claude-code"))
+end function
 
 function on_qt_open_assistant()
     return qt_took(studio_ui.open_assistant(G.app))
@@ -2407,6 +2432,13 @@ function qt_assistant_tick()
         G.last_action = "assistant-replied"
         G.last_detail = studio_ui.workspace_name_of(G.app, t.done[0].ws_id)
         z = qt_redraw()
+        return nothing
+    end if
+    ' A reply STREAMING in: only the Assistant page, which shows the
+    ' workspace in front -- a reply for another workspace goes on filling its
+    ' own conversation, out of sight until that workspace is shown.
+    if t.streamed and ui.is_open(G.win) then
+        G.app = studio_view_qt.render_assistant(G.win, G.app)
     end if
     return nothing
 end function
@@ -3866,6 +3898,8 @@ function qt_wire(win)
     win = qt_on(win, "schema_btn", "pressed", on_qt_schema)
     win = qt_on(win, "bind_btn", "pressed", on_qt_bind)
     win = qt_on(win, qt_item("open-assistant"), "pressed", on_qt_open_assistant)
+    win = qt_on(win, qt_item("backend-provider"), "pressed", on_qt_backend_provider)
+    win = qt_on(win, qt_item("backend-claude"), "pressed", on_qt_backend_claude)
     win = qt_on(win, qt_item("close-assistant"), "pressed", on_qt_close_assistant)
     win = qt_on(win, qt_item("attach-active"), "pressed", on_qt_attach_active)
     win = qt_on(win, qt_item("attach-pick"), "pressed", on_qt_attach_pick)
@@ -4615,21 +4649,34 @@ program main(args)
     ' workspace through the picker, turn the setting off, close the window.
     '   app/studio.bas bridgedemo <home> <alpha> <beta>
     if mode = "bridgedemo" then
-        a = studio_ui.adopt_folder(G.app, args[2])
-        G.app = a.app
-        o = studio.open_file(G.app, "", args[2] + "/a.bas")
-        G.app = o.app
-        r = studio_ui.rename_workspace(G.app, "A")
-        G.app = r.app
-        r = studio_ui.new_workspace(G.app, "B")
-        G.app = r.app
-        a = studio_ui.adopt_folder(G.app, args[3])
-        G.app = a.app
-        o = studio.open_file(G.app, "", args[3] + "/b.bas")
-        G.app = o.app
+        ' A relaunch over the same home finds A and B already there.
+        if count(studio.workspace_list(G.app)) < 2 then
+            a = studio_ui.adopt_folder(G.app, args[2])
+            G.app = a.app
+            o = studio.open_file(G.app, "", args[2] + "/a.bas")
+            G.app = o.app
+            r = studio_ui.rename_workspace(G.app, "A")
+            G.app = r.app
+            r = studio_ui.new_workspace(G.app, "B")
+            G.app = r.app
+            a = studio_ui.adopt_folder(G.app, args[3])
+            G.app = a.app
+            o = studio.open_file(G.app, "", args[3] + "/b.bas")
+            G.app = o.app
+        end if
         G.app = studio.switch_workspace(G.app, "ws-1")
         z = qt_redraw()
-        z = ui.invoke(win, qt_item("ai-connect"), "press")
+        if not studio_ui.ai_connect(G.app) then
+            z = ui.invoke(win, qt_item("ai-connect"), "press")
+        else
+            z = qt_ai_start()
+        end if
+        ' `claude` as a fourth argument: the Assistant answers with Claude Code.
+        if count(args) > 4 then
+            if args[4] = "claude" then
+                z = ui.invoke(win, qt_item("backend-claude"), "press")
+            end if
+        end if
         G.control = G.app.paths.home + "/control"
         persist.ensure_dir(G.control)
         rd{file} = G.control + "/ready"

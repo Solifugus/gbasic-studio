@@ -216,6 +216,12 @@ implementation question.
 
 ### The assistant on your own subscription (route 2)
 
+**Claude Code prototyped 2026-12-06** (CLAUDE.md, "The Assistant on Claude
+Code"): a CLI conversation per workspace, resumed after a relaunch in the
+folder it started in, Studio's read-only tools through the bridge, the
+CLI's own permissions untouched; a live run passed. Codex as a second
+backend is the next decision.
+
 Use a Claude or ChatGPT subscription in Studio's Assistant, as Matthew
 already does from Konsole. A subscription gives no API key, and neither
 company lets another program sign in with it, so Studio does not log in
