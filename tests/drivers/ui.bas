@@ -336,6 +336,56 @@ function table_block(app, name)
   return { app: app, id: "", title: "" }
 end function
 
+' Release a stub request (see tests/drivers/stub_assistant.bas) and tick
+' until it is answered, under a clock.
+function release_and_wait(app, gate, rid)
+  g{file} = gate + "/release-" + rid
+  write(g, "go")
+  deadline = monotonic() + 30
+  while true
+    t = studio_ui.assistant_tick(app)
+    app = t.app
+    for each d in t.done
+      if d.id = rid then
+        return app
+      end if
+    end for
+    if monotonic() > deadline then
+      print "TIMED OUT waiting for " + rid
+      return app
+    end if
+    sleep(0.05)
+  end while
+  return app
+end function
+
+' One workspace's conversation, a message a line: who, and what.
+function show_conv(app, ws_id)
+  c = studio_assistant.conversation(app, ws_id)
+  print "  " + ws_id + ":"
+  for each m in c.conv.messages
+    line = "    " + m.id + " " + m.role + ": " + m.text
+    if m.role = "user" then
+      line = line + "   [sent from " + leafof(m.cwd) + "]"
+    end if
+    print line
+  end for
+end function
+
+' The last `n` non-blank lines of a text.
+function qt_tail_lines(text, n)
+  lines = []
+  for each l in split(text, "\n")
+    if trim(l) != "" then
+      lines = append(lines, l)
+    end if
+  end for
+  if count(lines) > n then
+    lines = slice(lines, count(lines) - n, n)
+  end if
+  return join(lines, "\n")
+end function
+
 ' The active workspace, its tabs and its active tab, path-free.
 function wsline(app)
   ws = app.model.workspace
@@ -538,6 +588,7 @@ program main(args)
   load studio_table
   load studio_overlays
   load studio_drafts
+  load studio_assistant
   load studio_branches
   load studio_sections
   load studio_projects
@@ -3499,6 +3550,91 @@ program main(args)
     i5 = identity(app)
     app = i5.app
     print "the same project state in both=" + string(i4.key = i5.key)
+  end if
+
+  ' ---- asstwo: one conversation per workspace, replies out of order ----------
+  '
+  ' Matthew's acceptance test for the Assistant: a message sent in A, a
+  ' switch to B while A's reply is pending, a message sent in B, and the
+  ' replies released B first, then A (the stub backend waits for a release
+  ' file per request). Each reply must land in the conversation that sent
+  ' it, and each request must have run in the folder it was sent from -- the
+  ' stub quotes the WHERE.txt it finds by a relative path. Then both
+  ' transcripts come back on a relaunch.
+  if mode = "asstwo" then
+    gate = env("GBASIC_STUDIO_STUB_GATE")
+    persist.ensure_dir(gate)
+    wa{file} = projdir + "/WHERE.txt"
+    write(wa, "alpha\n")
+    beta = projdir + "/../ui_asstwo_beta"
+    persist.ensure_dir(beta)
+    wb{file} = beta + "/WHERE.txt"
+    write(wb, "beta\n")
+    bf{file} = beta + "/b.bas"
+    write(bf, "print 2\n")
+
+    banner("A: a message sent, the reply pending")
+    o = studio.open_file(app, "proj-1", projdir + "/main.bas")
+    app = o.app
+    r = studio_ui.open_assistant(app)
+    app = act("Open Assistant", r)
+    r = studio_ui.assistant_send(app, "hello from A")
+    app = act("Send", r)
+    rid_a = r.detail
+    print "waiting in A: " + string(count(studio_assistant.pending(app, "ws-1")))
+
+    banner("B, while A waits: a message sent there too")
+    app = studio.create_workspace(app, "B")
+    r = studio_ui.adopt_folder(app, beta)
+    app = r.app
+    o = studio.open_file(app, "", beta + "/b.bas")
+    app = o.app
+    r = studio_ui.open_assistant(app)
+    app = r.app
+    r = studio_ui.assistant_send(app, "hello from B")
+    app = act("Send", r)
+    rid_b = r.detail
+    print "waiting: A " + string(count(studio_assistant.pending(app, "ws-1"))) + ", B " + string(count(studio_assistant.pending(app, "ws-2")))
+
+    banner("B's reply released first")
+    app = release_and_wait(app, gate, rid_b)
+    print "waiting: A " + string(count(studio_assistant.pending(app, "ws-1"))) + ", B " + string(count(studio_assistant.pending(app, "ws-2")))
+    show_conv(app, "ws-1")
+    show_conv(app, "ws-2")
+
+    banner("then A's, with B still in front")
+    app = release_and_wait(app, gate, rid_a)
+    print "in front: " + app.model.workspace.name
+    show_conv(app, "ws-1")
+    show_conv(app, "ws-2")
+
+    banner("A's tab, back in A")
+    app = studio.switch_workspace(app, "ws-1")
+    v = studio_ui.assistant_view(app)
+    app = v.app
+    print "open=" + string(studio_ui.assistant_open(app)) + " front=" + string(studio_ui.assistant_front(app)) + " waiting=" + string(v.waiting)
+    print v.transcript
+
+    banner("the conversation continues: a second message in A carries A's history")
+    r = studio_ui.assistant_send(app, "and again")
+    app = act("Send", r)
+    app = release_and_wait(app, gate, r.detail)
+    show_conv(app, "ws-1")
+
+    banner("and both after a save and a second launch")
+    saved = studio.persist(app)
+    app = studio.launch(home)
+    print "in front: " + app.model.workspace.name + ", its Assistant tab open=" + string(studio_ui.assistant_open(app))
+    show_conv(app, "ws-1")
+    show_conv(app, "ws-2")
+
+    banner("a message still waiting when Studio closes says so on the next launch")
+    r = studio_ui.assistant_send(app, "left waiting")
+    app = act("Send", r)
+    saved = studio.persist(app)
+    app = studio.launch(home)
+    v = studio_ui.assistant_view(app)
+    print qt_tail_lines(v.transcript, 2)
   end if
 
   ' ---- nestedgrow: the folder list changes UNDER existing work -------------

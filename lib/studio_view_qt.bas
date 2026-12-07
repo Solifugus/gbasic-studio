@@ -123,6 +123,37 @@ function _workspaces(win, app)
     return app
 end function
 
+' The conversation of the workspace in front, what waits to be sent with
+' the next message, and whether a reply is coming. Written only where it
+' differs, so a redraw does not move the reader's place in the transcript.
+' The composer is the person's and is never written here.
+function render_assistant(win, app)
+    if not studio_ui.assistant_open(app) then
+        return app
+    end if
+    v = studio_ui.assistant_view(app)
+    app = v.app
+    if ui.read(win, "asst_log", "text") != v.transcript then
+        z = ui.write(win, "asst_log", v.transcript)
+    end if
+    state = ""
+    if v.waiting > 0 then
+        state = "waiting for " + string(v.waiting) + " repl" + ("y" if v.waiting = 1 else "ies") + " -- you can go on working, and switch workspaces"
+    end if
+    z = ui.set(win, "asst_state", "text", state)
+    head = "Nothing attached. Attach to Assistant (Assistant menu, or a file's menu in the browser) adds a file or a section's result here."
+    if v.attached > 0 then
+        head = "Sent with your next message, exactly as below:"
+    end if
+    z = ui.set(win, "asst_tray_head", "text", head)
+    if ui.read(win, "asst_tray", "text") != v.tray then
+        z = ui.write(win, "asst_tray", v.tray)
+    end if
+    z = ui.set(win, "asst_tray", "visible", v.attached > 0)
+    z = ui.set(win, "asst_clear", "visible", v.attached > 0)
+    return app
+end function
+
 function render(win, app, notice)
     ' THE TOOLBAR'S BUTTON STYLE, on the full redraw rather than in `dress`,
     ' because it is the one piece of chrome that FOLLOWS THE THEME: text while
@@ -175,13 +206,8 @@ function render(win, app, notice)
         z = ui.set(win, "git_body", "text", join(g.lines, chr(10)))
     end if
 
-    ' THE ASSISTANT'S ANSWER, which lives on the app between redraws, or the
-    ' sentence saying what the button does when there is none yet.
-    answer = app["agent_answer"]
-    if is_unknown(answer) then
-        answer = "Press Where was I? — the answer appears here. It needs a provider key: Studio looks in its secret store first, then the environment, and says which it used."
-    end if
-    z = ui.write(win, "agent_body", answer)
+    ' THE ASSISTANT TAB, when this workspace shows it.
+    app = studio_view_qt.render_assistant(win, app)
 
     ' A TEACHING CUE the agent left, drawn and consumed.
     app = studio_view_qt._cue(win, app)
@@ -475,6 +501,10 @@ function _whitespace(win, app, part)
 end function
 
 function _page_of(app)
+    rows = studio_ui.tab_rows(app)
+    if studio_ui.assistant_front(app) or (count(rows) = 0 and studio_ui.assistant_open(app)) then
+        return count(rows)
+    end if
     i = 0
     for each r in studio_ui.tab_rows(app)
         if r.doc_id = app.dm.active then
@@ -504,26 +534,36 @@ end function
 ' Pages pair with `tab_rows` by position, which is how `_editors` built them;
 ' the welcome page has no row and no editor, and is passed through.
 function editor_handlers(app, pages)
-    hs = app["qt_editor_handlers"]
-    if is_unknown(hs) then
-        return pages
-    end if
+    hs = default(app["qt_editor_handlers"], [])
+    ah = default(app["qt_assistant_handlers"], [])
     rows = studio_ui.tab_rows(app)
-    if count(rows) != count(pages) then
-        return pages
-    end if
     out = []
     i = 0
     for each pg in pages
-        ed = studio_shell_qt.part_editor(rows[i].doc_id)
-        its = pg.items
-        for each h in hs
-            its = append(its, { kind: "handler", target: ed,
-                                event: h.event, handler: h.handler })
-        end for
-        pg.items = its
+        name = default(pg["name"], "")
+        if name = studio_shell_qt.part_assistant_page() then
+            ' THE ASSISTANT PAGE's buttons, for the same reason: the page
+            ' exists only while its tab is open, and a handler is connected
+            ' when the widget it targets is built.
+            its = pg.items
+            for each h in ah
+                its = append(its, { kind: "handler", target: h.target,
+                                    event: h.event, handler: h.handler })
+            end for
+            pg.items = its
+        else
+            if i < count(rows) and name != "page_welcome" then
+                ed = studio_shell_qt.part_editor(rows[i].doc_id)
+                its = pg.items
+                for each h in hs
+                    its = append(its, { kind: "handler", target: ed,
+                                        event: h.event, handler: h.handler })
+                end for
+                pg.items = its
+                i = i + 1
+            end if
+        end if
         out = append(out, pg)
-        i = i + 1
     end for
     return out
 end function

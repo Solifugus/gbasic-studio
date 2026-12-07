@@ -24,10 +24,9 @@
 -- the furniture: which EDGE did each dock land on? --
   files     left
   console   bottom
-  branch    right, tabbed with 2
-  results   right, tabbed with 2
+  branch    right, tabbed with 1
+  results   right, tabbed with 1
   git       right, tabbed with 0
-  agent     right, tabbed with 2
   (Qt TABS the docks sharing an edge, which is what stops the
    last of five panes sitting below the fold)
 -- and the toolbar's items are QActions with real icons --

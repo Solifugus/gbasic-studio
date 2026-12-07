@@ -41,6 +41,7 @@ library studio_ui
     load studio_model
     load studio_docs
     load studio_drafts
+    load studio_assistant
     load studio
     load studio_sections
     load studio_session
@@ -1004,7 +1005,253 @@ library studio_ui
         end if
         row = rows[index]
         app = studio.set_active_document(app, row.doc_id)
+        app = studio_ui._assistant_front(app, false)
         return { app: app, action: "select", detail: row.doc_id }
+    end function
+
+    ' A tab of the notebook by its INDEX: the documents' tabs, then the
+    ' Assistant's when this workspace shows it.
+    function select_page(app, index)
+        rows = studio_ui.tab_rows(app)
+        if index = count(rows) and studio_ui.assistant_open(app) then
+            app = studio_ui._assistant_front(app, true)
+            return { app: app, action: "assistant-front", detail: "" }
+        end if
+        return studio_ui.select_tab(app, rows, index)
+    end function
+
+    ' ---- the Assistant (a centre tab, one conversation per workspace) -------
+
+    function assistant_open(app)
+        ws = app.model.workspace
+        if ws = nothing then
+            return false
+        end if
+        return ws.assistant.open
+    end function
+
+    function assistant_front(app)
+        ws = app.model.workspace
+        if ws = nothing then
+            return false
+        end if
+        return ws.assistant.open and ws.assistant.front
+    end function
+
+    function _assistant_front(app, front)
+        ws = app.model.workspace
+        if ws = nothing then
+            return app
+        end if
+        a = ws.assistant
+        if a.front = front then
+            return app
+        end if
+        a.front = front
+        ws.assistant = a
+        return studio.set_workspace(app, ws)
+    end function
+
+    ' Open the Assistant's tab in this workspace and bring it to the front.
+    function open_assistant(app)
+        ws = app.model.workspace
+        if ws = nothing then
+            return { app: app, action: "no-workspace", detail: "" }
+        end if
+        ws.assistant = { open: true, front: true }
+        app = studio.set_workspace(app, ws)
+        return { app: app, action: "assistant-opened", detail: ws.name }
+    end function
+
+    ' Close the tab. The conversation is kept, and a request still waiting
+    ' still lands in it.
+    function close_assistant(app)
+        ws = app.model.workspace
+        if ws = nothing then
+            return { app: app, action: "none", detail: "" }
+        end if
+        ws.assistant = { open: false, front: false }
+        app = studio.set_workspace(app, ws)
+        return { app: app, action: "assistant-closed", detail: "" }
+    end function
+
+    ' What Studio supplies with every message: the workspace it was sent
+    ' from, its folders, the files open in it, and the folder the request
+    ' runs in. Nothing else of Studio's reaches the model.
+    function assistant_context(app, cwd)
+        ws = app.model.workspace
+        lines = ["[Studio context]", "Workspace: " + ws.name]
+        if count(ws.projects) > 0 then
+            lines = append(lines, "Folders:")
+            for each pr in ws.projects
+                lines = append(lines, "  " + pr.name + " -- " + pr.path)
+            end for
+        end if
+        names = []
+        for each t in studio_ui.tab_rows(app)
+            d = studio_docs.doc_by_id(app.dm, t.doc_id)
+            names = append(names, d.path)
+        end for
+        if count(names) > 0 then
+            lines = append(lines, "Open files:")
+            for each n in names
+                lines = append(lines, "  " + n)
+            end for
+        end if
+        lines = append(lines, "Working directory: " + cwd)
+        return join(lines, "\n")
+    end function
+
+    ' Send what is in the composer, from the workspace in front, in its
+    ' working directory (`work_dir`: the root of the active document, never
+    ' the tree selection).
+    function assistant_send(app, text)
+        ws = app.model.workspace
+        if ws = nothing then
+            return { app: app, action: "no-workspace", detail: "" }
+        end if
+        cwd = studio_ui.work_dir(app)
+        if cwd = "" then
+            cwd = app.paths.home
+        end if
+        return studio_assistant.send(app, ws.id, text, cwd, studio_ui.assistant_context(app, cwd), "")
+    end function
+
+    function workspace_name_of(app, ws_id)
+        for each w in studio.workspace_list(app)
+            if w.id = ws_id then
+                return w.name
+            end if
+        end for
+        return ws_id
+    end function
+
+    function assistant_tick(app)
+        return studio_assistant.tick(app)
+    end function
+
+    ' The Assistant tab's content for the workspace in front.
+    function assistant_view(app)
+        ws = app.model.workspace
+        if ws = nothing then
+            return { app: app, transcript: "", tray: "", waiting: 0, attached: 0 }
+        end if
+        c = studio_assistant.conversation(app, ws.id)
+        app = c.app
+        w = studio_assistant.pending(app, ws.id)
+        return { app: app, transcript: studio_assistant.transcript(c.conv, w),
+                 tray: studio_assistant.tray_text(app), waiting: count(w),
+                 attached: count(studio_assistant.tray(app)) }
+    end function
+
+    ' ---- Attach to Assistant ------------------------------------------------
+    '
+    ' A SNAPSHOT, taken when you attach: what the composer shows is exactly
+    ' what will be sent, even if the file or the result changes meanwhile.
+
+    function _capped(text)
+        cap = studio_assistant.attach_cap()
+        if byte_count(text) <= cap then
+            return text
+        end if
+        return byte_slice(text, 0, cap) + "\n(attachment cut at " + string(cap) + " bytes of " + string(byte_count(text)) + ")"
+    end function
+
+    ' A file: its buffer if it is open (unsaved text included, which is what
+    ' you are looking at), else the file on disk.
+    function attach_file(app, path)
+        if path = "" then
+            return { app: app, action: "none", detail: "" }
+        end if
+        if studio_docs._is_dir(path) then
+            return { app: app, action: "is-folder", detail: path }
+        end if
+        text = ""
+        id = studio_docs.find_open(app.dm, path)
+        if id != "" then
+            text = studio_docs.doc_by_id(app.dm, id).content
+        else
+            f{file} = path
+            if not exists(f) then
+                return { app: app, action: "no-file", detail: path }
+            end if
+            text = read(f)
+        end if
+        app = studio_assistant.attach(app, { kind: "file", label: path, text: studio_ui._capped(text) })
+        return { app: app, action: "attached", detail: path }
+    end function
+
+    ' The active document, as a file.
+    function attach_active_file(app)
+        d = studio_docs.active_doc(app.dm)
+        if d = nothing then
+            return { app: app, action: "no-doc", detail: "" }
+        end if
+        return studio_ui.attach_file(app, d.path)
+    end function
+
+    ' The RESULT under the section the caret is in -- exactly what its blocks
+    ' show: the output, then each table as tab-separated rows.
+    function attach_result(app)
+        d = studio_docs.active_doc(app.dm)
+        if d = nothing then
+            return { app: app, action: "no-doc", detail: "" }
+        end if
+        v = studio_ui.view_for(app)
+        app = v.app
+        sid = { id: v.sid }
+        if sid.id = "" then
+            return { app: app, action: "no-result", detail: "" }
+        end if
+        p = studio_ui.inline_plan(app)
+        it = studio_ui.inline_items(app, p)
+        app = it.app
+        parts = []
+        stem = "res-" + sid.id
+        for each b in it.items
+            if b.id = stem or starts_with(b.id, stem + "-") then
+                if b.kind = "text" then
+                    parts = append(parts, b.title + "\n" + b.content)
+                end if
+                if b.kind = "table" then
+                    parts = append(parts, b.title + "\n" + studio_ui._table_as_text(b.content))
+                end if
+            end if
+        end for
+        if count(parts) = 0 then
+            return { app: app, action: "no-result", detail: sid.id }
+        end if
+        label = d.path + " " + sid.id
+        app = studio_assistant.attach(app, { kind: "result", label: label,
+                                             text: studio_ui._capped(join(parts, "\n\n")) })
+        return { app: app, action: "attached", detail: label }
+    end function
+
+    ' A table block's content as text: the header, then a row a line.
+    function _table_as_text(c)
+        cols = []
+        for each col in c.columns
+            if is_record(col) then
+                cols = append(cols, string(col.name))
+            else
+                cols = append(cols, string(col))
+            end if
+        end for
+        lines = [join(cols, "\t")]
+        for each r in default(c["rows"], [])
+            cells = []
+            for each v in r
+                cells = append(cells, string(v))
+            end for
+            lines = append(lines, join(cells, "\t"))
+        end for
+        return join(lines, "\n")
+    end function
+
+    function clear_attachments(app)
+        n = count(studio_assistant.tray(app))
+        app = studio_assistant.clear_tray(app)
+        return { app: app, action: "attachments-cleared", detail: string(n) }
     end function
 
     ' ---- editing ------------------------------------------------------------
@@ -2670,7 +2917,7 @@ library studio_ui
     ' this to make the widgets; `context_actions` decides which of them a
     ' particular row shows.
     function context_all()
-        return ["open", "open-data", "new-file-here", "new-folder-here", "rename", "delete",
+        return ["open", "open-data", "attach", "new-file-here", "new-folder-here", "rename", "delete",
                 "project-file", "close-project", "remove-file"]
     end function
 
@@ -2689,9 +2936,9 @@ library studio_ui
             ' A LOOSE file (one of the workspace's own, beside the roots) can
             ' be taken out of the workspace; a file inside a root cannot.
             if r.depth = 0 and r.project_id = "" then
-                return ["open", "open-data", "remove-file"]
+                return ["open", "open-data", "attach", "remove-file"]
             end if
-            return ["open", "open-data", "rename", "delete"]
+            return ["open", "open-data", "attach", "rename", "delete"]
         end if
         if r.kind = "dir" then
             ' Creating lands INSIDE the directory that was clicked, through the
@@ -2733,6 +2980,9 @@ library studio_ui
         end if
         if action = "remove-file" then
             return "Remove from workspace"
+        end if
+        if action = "attach" then
+            return "Attach to Assistant"
         end if
         return action
     end function
@@ -3292,6 +3542,11 @@ library studio_ui
                             items: ["run-section", "run-advance", "run-all", "-",
                                     "stop", "force-stop", "-",
                                     "live", "restart-live"] })
+        ' THE ASSISTANT, a centre tab with one conversation per workspace.
+        out = append(out, { id: "assistant", label: "Assistant",
+                            items: ["open-assistant", "close-assistant", "-",
+                                    "attach-active", "attach-result", "attach-pick", "-",
+                                    "clear-attachments"] })
         out = append(out, { id: "lesson", label: "Lesson",
                             items: ["check-lesson", "export-student"] })
         ' STU-18. Only what the application actually READS is here.
@@ -3345,6 +3600,24 @@ library studio_ui
         end if
         if action = "new-workspace" then
             return "New Workspace"
+        end if
+        if action = "open-assistant" then
+            return "Open Assistant"
+        end if
+        if action = "close-assistant" then
+            return "Close Assistant Tab"
+        end if
+        if action = "attach-active" then
+            return "Attach Active File"
+        end if
+        if action = "attach-result" then
+            return "Attach This Section's Result"
+        end if
+        if action = "attach-pick" then
+            return "Attach File…"
+        end if
+        if action = "clear-attachments" then
+            return "Clear Attachments"
         end if
         if action = "rename-workspace" then
             return "Rename Workspace"
@@ -3582,6 +3855,24 @@ library studio_ui
         end if
         if action = "add-file" then
             return "Choose a single file to add to this workspace, beside the folders, and open it."
+        end if
+        if action = "open-assistant" then
+            return "Open this workspace's Assistant: one conversation that continues across sessions. A reply may take a while; you can go on working, and switch workspaces."
+        end if
+        if action = "close-assistant" then
+            return "Close the Assistant tab. The conversation is kept, and a reply still coming lands in it."
+        end if
+        if action = "attach-active" then
+            return "Add the active file to your next Assistant message -- its text as it is in the editor, unsaved changes included -- and show it in the composer."
+        end if
+        if action = "attach-result" then
+            return "Add the result shown under the section at the caret -- its output and its tables -- to your next Assistant message."
+        end if
+        if action = "attach-pick" then
+            return "Choose any file, from this workspace or not, to add to your next Assistant message."
+        end if
+        if action = "clear-attachments" then
+            return "Take every attachment off the next message."
         end if
         if action = "new-workspace" then
             return "Start an empty workspace, named by the header field (or Workspace N), and switch to it. The one you leave keeps its folders, its tabs and your place in each file."
@@ -4123,6 +4414,30 @@ library studio_ui
         end if
         if action = "workspace-switched" then
             return ""
+        end if
+        if action = "assistant-opened" or action = "assistant-closed" or action = "assistant-front" then
+            return ""
+        end if
+        if action = "assistant-sent" then
+            return "sent -- the reply will appear in this workspace's Assistant"
+        end if
+        if action = "assistant-empty" then
+            return "write a message, or attach something, first"
+        end if
+        if action = "assistant-failed" then
+            return "the Assistant could not be asked: " + detail
+        end if
+        if action = "assistant-replied" then
+            return "the Assistant replied in " + detail
+        end if
+        if action = "attached" then
+            return "attached " + leaf + " -- it goes with your next message"
+        end if
+        if action = "no-result" then
+            return "the section at the caret has no result to attach -- run it first"
+        end if
+        if action = "attachments-cleared" then
+            return "attachments cleared"
         end if
         if action = "workspace-created" then
             return "new workspace: " + detail

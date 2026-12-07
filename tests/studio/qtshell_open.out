@@ -13,12 +13,13 @@
     1 [  README.md]
     1 [  main.bas]
 == the menus are the toolkit's own now ==
-  bar:     ["Workspace","Project","File","Search","Run","Lesson","Settings"]
+  bar:     ["Workspace","Project","File","Search","Run","Assistant","Lesson","Settings"]
   Workspace: ["New Workspace","Rename Workspace","Switch Workspace…",unknown,"Remove Workspace","Show Kept Drafts"]
   Project: ["New Project…","Add Folder…","Add File…","Open Samples",unknown,"Add Project File","Remove Folder"]
   File: ["New File","New Folder","Open Data File…",unknown,"Rename Selected","Delete Selected",unknown,"Reload Changed Files","Close Tab",unknown,"Export as Markdown","Export as Measured Program"]
   Search: ["Find…","Replace…","Find in Files…",unknown,"Find Next","Find Previous",unknown,"Clear Marks"]
   Run: ["Run Section","Run Section and Go to the Next","Run All",unknown,"Stop","Force Stop",unknown,"Live","Restart Session"]
+  Assistant: ["Open Assistant","Close Assistant Tab",unknown,"Attach Active File","Attach This Section's Result","Attach File…",unknown,"Clear Attachments"]
   Lesson: ["Check Lesson","Export Student Edition"]
   Settings: ["Follow the desktop","Dark",unknown,"Bigger editor text","Smaller editor text","Reset editor text size",unknown,"Show invisible characters","Show results under sections","Show documentation comments as prose",unknown,"Reopen last session on start"]
   a separator has no caption, where an empty label would have one
@@ -33,10 +34,9 @@
 == the furniture, asked of the WINDOW rather than of the record ==
   files:   left, tabbed with 0
   console: bottom, tabbed with 1
-  branch:  right, tabbed with 3
-  results: right, tabbed with 3
-  git:     right, tabbed with 3
-  agent:   right, tabbed with 3
+  branch:  right, tabbed with 2
+  results: right, tabbed with 2
+  git:     right, tabbed with 2
   and the editor is the CENTRAL widget, which is docked to nothing:
     tabs:  (not docked)
 == the editor round-trips the document ==

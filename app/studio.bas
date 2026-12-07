@@ -396,7 +396,7 @@ function on_qt_tab_changed()
         return nothing
     end if
     at = ui.read(G.win, studio_shell_qt.part_tabs(), "index")
-    return qt_took(studio_ui.select_tab(G.app, studio_ui.tab_rows(G.app), at))
+    return qt_took(studio_ui.select_page(G.app, at))
 end function
 
 ' ---- a tab's own menu (STU-21) --------------------------------------------
@@ -1979,6 +1979,20 @@ function on_qt_overlay_discard()
     return qt_took(r)
 end function
 
+' The last `n` non-blank lines of a text.
+function qt_tail(text, n)
+    lines = []
+    for each l in split(text, chr(10))
+        if trim(l) != "" then
+            lines = append(lines, l)
+        end if
+    end for
+    if count(lines) > n then
+        lines = slice(lines, count(lines) - n, n)
+    end if
+    return join(lines, chr(10))
+end function
+
 ' Every line of a block behind a bar, so blank lines and trailing spaces in an
 ' editor's text show in a golden rather than vanishing.
 function qt_bar(text)
@@ -2005,21 +2019,116 @@ function on_qt_ask()
     else
         r = { ok: true, handle: h, why: "" }
     end if
+    ws = G.app.model.workspace
+    if ws = nothing then
+        return nothing
+    end if
     text = ""
+    ok = false
     if not r.ok then
-        text = "(not configured — " + r.why + ")"
+        text = "not configured — " + r.why
     else
-        z = ui.write(G.win, "agent_body", "(asking…)")
+        if studio_ui.assistant_open(G.app) then
+            z = ui.set(G.win, "asst_state", "text", "asking here in Studio…")
+        end if
         m = studio_agent.model(r.handle, qt_agent_tools())
         a = studio_agent.ask(m, G.app, G.log, studio_agent.default_question())
         if a.ok then
             text = a.text
+            ok = true
         else
-            text = "(the assistant could not answer — " + a.why + ")"
+            text = "the assistant could not answer — " + a.why
         end if
     end if
-    G.app["agent_answer"] = text
+    ' INTO THE CONVERSATION, as an exchange like any other.
+    G.app = studio_assistant.add_local(G.app, ws.id, studio_agent.default_question(), text, ok)
+    G.last_action = ""
+    G.last_detail = ""
     return qt_redraw()
+end function
+
+' ---- the Assistant tab ------------------------------------------------------
+
+function on_qt_open_assistant()
+    return qt_took(studio_ui.open_assistant(G.app))
+end function
+
+function on_qt_close_assistant()
+    return qt_took(studio_ui.close_assistant(G.app))
+end function
+
+' SEND: the composer's text, with the attachments, from the workspace in
+' front and in its working directory. The composer empties only when the
+' message went.
+function on_qt_asst_send()
+    text = ui.read(G.win, "asst_input", "text")
+    r = studio_ui.assistant_send(G.app, text)
+    if r.action = "assistant-sent" or r.action = "assistant-failed" then
+        z = ui.write(G.win, "asst_input", "")
+    end if
+    return qt_took(r)
+end function
+
+function on_qt_asst_clear()
+    return qt_took(studio_ui.clear_attachments(G.app))
+end function
+
+' ATTACH, and show it: the Assistant tab comes to the front with the
+' attachment in its composer, so what will be sent is seen before Send.
+function qt_attached(r)
+    if r.action = "attached" then
+        o = studio_ui.open_assistant(r.app)
+        r.app = o.app
+    end if
+    return qt_took(r)
+end function
+
+function on_qt_attach_active()
+    return qt_attached(studio_ui.attach_active_file(G.app))
+end function
+
+function on_qt_attach_result()
+    return qt_attached(studio_ui.attach_result(G.app))
+end function
+
+' A file from ANYWHERE, chosen: how something outside this workspace's
+' folders is brought into its conversation.
+function on_qt_attach_pick()
+    if not studio_ui.ui_can(G.app, "file_dialogs") then
+        return qt_attached(studio_ui.attach_file(G.app, qt_typed_name()))
+    end if
+    chosen = ui.choose_file(G.win, { title: "Attach to Assistant", folder: studio_ui.folder_start(G.app, "") })
+    if is_unknown(chosen) then
+        G.last_action = "file-cancelled"
+        G.last_detail = ""
+        return qt_redraw()
+    end if
+    return qt_attached(studio_ui.attach_file(G.app, studio_paths.from_os(chosen)))
+end function
+
+function on_qt_ctx_attach()
+    r = qt_ctx_row()
+    if r = nothing then
+        return nothing
+    end if
+    return qt_attached(studio_ui.attach_file(G.app, r.path))
+end function
+
+' Replies that arrived, collected on the poller's tick. A reply for a
+' workspace not in front is said in the status line, since its tab is not
+' on screen.
+function qt_assistant_tick()
+    if count(studio_assistant.pending(G.app, "")) = 0 then
+        return nothing
+    end if
+    t = studio_ui.assistant_tick(G.app)
+    G.app = t.app
+    if count(t.done) > 0 then
+        G.last_action = "assistant-replied"
+        G.last_detail = studio_ui.workspace_name_of(G.app, t.done[0].ws_id)
+        z = qt_redraw()
+    end if
+    return nothing
 end function
 
 ' THE TOOLS, one wrapper per READ tool. They cannot be one shared function:
@@ -3092,11 +3201,22 @@ end function
 function qt_ws_leave()
     G.app = qt_sync_buffer(G.app)
     G.app = qt_sync_caret(G.app)
+    ' The composer is ONE widget for every workspace: what was typed in this
+    ' one's is kept for it, and the next one's put back on arrival.
+    if studio_ui.assistant_open(G.app) then
+        G.app = studio_assistant.set_draft(G.app, G.app.model.workspace.id, ui.read(G.win, "asst_input", "text"))
+    end if
     return nothing
 end function
 
 function qt_ws_arrive(r)
     z = qt_took(r)
+    if studio_ui.assistant_open(G.app) then
+        want = studio_assistant.draft(G.app, G.app.model.workspace.id)
+        if ui.read(G.win, "asst_input", "text") != want then
+            z = ui.write(G.win, "asst_input", want)
+        end if
+    end if
     if r.action = "workspace-switched" or r.action = "workspace-created" or r.action = "workspace-removed" then
         for each t in studio_ui.tab_rows(G.app)
             d = studio_docs.doc_by_id(G.app.dm, t.doc_id)
@@ -3463,7 +3583,13 @@ function qt_wire(win)
     win = qt_on(win, "snippet_btn", "pressed", on_qt_snippet)
     win = qt_on(win, "schema_btn", "pressed", on_qt_schema)
     win = qt_on(win, "bind_btn", "pressed", on_qt_bind)
-    win = qt_on(win, "ask_btn", "pressed", on_qt_ask)
+    win = qt_on(win, qt_item("open-assistant"), "pressed", on_qt_open_assistant)
+    win = qt_on(win, qt_item("close-assistant"), "pressed", on_qt_close_assistant)
+    win = qt_on(win, qt_item("attach-active"), "pressed", on_qt_attach_active)
+    win = qt_on(win, qt_item("attach-pick"), "pressed", on_qt_attach_pick)
+    win = qt_on(win, qt_item("attach-result"), "pressed", on_qt_attach_result)
+    win = qt_on(win, qt_item("clear-attachments"), "pressed", on_qt_asst_clear)
+    win = qt_on(win, qt_ctx("attach"), "pressed", on_qt_ctx_attach)
     win = qt_on(win, "ov_edit", "pressed", on_qt_overlay_edit)
     win = qt_on(win, "ov_save", "pressed", on_qt_overlay_save)
     win = qt_on(win, "ov_compare", "pressed", on_qt_overlay_compare)
@@ -3612,6 +3738,7 @@ program main(args)
     load studio_teaching
     load studio_tools
     load studio_agent
+    load studio_assistant
     load studio_providers
     load llm
     load studio_permissions
@@ -3758,6 +3885,10 @@ program main(args)
     ' see `studio_view_qt.editor_handlers`. Before the window is built, so the
     ' editors open at launch carry them as well as every one built later.
     G.app["qt_blocks_ok"] = qt_blocks_probe()
+    ' The Assistant page's buttons, put into the page whenever it is built.
+    G.app["qt_assistant_handlers"] = [ { target: "asst_where", event: "pressed", handler: on_qt_ask },
+                                       { target: "asst_send", event: "pressed", handler: on_qt_asst_send },
+                                       { target: "asst_clear", event: "pressed", handler: on_qt_asst_clear } ]
     G.app["qt_editor_handlers"] = [ { event: "wheel", handler: on_qt_editor_wheel },
                                     { event: "gutter", handler: on_qt_editor_gutter },
                                     { event: "changed", handler: on_qt_editor_changed } ]
@@ -4056,20 +4187,91 @@ program main(args)
         G.app = ro.app
         nav = studio_ui.nav_rows(G.app)
         G.app = studio_view_qt.render(win, G.app, "")
-        print "-- before anything is asked --"
-        print "  " + ui.read(win, "agent_body", "text")
-        print "-- Where was I?, with no key anywhere --"
-        z = ui.invoke(win, "ask_btn", "press")
-        print "  " + ui.read(win, "agent_body", "text")
+        ' THE ASSISTANT IS A CENTRE TAB (2026-12-06), one conversation per
+        ' workspace. The backend is the stub (GBASIC_STUDIO_ASSISTANT_CHILD),
+        ' held until the tier releases it, so a reply is pending for exactly
+        ' as long as the tier says.
+        gate = env("GBASIC_STUDIO_STUB_GATE")
+        persist.ensure_dir(gate)
+        G.app.clock_fixed = 1000
+        wf{file} = args[2] + "/WHERE.txt"
+        write(wf, "alpha" + chr(10))
+        print "-- Assistant > Open Assistant --"
+        z = ui.invoke(win, qt_item("open-assistant"), "press")
+        print "  tabs: " + string(ui.tabs(win, studio_shell_qt.part_tabs())) + ", in front: " + string(ui.read(win, studio_shell_qt.part_tabs(), "index"))
+        print "  " + ui.read(win, "asst_log", "text")
+        print "  " + ui.read(win, "asst_tray_head", "text")
+        print "-- Where was I?, with no key anywhere: Studio's note goes into the conversation --"
+        z = ui.invoke(win, "asst_where", "press")
+        print qt_bar(ui.read(win, "asst_log", "text"))
         print "-- every read tool the assistant is offered has a callable --"
         print "  read tools " + string(qt_read_tool_count()) + ", wrapped " + string(count(qt_agent_tools()))
         print "-- Where was I?, against a scripted provider that calls git_status first --"
         G.agent_round = 0
         h = llm.with_transport(llm.anthropic("claude-sonnet-4-6", "sk-offline"), qt_scripted_reply)
         G.app["agent_handle"] = h
-        z = ui.invoke(win, "ask_btn", "press")
+        z = ui.invoke(win, "asst_where", "press")
         print "  rounds: " + string(G.agent_round)
-        print "  " + ui.read(win, "agent_body", "text")
+        print qt_bar(qt_tail(ui.read(win, "asst_log", "text"), 3))
+
+        print "-- a message from the composer, its reply held --"
+        z = ui.write(win, "asst_input", "hello from the window")
+        z = ui.invoke(win, "asst_send", "press")
+        sent = G.last_detail
+        print "  " + G.last_action + ", the composer is now [" + ui.read(win, "asst_input", "text") + "]"
+        print "  " + ui.read(win, "asst_state", "text")
+        print "-- New Workspace while it waits; its own composer --"
+        z = ui.write(win, studio_shell_qt.part_name_field(), "Second")
+        z = ui.invoke(win, qt_item("new-workspace"), "press")
+        z = ui.invoke(win, qt_item("open-assistant"), "press")
+        print "  in front: " + G.app.model.workspace.name + ", its conversation: " + ui.read(win, "asst_log", "text")
+        z = ui.write(win, "asst_input", "typed in Second, not sent")
+        z = ui.write(win, studio_shell_qt.part_ws_pick(), "workspace")
+        print "  back in the first: the composer [" + ui.read(win, "asst_input", "text") + "], " + ui.read(win, "asst_state", "text")
+        z = ui.write(win, studio_shell_qt.part_ws_pick(), "Second")
+        print "  in Second again: the composer [" + ui.read(win, "asst_input", "text") + "]"
+        print "-- the reply released, with Second in front --"
+        g{file} = gate + "/release-" + sent
+        write(g, "go")
+        deadline = monotonic() + 30
+        while count(studio_assistant.pending(G.app, "")) > 0 and monotonic() < deadline
+            z = qt_assistant_tick()
+            sleep(0.05)
+        end while
+        print "  " + ui.read(win, studio_shell_qt.part_status(), "text")
+        print "  Second's conversation is untouched: " + ui.read(win, "asst_log", "text")
+        z = ui.write(win, studio_shell_qt.part_ws_pick(), "workspace")
+        print qt_bar(qt_tail(ui.read(win, "asst_log", "text"), 4))
+
+        print "-- Attach to Assistant: the active file, then the section's result --"
+        z = ui.invoke(win, qt_item("attach-active"), "press")
+        print "  " + G.last_action + ", in front: " + string(ui.read(win, studio_shell_qt.part_tabs(), "index"))
+        print "  " + ui.read(win, "asst_tray_head", "text")
+        print qt_bar(replace(ui.read(win, "asst_tray", "text"), args[2], "<proj>"))
+        z = ui.invoke(win, "run_btn", "press")
+        went = qt_tables_wait()
+        z = ui.invoke(win, qt_item("attach-result"), "press")
+        print "  " + G.last_action + " -- " + replace(studio_ui.action_notice(G.last_action, G.last_detail), args[2], "<proj>")
+        print qt_bar(replace(qt_tail(ui.read(win, "asst_tray", "text"), 4), args[2], "<proj>"))
+        print "-- Clear Attachments, then README.md from its row's menu --"
+        z = ui.invoke(win, "asst_clear", "press")
+        print "  " + G.last_action + ", the tray shown: " + string(ui.read(win, "asst_tray", "visible"))
+        z = ui.right_click(win, studio_shell_qt.part_browser(), qt_row_of("file", "README.md"))
+        z = ui.invoke(win, studio_shell_qt.part_nav_menu(), "hide")
+        z = ui.invoke(win, qt_ctx("attach"), "press")
+        print qt_bar(replace(ui.read(win, "asst_tray", "text"), args[2], "<proj>"))
+        print "-- sent with it: the transcript names the attachment --"
+        z = ui.write(win, "asst_input", "what is this file?")
+        z = ui.invoke(win, "asst_send", "press")
+        g{file} = gate + "/release-" + G.last_detail
+        write(g, "go")
+        deadline = monotonic() + 30
+        while count(studio_assistant.pending(G.app, "")) > 0 and monotonic() < deadline
+            z = qt_assistant_tick()
+            sleep(0.05)
+        end while
+        print qt_bar(replace(qt_tail(ui.read(win, "asst_log", "text"), 5), args[2], "<proj>"))
+        print "  the tray is empty again: " + string(not ui.read(win, "asst_tray", "visible"))
 
         print "-- every name the agent may point at resolves in THIS window --"
         missing = []
@@ -6189,6 +6391,8 @@ program main(args)
                         z = qt_fetch_done()
                     end if
                 end if
+                ' THE ASSISTANT'S REPLIES, filed where they were asked for.
+                z = qt_assistant_tick()
                 ' THE BUFFER SYNC, on the editor's `changed` and not every
                 ' tick: reading the whole text sixteen times a second cost
                 ' 2.3 s a second at 50 MB (measured), a frozen window.

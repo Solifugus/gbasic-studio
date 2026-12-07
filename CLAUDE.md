@@ -103,7 +103,7 @@ directory with `GBASIC_PATH=lib`.
 ## Tests
 
 ```sh
-tests/run_studio.sh            # 248 cases, headless; honours GBASIC / GBASIC_STDLIB
+tests/run_studio.sh            # 249 cases, headless; honours GBASIC / GBASIC_STDLIB
 tests/run_studio_agent.sh      # 30 cases, headless AND offline (scripted transport)
 ```
 
@@ -591,6 +591,55 @@ over every root and the drop-down come next.
 - **Not yet:** Find's "all open files" still means every buffer, not this
   workspace's tabs (Matthew: leave it; a "current workspace tabs" scope is
   a separate decision).
+
+### The Assistant: a centre tab, one conversation per workspace (2026-12-06)
+
+`lib/studio_assistant.bas` (toolkit-free) holds the conversations and the
+requests in flight; `studio_ui` the presses; the window a centre tab.
+
+- **A REQUEST IS A CHILD PROCESS**, started with `cwd:` the request's own
+  working directory (`studio_ui.work_dir` at send time) and polled on the
+  window's tick like a run. Its record carries the workspace id and the
+  directory from the moment it is sent, so a reply is filed in the
+  conversation that ASKED, whichever workspace is in front when it arrives
+  (`ui_asstwo`: A sends, B sends, B's reply released first, then A's; red
+  when a reply is filed under the workspace in front). The child is
+  `app/assistant_child.bas` (one `llm.chat` through `studio_providers`, ONE
+  JSON line out); `GBASIC_STUDIO_ASSISTANT_CHILD` replaces it -- the tests
+  use `tests/drivers/stub_assistant.bas`, which waits for a release file per
+  request (`GBASIC_STUDIO_STUB_GATE`) and quotes the `WHERE.txt` of its
+  working directory by a RELATIVE path, which is the cwd proof (gBASIC has no
+  cwd builtin). The child gets absolute paths and `GBASIC_PATH=<root>/lib:<stdlib>`,
+  `<root>` being `GBASIC_STUDIO_SHARE`'s parent: it runs elsewhere.
+- **Stored per workspace** at `<home>/assistant/<key of the ws id>.json`,
+  written on every message. A user message keeps `sent` -- Studio's context
+  (workspace, folders, open files, working directory), each attachment and
+  the text, exactly as the model got it; the history sent is those, with
+  consecutive user turns joined (a request that got no reply would leave
+  two in a row). A message whose child died with Studio says so on the next
+  launch. No tools in the child: they come with the MCP bridge.
+- **The tab**: `ws.assistant { open, front }`; the page comes AFTER the
+  documents' (`tab_rows` is still documents only; `select_page` maps the
+  last index to the Assistant), and the active document stays the one the
+  panes follow. Its buttons' handlers are injected into the page when it is
+  built (`app.qt_assistant_handlers`, by page NAME in `editor_handlers` --
+  which matched pages to rows by position and gave up when the counts
+  differed). The composer is one widget, so each workspace's unsent text is
+  kept on a switch (`studio_assistant.draft`).
+- **"Where was I?" moved into the tab** and the side Assistant pane went: it
+  is the old in-process ask with read-only tools (blocking, as it always
+  was), filed in the conversation as an exchange "asked in Studio".
+- **Attach to Assistant**: the active file (its buffer, unsaved text
+  included), a file from anywhere (a chooser), a file row's menu, or the
+  RESULT under the caret's section (its output and tables, as the blocks
+  show them). A SNAPSHOT, capped at 64 KB. ONE tray for the window: an
+  attachment waits in whichever workspace's composer is in front and goes
+  with the next message sent there -- which is how something from one
+  workspace is brought into another's conversation. The composer shows the
+  tray exactly as it will be sent; attaching brings the tab to the front.
+- `qtview_assistant` drives all of it in the window (held reply, two
+  workspaces, drafts, attachments, Where was I? offline) and the teaching
+  cues after it.
 
 ### Open Table, and no Tables pane (2026-12-06)
 

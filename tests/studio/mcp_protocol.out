@@ -26,7 +26,7 @@
   capture named -> {"file":"mine.png","scale":2}
   capture ../x.png -> capture file must be a plain name in the output directory, with no /
   capture scale 9 -> capture scale must be at most 8
-  raise sideways -> raise pane must be one of results, branch, git, agent
+  raise sideways -> raise pane must be one of results, branch, git
   caret_to {} -> caret_to needs "text"
   open_window main -> open_window: the main window is always open
   shot_script {x} -> shot_script takes no arguments

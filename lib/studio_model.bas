@@ -237,7 +237,11 @@ library studio_model
             ' This workspace's tabs, in order: each names a document in the
             ' session's shared buffer set, with THIS workspace's caret and
             ' scroll in it. Two workspaces share a buffer and not a place.
-            tabs: { open: [], active: "" }
+            tabs: { open: [], active: "" },
+            ' The Assistant's centre tab: whether this workspace shows it, and
+            ' whether it is the page in front (the active document stays the
+            ' one the panes follow). Its conversation is a file of its own.
+            assistant: { open: false, front: false }
         }
     end function
 

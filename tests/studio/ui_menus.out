@@ -46,6 +46,15 @@ Run (run)
   --
   live              Live
   restart-live      Restart Session
+Assistant (assistant)
+  open-assistant    Open Assistant
+  close-assistant   Close Assistant Tab
+  --
+  attach-active     Attach Active File
+  attach-result     Attach This Section's Result
+  attach-pick       Attach File…
+  --
+  clear-attachments Clear Attachments
 Lesson (lesson)
   check-lesson      Check Lesson
   export-student    Export Student Edition
@@ -63,7 +72,7 @@ Settings (settings)
   --
   restore-session   Reopen last session on start
 == every item has a label and a hint, and no two share a label ==
-items=44 problems=0
+items=50 problems=0
 == an item nobody declared ==
   unknown -> no-such-item
   hint    -> []

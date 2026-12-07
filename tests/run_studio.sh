@@ -953,6 +953,15 @@ for m in sqlconn rows open expand project bounds tabs edit save newproj refresh 
     run_ui "$m"
 done
 
+# THE ASSISTANT, headless: one conversation per workspace, two requests in
+# flight in two workspaces, replies released out of order by the stub backend
+# (tests/drivers/stub_assistant.bas), each landing where it was sent from and
+# run in the folder it was sent from.
+export GBASIC_STUDIO_ASSISTANT_CHILD="$PWD/tests/drivers/stub_assistant.bas"
+export GBASIC_STUDIO_STUB_GATE="$tmproot/assistant_gate"
+run_ui asstwo
+unset GBASIC_STUDIO_ASSISTANT_CHILD GBASIC_STUDIO_STUB_GATE
+
 # DOCUMENTATION COMMENTS AS PROSE: the runs, the plan, the caret opening one,
 # a file that does not parse, the setting; and the Markdown export.
 run_ui prose
@@ -1350,7 +1359,9 @@ fi
     # calls a tool, every teachable name resolving, and all five gestures.
     qh="$tmproot/qtview_assistant"; qp="$tmproot/qtview_assistant_proj"
     rm -rf "$qh" "$qp"; mkdir -p "$qh"; mkproj_ui "$qp"
-    qt_mode_tier qtview_assistant assistant "$qh" "$qp" "Where was I? answered offline, and every cue drawn"
+    GBASIC_STUDIO_ASSISTANT_CHILD="$PWD/tests/drivers/stub_assistant.bas" \
+    GBASIC_STUDIO_STUB_GATE="$tmproot/qt_assistant_gate" \
+    qt_mode_tier qtview_assistant assistant "$qh" "$qp" "the Assistant tab: two workspaces, a held reply, attachments, Where was I? offline, and every cue drawn"
 
     # GIT under Qt (STU-11): the pane hidden outside a repository and the
     # summary inside one -- the retired `ui_gui_git` script, which was retired

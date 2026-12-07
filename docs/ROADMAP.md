@@ -149,6 +149,13 @@ MCP bridge.
 
 ### The Assistant: a conversation per workspace
 
+**Built 2026-12-06** (CLAUDE.md, "The Assistant: a centre tab"): the centre
+tab, a conversation per workspace kept across launches, requests run as
+children in their own working directory and filed where they were asked,
+"Where was I?" inside it, and Attach to Assistant (a file, a file from
+anywhere, or a section's result) shown in the composer before sending. Next:
+the MCP bridge, which is also how the Assistant gets its tools.
+
 - **The Assistant is a CENTRE TAB**, because a substantive conversation with
   a coding agent needs the editor's width. Today it is a side pane with one
   read-only question ("Where was I?") whose answer is not saved.

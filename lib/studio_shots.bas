@@ -91,7 +91,7 @@ library studio_shots
     ' The side panes `raise` can bring to the front -- the ids
     ' `studio_shell_qt.side_panes()` declares.
     function panes()
-        return ["results", "branch", "git", "agent"]
+        return ["results", "branch", "git"]
     end function
 
     ' A capture's PART, by the name a figure caption would use. Anything else

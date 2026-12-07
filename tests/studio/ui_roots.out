@@ -54,7 +54,7 @@ the header acts on: proj-2
 git follows: src
 the header acts on: proj-1
 == the loose file: opened from its row, and taken out of the workspace ==
-its menu: open, open-data, remove-file
+its menu: open, open-data, attach, remove-file
 -> open it: open reused doc-1
 git follows its folder=true
 -> Remove from workspace: file-removed ui_roots_loose.txt

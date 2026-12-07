@@ -1,12 +1,59 @@
--- before anything is asked --
-  Press Where was I? — the answer appears here. It needs a provider key: Studio looks in its secret store first, then the environment, and says which it used.
--- Where was I?, with no key anywhere --
-  (not configured — Anthropic has no key: store one as "anthropic" or set ANTHROPIC_API_KEY)
+-- Assistant > Open Assistant --
+  tabs: ["main.bas","Assistant"], in front: 1
+  *No conversation yet. Write below and press Send.*
+  Nothing attached. Attach to Assistant (Assistant menu, or a file's menu in the browser) adds a file or a section's result here.
+-- Where was I?, with no key anywhere: Studio's note goes into the conversation --
+    |**You** -- asked in Studio, with read-only tools
+    |
+    |Where was I?
+    |
+    |**Studio** -- no reply: not configured — Anthropic has no key: store one as "anthropic" or set ANTHROPIC_API_KEY
 -- every read tool the assistant is offered has a callable --
   read tools 14, wrapped 14
 -- Where was I?, against a scripted provider that calls git_status first --
   rounds: 2
-  You were in main.bas; nothing has run yet.
+    |Where was I?
+    |**Assistant**
+    |You were in main.bas; nothing has run yet.
+-- a message from the composer, its reply held --
+  assistant-sent, the composer is now []
+  waiting for 1 reply -- you can go on working, and switch workspaces
+-- New Workspace while it waits; its own composer --
+  in front: Second, its conversation: *No conversation yet. Write below and press Send.*
+  back in the first: the composer [], waiting for 1 reply -- you can go on working, and switch workspaces
+  in Second again: the composer [typed in Second, not sent]
+-- the reply released, with Second in front --
+  the Assistant replied in workspace
+  Second's conversation is untouched: *No conversation yet. Write below and press Send.*
+    |**You** -- in qtview_assistant_proj
+    |hello from the window
+    |**Assistant**
+    |you said: hello from the window | ran in: alpha | history: 3
+-- Attach to Assistant: the active file, then the section's result --
+  attached, in front: 1
+  Sent with your next message, exactly as below:
+    |--- attached file: <proj>/main.bas ---
+    |print "main"
+    |
+    |--- end of <proj>/main.bas ---
+  attached -- attached main.bas sec-1 -- it goes with your next message
+    |--- attached result: <proj>/main.bas sec-1 ---
+    |Output -- sec-1  finished exit 0  at 1969-12-31 19:16:40
+    |main
+    |--- end of <proj>/main.bas sec-1 ---
+-- Clear Attachments, then README.md from its row's menu --
+  attachments-cleared, the tray shown: false
+    |--- attached file: <proj>/README.md ---
+    |# readme
+    |
+    |--- end of <proj>/README.md ---
+-- sent with it: the transcript names the attachment --
+    |**You** -- in qtview_assistant_proj
+    |*attached file: <proj>/README.md*
+    |what is this file?
+    |**Assistant**
+    |you said: what is this file? | ran in: alpha | history: 5
+  the tray is empty again: true
 -- every name the agent may point at resolves in THIS window --
   unresolved: 0 
   the registry and teachable() agree: true

@@ -1114,6 +1114,9 @@ function shortcut_for(action)
     if action = "switch-workspace" then
         return "Ctrl+Alt+W"
     end if
+    if action = "open-assistant" then
+        return "Ctrl+Alt+A"
+    end if
     if action = "close-tab" then
         return "Ctrl+W"
     end if
@@ -1269,30 +1272,14 @@ function _branch_body(app)
         part("memo", "ov_diff", { read_only: true }) ])
 end function
 
-' THE ASSISTANT PANE (STU-6): read-only, and it says so. One question --
-' "where was I?" -- because an assistant that can only look has one useful
-' thing to be asked; the answer lands in the box below.
-function _agent_body()
-    u = studio_style.unit()
-    return box("column", { margin: 0, spacing: u }, [
-        part("text", "agent_head",
-             { label: "Read-only: it can see your project, not change it." }),
-        part("button", "ask_btn", { label: "Where was I?" }),
-        part("memo", "agent_body", { read_only: true }) ])
-end function
-
 function _side_docks(app)
     out = []
     for each p in studio_shell_qt.side_panes()
         if p.id = "branch" then
             body = studio_shell_qt._branch_body(app)
         else
-            if p.id = "agent" then
-                body = studio_shell_qt._agent_body()
-            else
-                ' `results` and `git` are prose and were never lists.
-                body = part("memo", p.id + "_body", {})
-            end if
+            ' `results` and `git` are prose and were never lists.
+            body = part("memo", p.id + "_body", {})
         end if
         out = append(out, dock(studio_shell_qt.part_side_dock(p.id), p.label,
                                [ body ]))
@@ -1455,6 +1442,12 @@ function _editors(app)
                 part("source", studio_shell_qt.part_editor(r.doc_id),
                      studio_shell_qt._editor_options(app, r.doc_id)) ]) ]))
     end for
+    ' THE ASSISTANT, a centre tab after the documents' (Matthew, 2026-12-06:
+    ' a conversation needs the editor's width). One page, its content the
+    ' conversation of the workspace in front, written by the renderer.
+    if studio_ui.assistant_open(app) then
+        pages = append(pages, studio_shell_qt._assistant_page())
+    end if
     if count(pages) = 0 then
         pages = append(pages, captioned_named("tab", "(no document)", "page_welcome", [
             box("column", { margin: 12, spacing: 6 }, [
@@ -1463,6 +1456,30 @@ function _editors(app)
                 bare("stretch") ]) ]))
     end if
     return named("tabs", studio_shell_qt.part_tabs(), pages)
+end function
+
+function part_assistant_page()
+    return "page_assistant"
+end function
+
+' The conversation above, what the next message carries (the attachments,
+' shown exactly as they will be sent), and the composer.
+function _assistant_page()
+    u = studio_style.unit()
+    return captioned_named("tab", "Assistant", studio_shell_qt.part_assistant_page(), [
+        box("column", { margin: u, spacing: u }, [
+            part("memo", "asst_log", { read_only: true }),
+            part("text", "asst_state", { label: "" }),
+            part("text", "asst_tray_head", { label: "", bold: true }),
+            part("memo", "asst_tray", { read_only: true, max_height: 160 }),
+            part("memo", "asst_input", { max_height: 120,
+                 tip: "Your message. Send it with the button below; it goes with the attachments above, and with what Studio knows about this workspace." }),
+            box("row", { margin: 0, spacing: u }, [
+                part("button", "asst_where", { label: "Where was I?",
+                     tip: "Asked here in Studio, with read-only tools over this workspace; the answer goes into the conversation." }),
+                part("button", "asst_clear", { label: "Clear Attachments" }),
+                bare("stretch"),
+                part("button", "asst_send", { label: "Send" }) ]) ]) ])
 end function
 
 ' The console: the run strip above the three output panes.
@@ -1567,7 +1584,7 @@ function teach_target(app, name)
         return { part: studio_shell_qt.part_branches(), dock: studio_shell_qt.part_side_dock("branch") }
     end if
     if name = "assistant" then
-        return { part: "agent_body", dock: studio_shell_qt.part_side_dock("agent") }
+        return { part: "asst_log", dock: "" }
     end if
     if name = "name_field" then
         return { part: studio_shell_qt.part_name_field(), dock: "" }
@@ -1603,7 +1620,7 @@ function side_panes()
     ' No Tables pane: a table under its section opens in the grid window from
     ' its own bar (Open Table), and Fetch all rows is in that window.
     out = append(out, { id: "git", label: "Git" })
-    out = append(out, { id: "agent", label: "Assistant" })
+    ' No Assistant pane: the Assistant is a centre tab (`_assistant_page`).
     return out
 end function
 

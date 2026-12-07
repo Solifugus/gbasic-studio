@@ -2,12 +2,13 @@
 info:    (no menu)
 project: project-file,close-project
 dir:     new-file-here,new-folder-here,rename,delete
-file:    open,open-data,rename,delete
+file:    open,open-data,attach,rename,delete
 off the end: (no menu)
 before the start: (no menu)
 == the labels ==
   open -> Open
   open-data -> Open as Data
+  attach -> Attach to Assistant
   new-file-here -> New File here
   new-folder-here -> New Folder here
   rename -> Rename…

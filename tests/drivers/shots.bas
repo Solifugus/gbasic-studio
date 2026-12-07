@@ -85,7 +85,7 @@ program main(args)
   end for
 
   print "-- a capture's part, by the name a caption uses"
-  for each p in ["", "window", "files", "editor", "console", "toolbar", "results", "branch", "git", "agent", "run_btn"]
+  for each p in ["", "window", "files", "editor", "console", "toolbar", "results", "branch", "git", "run_btn"]
     print "  [" + p + "] -> [" + studio_shots.part_for(p) + "]"
   end for
 
