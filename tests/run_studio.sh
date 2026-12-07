@@ -960,6 +960,7 @@ done
 export GBASIC_STUDIO_ASSISTANT_CHILD="$PWD/tests/drivers/stub_assistant.bas"
 export GBASIC_STUDIO_STUB_GATE="$tmproot/assistant_gate"
 run_ui asstwo
+run_ui asttray
 unset GBASIC_STUDIO_ASSISTANT_CHILD GBASIC_STUDIO_STUB_GATE
 
 # DOCUMENTATION COMMENTS AS PROSE: the runs, the plan, the caret opening one,

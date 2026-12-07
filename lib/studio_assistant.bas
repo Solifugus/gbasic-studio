@@ -54,7 +54,7 @@ library studio_assistant
     function state(app)
         s = app["assistant"]
         if is_unknown(s) then
-            return { convs: {}, requests: [], tray: [] }
+            return { convs: {}, requests: [], trays: {} }
         end if
         return s
     end function
@@ -119,25 +119,30 @@ library studio_assistant
 
     ' ---- the attachments tray --------------------------------------------
     '
-    ' ONE tray for the whole window: an attachment waits in the composer of
-    ' whichever workspace is in front, and goes with the next message sent
-    ' there. That is how a file or a result from one workspace is brought,
-    ' deliberately, into another's conversation.
+    ' ONE TRAY PER WORKSPACE, like its unsent text (Matthew, 2026-12-06): an
+    ' attachment waits in the composer of the workspace it was attached in,
+    ' and goes with the next message sent THERE -- never with another
+    ' workspace's (`ui_asttray`).
 
-    function tray(app)
-        return studio_assistant.state(app).tray
+    function tray(app, ws_id)
+        t = default(studio_assistant.state(app)["trays"], {})
+        return default(t[ws_id], [])
     end function
 
-    function attach(app, a)
+    function _set_tray(app, ws_id, items)
         s = studio_assistant.state(app)
-        s.tray = append(s.tray, a)
+        t = default(s["trays"], {})
+        t[ws_id] = items
+        s["trays"] = t
         return studio_assistant._put(app, s)
     end function
 
-    function clear_tray(app)
-        s = studio_assistant.state(app)
-        s.tray = []
-        return studio_assistant._put(app, s)
+    function attach(app, ws_id, a)
+        return studio_assistant._set_tray(app, ws_id, append(studio_assistant.tray(app, ws_id), a))
+    end function
+
+    function clear_tray(app, ws_id)
+        return studio_assistant._set_tray(app, ws_id, [])
     end function
 
     ' The most of a file or a result that is attached; past it, the
@@ -247,18 +252,18 @@ library studio_assistant
     ' context Studio supplies. The message is in the conversation at once; the
     ' reply comes later, through `tick`. Answers { app, action, detail }.
     function send(app, ws_id, text, cwd, context, provider)
-        s = studio_assistant.state(app)
-        if trim(text) = "" and count(s.tray) = 0 then
+        tray = studio_assistant.tray(app, ws_id)
+        if trim(text) = "" and count(tray) = 0 then
             return { app: app, action: "assistant-empty", detail: "" }
         end if
         c = studio_assistant.conversation(app, ws_id)
         app = c.app
         conv = c.conv
-        msg = { role: "user", text: text, attachments: s.tray, cwd: cwd,
-                sent: studio_assistant.sent_text(context, s.tray, text) }
+        msg = { role: "user", text: text, attachments: tray, cwd: cwd,
+                sent: studio_assistant.sent_text(context, tray, text) }
         conv = studio_assistant._append(conv, msg)
         rid = ws_id + "-" + conv.messages[count(conv.messages) - 1].id
-        app = studio_assistant.clear_tray(app)
+        app = studio_assistant.clear_tray(app, ws_id)
         plan = studio_assistant.child_plan()
         if plan.why != "" then
             conv = studio_assistant._append(conv, { role: "error", text: plan.why, request: rid })
@@ -463,9 +468,9 @@ library studio_assistant
     end function
 
     ' What the next message will carry besides its text, as it will be sent.
-    function tray_text(app)
+    function tray_text(app, ws_id)
         out = []
-        for each a in studio_assistant.tray(app)
+        for each a in studio_assistant.tray(app, ws_id)
             out = append(out, studio_assistant.attachment_text(a))
         end for
         return join(out, "\n\n")

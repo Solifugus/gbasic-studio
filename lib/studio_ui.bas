@@ -1140,8 +1140,8 @@ library studio_ui
         app = c.app
         w = studio_assistant.pending(app, ws.id)
         return { app: app, transcript: studio_assistant.transcript(c.conv, w),
-                 tray: studio_assistant.tray_text(app), waiting: count(w),
-                 attached: count(studio_assistant.tray(app)) }
+                 tray: studio_assistant.tray_text(app, ws.id), waiting: count(w),
+                 attached: count(studio_assistant.tray(app, ws.id)) }
     end function
 
     ' ---- Attach to Assistant ------------------------------------------------
@@ -1163,6 +1163,9 @@ library studio_ui
         if path = "" then
             return { app: app, action: "none", detail: "" }
         end if
+        if app.model.workspace = nothing then
+            return { app: app, action: "no-workspace", detail: "" }
+        end if
         if studio_docs._is_dir(path) then
             return { app: app, action: "is-folder", detail: path }
         end if
@@ -1177,7 +1180,7 @@ library studio_ui
             end if
             text = read(f)
         end if
-        app = studio_assistant.attach(app, { kind: "file", label: path, text: studio_ui._capped(text) })
+        app = studio_assistant.attach(app, app.model.workspace.id, { kind: "file", label: path, text: studio_ui._capped(text) })
         return { app: app, action: "attached", detail: path }
     end function
 
@@ -1222,7 +1225,7 @@ library studio_ui
             return { app: app, action: "no-result", detail: sid.id }
         end if
         label = d.path + " " + sid.id
-        app = studio_assistant.attach(app, { kind: "result", label: label,
+        app = studio_assistant.attach(app, app.model.workspace.id, { kind: "result", label: label,
                                              text: studio_ui._capped(join(parts, "\n\n")) })
         return { app: app, action: "attached", detail: label }
     end function
@@ -1249,8 +1252,12 @@ library studio_ui
     end function
 
     function clear_attachments(app)
-        n = count(studio_assistant.tray(app))
-        app = studio_assistant.clear_tray(app)
+        if app.model.workspace = nothing then
+            return { app: app, action: "none", detail: "" }
+        end if
+        id = app.model.workspace.id
+        n = count(studio_assistant.tray(app, id))
+        app = studio_assistant.clear_tray(app, id)
         return { app: app, action: "attachments-cleared", detail: string(n) }
     end function
 

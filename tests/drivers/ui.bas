@@ -3637,6 +3637,60 @@ program main(args)
     print qt_tail_lines(v.transcript, 2)
   end if
 
+  ' ---- asttray: attachments wait in THEIR workspace's composer -------------
+  '
+  ' Matthew (2026-12-06): pending attachments are a workspace's, like its
+  ' unsent text. A file attached in A; B sends a message -- which must carry
+  ' no attachment -- and A's attachment is still waiting when A is back.
+  if mode = "asttray" then
+    gate = env("GBASIC_STUDIO_STUB_GATE")
+    persist.ensure_dir(gate)
+    beta = projdir + "/../ui_asttray_beta"
+    persist.ensure_dir(beta)
+
+    banner("A: README.md attached, nothing sent")
+    r = studio_ui.open_assistant(app)
+    app = r.app
+    r = studio_ui.attach_file(app, projdir + "/README.md")
+    app = act("Attach", r)
+    v = studio_ui.assistant_view(app)
+    app = v.app
+    print "A's composer carries " + string(v.attached) + " attachment(s)"
+
+    banner("B: a message sent")
+    app = studio.create_workspace(app, "B")
+    r = studio_ui.adopt_folder(app, beta)
+    app = r.app
+    r = studio_ui.open_assistant(app)
+    app = r.app
+    v = studio_ui.assistant_view(app)
+    app = v.app
+    print "B's composer carries " + string(v.attached) + " attachment(s)"
+    r = studio_ui.assistant_send(app, "hello from B")
+    app = act("Send", r)
+    c = studio_assistant.conversation(app, "ws-2")
+    app = c.app
+    m = c.conv.messages[0]
+    print "B's message attached " + string(count(m.attachments)) + "; README in what it sent: " + string(find(m.sent, "# readme") != nothing)
+    app = release_and_wait(app, gate, r.detail)
+
+    banner("back in A")
+    app = studio.switch_workspace(app, "ws-1")
+    v = studio_ui.assistant_view(app)
+    app = v.app
+    print "A's composer carries " + string(v.attached) + " attachment(s):"
+    print replace(v.tray, projdir, "<proj>")
+    r = studio_ui.assistant_send(app, "what is this?")
+    app = act("Send", r)
+    c = studio_assistant.conversation(app, "ws-1")
+    app = c.app
+    m = c.conv.messages[0]
+    print "A's message attached " + string(count(m.attachments)) + "; README in what it sent: " + string(find(m.sent, "# readme") != nothing)
+    app = release_and_wait(app, gate, r.detail)
+    v = studio_ui.assistant_view(app)
+    print "and A's composer is empty again: " + string(v.attached)
+  end if
+
   ' ---- nestedgrow: the folder list changes UNDER existing work -------------
   '
   ' Matthew's edge case: src/ is added FIRST and work is done there (section

@@ -103,7 +103,7 @@ directory with `GBASIC_PATH=lib`.
 ## Tests
 
 ```sh
-tests/run_studio.sh            # 249 cases, headless; honours GBASIC / GBASIC_STDLIB
+tests/run_studio.sh            # 250 cases, headless; honours GBASIC / GBASIC_STDLIB
 tests/run_studio_agent.sh      # 30 cases, headless AND offline (scripted transport)
 ```
 
@@ -632,10 +632,11 @@ requests in flight; `studio_ui` the presses; the window a centre tab.
 - **Attach to Assistant**: the active file (its buffer, unsaved text
   included), a file from anywhere (a chooser), a file row's menu, or the
   RESULT under the caret's section (its output and tables, as the blocks
-  show them). A SNAPSHOT, capped at 64 KB. ONE tray for the window: an
-  attachment waits in whichever workspace's composer is in front and goes
-  with the next message sent there -- which is how something from one
-  workspace is brought into another's conversation. The composer shows the
+  show them). A SNAPSHOT, capped at 64 KB. ONE TRAY PER WORKSPACE, like its
+  unsent text (Matthew, 2026-12-06; it was one tray for the window for one
+  commit): an attachment waits in the workspace it was attached in and goes
+  with the next message sent there, never another's (`ui_asttray`). A file
+  from anywhere still comes in through Attach File…. The composer shows the
   tray exactly as it will be sent; attaching brings the tab to the front.
 - `qtview_assistant` drives all of it in the window (held reply, two
   workspaces, drafts, attachments, Where was I? offline) and the teaching
