@@ -90,9 +90,23 @@ writes into a project of yours unless you ask it to.
 - **Publishing.** **File ▸ Export as Markdown** writes the prose, code and
   results as one document; **Export as Measured Program** writes a block the
   gBASIC books' checker re-runs.
-- **An assistant**, read-only, that can answer "where was I?"; and
-  **`gbasic-studio mcp`**, which lets an AI client such as Claude drive Studio
-  over MCP -- in a visible window you can watch.
+- **Workspaces.** A workspace is the work you come back to: any folders and
+  single files, its own tabs and its own place in each file, picked from the
+  list at the top of the Files pane.
+- **An Assistant** tab with one continuing conversation per workspace; Attach
+  to Assistant brings in a file or a section's result, shown before you send.
+- **Claude Code, connected to the Studio you have open.** Turn on **Settings ▸
+  Let AI Sessions Connect**, then register the bridge once:
+
+  ```sh
+  claude mcp add --scope user gbasic-studio -- gbasic-studio bridge
+  ```
+
+  Each Claude Code session is bound to the workspace in front when it
+  connects (or `bridge --workspace "NAME"`) and keeps it while you switch.
+  Its tools are read-only for now. With Studio closed or the setting off, the
+  session says so; it never opens a window. (`gbasic-studio mcp` still runs
+  a Studio of its own, for book figures.)
 - **Figures.** `gbasic-studio shoot <script> <dir>` draws book figures from a
   script, the same every time.
 - **Find and Replace** as in Notepad++: Normal, Extended (`\n`, `\t`, `\x41`)

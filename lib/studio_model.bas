@@ -165,6 +165,9 @@ library studio_model
             ' Spaces, tabs and line ends drawn in the editor. OFF: a toggle
             ' a person reaches for, one press away rather than deep in a menu.
             show_whitespace: false,
+            ' Whether an AI session (Claude Code, through `./studio bridge`) may
+            ' connect to this window. OFF: an opt-in, made in Settings.
+            ai_connect: false,
             recent_limit: 10
         }
     end function

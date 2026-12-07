@@ -76,6 +76,116 @@ end function
 ' from disk likewise sets buffer text, which emits "changed". Both are OUR writes
 ' being echoed back, not user input, and must not be mistaken for it.
 
+'' ---- the bridge's handlers (mode `bridge`) -----------------------------------
+'
+' `BR` is the bridge's state, assigned in `main` and so the program's global:
+' the socket, whether the window has been reached, the requests that came
+' before it was, the ids sent and not yet answered, and why it is down.
+
+function bridge_event(e)
+    if e.kind = "connected" then
+        BR.state = "up"
+        n = BR.conn.write(studio_bridge.hello_line(BR.ws) + "\n")
+        for each q in BR.queue
+            z = bridge_forward(q)
+        end for
+        BR.queue = []
+        return bridge_maybe_close()
+    end if
+    if e.kind = "data" then
+        l = e.connection.take_line()
+        while not is_unknown(l)
+            print l
+            id = studio_bridge.request_id(l)
+            BR.pending = remove_value(BR.pending, default(id, nothing))
+            l = e.connection.take_line()
+        end while
+        return bridge_maybe_close()
+    end if
+    if e.kind = "closed" or e.kind = "error" then
+        if BR.state = "connecting" then
+            return bridge_down(studio_bridge.not_running(BR.sock))
+        end if
+        if BR.state = "up" then
+            return bridge_down(studio_bridge.closed_by_studio())
+        end if
+    end if
+    return nothing
+end function
+
+' Nothing more will reach the window: every request waiting for it, and
+' every one still to come, is answered with why.
+function bridge_down(why)
+    BR.state = "down"
+    BR.why = why
+    for each q in BR.queue
+        z = bridge_refuse(q)
+    end for
+    BR.queue = []
+    for each id in BR.pending
+        print studio_bridge.error_reply(id, why)
+    end for
+    BR.pending = []
+    return nothing
+end function
+
+function bridge_refuse(line)
+    id = studio_bridge.request_id(line)
+    if not is_unknown(id) then
+        print studio_bridge.error_reply(id, BR.why)
+    end if
+    return nothing
+end function
+
+function bridge_forward(line)
+    id = studio_bridge.request_id(line)
+    if not is_unknown(id) then
+        BR.pending = append(BR.pending, id)
+    end if
+    n = BR.conn.write(line + "\n")
+    return nothing
+end function
+
+function bridge_line(line)
+    if trim(line) = "" then
+        return nothing
+    end if
+    if BR.state = "up" then
+        return bridge_forward(line)
+    end if
+    if BR.state = "connecting" then
+        BR.queue = append(BR.queue, line)
+        return nothing
+    end if
+    return bridge_refuse(line)
+end function
+
+' The client's input ended. Requests still on their way to the window, or
+' waiting for its answer, are seen through first: the connection is closed
+' once nothing is outstanding.
+function bridge_end()
+    BR.input_ended = true
+    return bridge_maybe_close()
+end function
+
+function bridge_maybe_close()
+    if not BR.input_ended then
+        return nothing
+    end if
+    if count(BR.queue) > 0 or count(BR.pending) > 0 then
+        if BR.state = "up" or BR.state = "connecting" then
+            return nothing
+        end if
+    end if
+    if BR.conn != nothing then
+        if BR.state = "up" or BR.state = "connecting" then
+            z = BR.conn.close()
+        end if
+    end if
+    BR.state = "ended"
+    return nothing
+end function
+
 program main(args)
     ' Core backbone libraries — always available (loads live inside the program
     ' block; a top-level load does not run when a program block is present).
@@ -97,6 +207,51 @@ program main(args)
     home = ".gbasic-studio"
     if count(args) > 1 then
         home = args[1]
+    end if
+
+    ' ---- the MCP bridge to the open window ----------------------------------
+    '
+    ' `./studio bridge [home] [--workspace NAME]`, started by an AI client
+    ' (Claude Code) as its MCP server: stdin and stdout are the protocol, and
+    ' this passes them through to the window's socket (studio_bridge). It
+    ' never starts a window: with nothing listening it answers every request
+    ' with a sentence saying so.
+    if mode = "bridge" then
+        load net
+        load studio_bridge
+        ws = ""
+        if count(args) > 2 then
+            ws = args[2]
+        end if
+        BR = { sock: studio_bridge.socket_path(home), state: "connecting", conn: nothing,
+               queue: [], pending: [], ws: ws, why: "", input_ended: false }
+        watch(net.events)
+            while count(net.events) > 0
+                e = take_first(net.events)
+                z = bridge_event(e)
+            end while
+        end watch
+        watch requests(stdin.lines)
+            while count(stdin.lines) > 0
+                line = take_first(stdin.lines)
+                z = bridge_line(line)
+            end while
+            if stdin.closed then
+                z = bridge_end()
+            end if
+        end watch
+        sf{file} = BR.sock
+        if exists(sf) then
+            on error goto next
+            BR.conn = net.connect({ path: BR.sock, timeout: 5 })
+            if error then
+                z = bridge_down(studio_bridge.not_running(BR.sock))
+            end if
+            on error stop
+        else
+            z = bridge_down(studio_bridge.not_running(BR.sock))
+        end if
+        return
     end if
 
     ' ---- headless lifecycle modes -----------------------------------------

@@ -460,7 +460,10 @@ function window_for(app)
     items = append(items, docks("right", studio_shell_qt._side_docks(app)))
     items = append(items, status_bar([
         part("text", studio_shell_qt.part_status(),
-             { label: studio_ui.status_text(app) }) ]))
+             { label: studio_ui.status_text(app) }),
+        ' Which AI sessions are connected through the bridge, and to which
+        ' workspace each is bound -- empty when none are.
+        part("text", "ai_status", { label: "" }) ]))
 
     ' --- and the CENTRAL widget, which is the editor -----------------------
     items = append(items, studio_shell_qt._central(app))

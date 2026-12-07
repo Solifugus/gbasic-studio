@@ -251,6 +251,8 @@ function render(win, app, notice)
         line = notice
     end if
     z = ui.set(win, studio_shell_qt.part_status(), "text", line)
+    ' The AI sessions, as the entry point last recorded them on the app.
+    z = ui.set(win, "ai_status", "text", studio_ui.ai_status_text(app))
     return app
 end function
 

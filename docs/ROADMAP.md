@@ -180,6 +180,14 @@ the MCP bridge, which is also how the Assistant gets its tools.
 
 ### The AI connects to the Studio you have open (the MCP bridge)
 
+**Built 2026-12-06, read-only** (CLAUDE.md, "The MCP bridge"): the window
+listens when Settings > Let AI Sessions Connect is on; `./studio bridge` is
+the server Claude Code runs; each session is bound to a workspace when it
+connects and keeps it while the visible one changes; with Studio closed the
+bridge says so and opens nothing. Open: tools that act, dropping a session
+from the window, and whether the Assistant tab runs its own tool loop or
+delegates to a CLI agent.
+
 Today `./studio mcp <home>` starts its OWN Studio. Registered with Claude
 Code, every session would open a Studio window, several sessions would each
 run one over the same home, and the last to close would write it. So it is

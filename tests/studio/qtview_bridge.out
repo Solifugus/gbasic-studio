@@ -1,0 +1,30 @@
+-- the window is open, A in front, and taking connections: true
+-- client 1 connects while A is in front
+  initialized: gBASIC Studio, the IDE the person has open, through its bridge. This session is bound to the workspace 'A' (call workspace for what is in it): every tool answers about that workspace, whichever one is on the person's screen. The tools are READ-ONLY: they read files, sections, runs and their results; nothing here changes the window or the files.
+  15 tools: workspace, current_project, open_files, active_file, list_sections, section_at_cursor, run_state, section_results, section_output, section_variables, recent_actions, where_was_i, git_status, git_history, list_widgets
+-- the window switches to B, and client 2 connects
+  switched: true
+  initialized: gBASIC Studio, the IDE the person has open, through its bridge. This session is bound to the workspace 'B' (call workspace for what is in it): every tool answers about that workspace, whichever one is on the person's screen. The tools are READ-ONLY: they read files, sections, runs and their results; nothing here changes the window or the files.
+-- each answers about its own workspace, while the window switches under them
+  B in front -- client 1: A (on screen: false), active file a.bas
+  B in front -- client 2: B (on screen: true), active file b.bas
+  A in front -- client 1: A (on screen: true), active file a.bas
+  A in front -- client 2: B (on screen: false), active file b.bas
+  B in front -- client 1: A (on screen: false), active file a.bas
+  B in front -- client 2: B (on screen: true), active file b.bas
+-- a client naming its workspace: A, with B in front
+  initialized: gBASIC Studio, the IDE the person has open, through its bridge. This session is bound to the workspace 'A' (call workspace for what is in it): every tool answers about that workspace, whichever one is on the person's screen. The tools are READ-ONLY: they read files, sections, runs and their results; nothing here changes the window or the files.
+  A (on screen: false), active file a.bas
+-- a client naming a workspace there is not
+  error: gBASIC Studio has no workspace called Nope. Start the bridge with --workspace and the name shown in Studio's workspace list, or without it for the workspace in front.
+-- a tool that is not read-only
+  refused: execute_section is not offered: AI sessions through the bridge are read-only
+-- Let AI Sessions Connect turned off under client 1
+  turned off: true
+  error: gBASIC Studio closed this connection: Studio was closed, or Let AI Sessions Connect was turned off. Reconnect this server once Studio is taking connections again (in Claude Code: /mcp).
+  the socket is gone: true
+-- Studio closed, and a client started
+  the window's process ended: true
+  error: gBASIC Studio is not taking AI connections: nothing is listening at <socket>. Open Studio and turn on Settings > Let AI Sessions Connect, then reconnect this server (in Claude Code: /mcp).
+  answered at once (under 5 s): true
+  and the bridge ended with its input, having started nothing: true

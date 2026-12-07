@@ -249,6 +249,10 @@ library studio_mcp
     end function
 
     function _initialize(id, params)
+        return studio_mcp._initialize_with(id, params, studio_mcp.instructions())
+    end function
+
+    function _initialize_with(id, params, text)
         known = studio_mcp.protocol_versions()
         v = known[0]
         if is_record(params) then
@@ -268,7 +272,7 @@ library studio_mcp
         res["protocolVersion"] = v
         res["capabilities"] = caps
         res["serverInfo"] = info
-        res["instructions"] = studio_mcp.instructions()
+        res["instructions"] = text
         return studio_mcp.ok_reply(id, res)
     end function
 
@@ -354,6 +358,78 @@ library studio_mcp
         r["content"] = blocks
         r["isError"] = is_error
         return studio_mcp.ok_reply(id, r)
+    end function
+
+    ' ---- a session through the bridge (`./studio bridge`) --------------------
+    '
+    ' A client of the OPEN window, bound to one workspace. Read-only for now:
+    ' the read tools, answered against the bound workspace, and `workspace`,
+    ' which says which one that is. Nothing that changes the window or the
+    ' files is offered -- the policy denies it and the list leaves it out.
+
+    function bridge_policy()
+        return studio_permissions.effective({ read: "auto", local: "deny", external: "deny" }, nothing, nothing)
+    end function
+
+    function _workspace_tool()
+        return { name: "workspace", tier: "read",
+                 description: "Which gBASIC Studio workspace this session is bound to, and what is in it: its folders, its open files and its active file. Every other tool answers about this workspace, whichever one the person has in front.",
+                 schema: { type: "object", properties: {}, required: [] } }
+    end function
+
+    function bridge_tools()
+        out = [studio_mcp._workspace_tool()]
+        for each t in studio_tools.registry()
+            if default(t["tier"], "read") = "read" then
+                out = append(out, { name: t.name, tier: "read", description: t.description, schema: t.schema })
+            end if
+        end for
+        return out
+    end function
+
+    function is_bridge_tool(name)
+        for each t in studio_mcp.bridge_tools()
+            if t.name = name then
+                return true
+            end if
+        end for
+        return false
+    end function
+
+    function bridge_instructions(ws_name)
+        return "gBASIC Studio, the IDE the person has open, through its bridge. This session is bound to the workspace '" + ws_name + "' (call workspace for what is in it): every tool answers about that workspace, whichever one is on the person's screen. The tools are READ-ONLY: they read files, sections, runs and their results; nothing here changes the window or the files."
+    end function
+
+    ' One request line from a bridged client, decided: initialize and
+    ' tools/list are the bridge's own; the rest as `request` decides them.
+    function bridge_request(line, ws_name)
+        d = try_decode(line)
+        if d.ok then
+            if is_record(d.value) then
+                m = d.value["method"]
+                if has(d.value, "id") and is_string(m) then
+                    id = d.value.id
+                    if m = "initialize" then
+                        return { reply: studio_mcp._initialize_with(id, default(d.value["params"], {}),
+                                                                    studio_mcp.bridge_instructions(ws_name)) }
+                    end if
+                    if m = "tools/list" then
+                        out = []
+                        for each t in studio_mcp.bridge_tools()
+                            e = {}
+                            e["name"] = t.name
+                            e["description"] = t.description
+                            e["inputSchema"] = t.schema
+                            out = append(out, e)
+                        end for
+                        r = {}
+                        r["tools"] = out
+                        return { reply: studio_mcp.ok_reply(id, r) }
+                    end if
+                end if
+            end if
+        end if
+        return studio_mcp.request(studio_mcp.bridge_policy(), line)
     end function
 
     ' ---- the session, as a script --------------------------------------------

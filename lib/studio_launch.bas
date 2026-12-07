@@ -28,7 +28,7 @@ library studio_launch
 
     ' The modes that are headless and load no toolkit: app/studio_cli.bas.
     function headless(mode)
-        if contains(["startup", "build", "roundtrip", "stress", "cycles"], mode) then
+        if contains(["startup", "build", "roundtrip", "stress", "cycles", "bridge"], mode) then
             return true
         end if
         return starts_with(mode, "stu1_") or starts_with(mode, "stu2_")
@@ -192,6 +192,31 @@ library studio_launch
             p.cleanup = true
             p.wait = true
             p.args = [entry, "shoot", "{figure_home}", studio_launch._against(a[1], cwd, os), out]
+            return p
+        end if
+
+        ' `./studio bridge [home] [--workspace NAME]`: an AI client's MCP
+        ' server, passed through to the OPEN window (studio_bridge). Headless:
+        ' it never starts a window. stdout is the protocol, so
+        ' `--line-buffered`.
+        if mode = "bridge" then
+            bhome = studio_launch.default_home(env, os)
+            bws = ""
+            i = 1
+            while i < count(a)
+                if a[i] = "--workspace" then
+                    if i + 1 < count(a) then
+                        bws = a[i + 1]
+                    end if
+                    i = i + 2
+                else
+                    if a[i] != "" then
+                        bhome = studio_launch._against(a[i], cwd, os)
+                    end if
+                    i = i + 1
+                end if
+            end while
+            p.args = ["--line-buffered", entry, "bridge", bhome, bws]
             return p
         end if
 

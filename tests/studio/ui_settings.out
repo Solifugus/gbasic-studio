@@ -10,6 +10,8 @@
   show-inline     ● Show results under sections
   show-prose      ● Show documentation comments as prose
   --
+  ai-connect      ○ Let AI Sessions Connect
+  --
   restore-session ● Reopen last session on start
   recent_limit is offered: false
 == choosing a theme ==

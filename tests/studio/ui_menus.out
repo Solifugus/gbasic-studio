@@ -70,9 +70,11 @@ Settings (settings)
   show-inline       Show results under sections
   show-prose        Show documentation comments as prose
   --
+  ai-connect        Let AI Sessions Connect
+  --
   restore-session   Reopen last session on start
 == every item has a label and a hint, and no two share a label ==
-items=50 problems=0
+items=51 problems=0
 == an item nobody declared ==
   unknown -> no-such-item
   hint    -> []

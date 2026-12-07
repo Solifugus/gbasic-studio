@@ -1364,6 +1364,27 @@ fi
     GBASIC_STUDIO_STUB_GATE="$tmproot/qt_assistant_gate" \
     qt_mode_tier qtview_assistant assistant "$qh" "$qp" "the Assistant tab: two workspaces, a held reply, attachments, Where was I? offline, and every cue drawn"
 
+    # THE MCP BRIDGE: a real window (mode `bridgedemo`, in its own event loop)
+    # and real `./studio bridge` clients through the launcher -- two clients
+    # bound to two workspaces while the visible one is switched under them,
+    # one naming its workspace, one naming none that exists, a tool that is
+    # not read-only, the setting turned off under a client, and a client
+    # started with Studio closed, answered at once without a window.
+    qb="$tmproot/qtview_bridge"
+    rm -rf "$qb"; mkdir -p "$qb/home" "$qb/alpha" "$qb/beta"
+    printf 'print "a"\n' > "$qb/alpha/a.bas"; printf 'print "b"\n' > "$qb/beta/b.bas"
+    : >"$stdout_file"
+    if GBASIC_SYNTAX_PATH="${GBASIC_SYNTAX_PATH:-$(dirname "$GBASIC_STDLIB")/editors/kate}" \
+            timeout 240 "$GBASIC" --line-buffered tests/drivers/bridge.bas "$qb/home" "$qb/alpha" "$qb/beta" >"$stdout_file" 2>&1; then
+        if diff -u tests/studio/qtview_bridge.out "$stdout_file"; then
+            printf 'PASS qtview_bridge (two AI sessions bound to two workspaces through the bridge)\n'
+        else
+            fail "qtview_bridge (output diff)"
+        fi
+    else
+        cat "$stdout_file"; fail "qtview_bridge (nonzero exit)"
+    fi
+
     # GIT under Qt (STU-11): the pane hidden outside a repository and the
     # summary inside one -- the retired `ui_gui_git` script, which was retired
     # with no Qt counterpart and found the Qt pane wrong when it was written.

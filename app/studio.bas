@@ -2047,6 +2047,286 @@ function on_qt_ask()
     return qt_redraw()
 end function
 
+' ---- AI sessions through the bridge (studio_bridge) --------------------------
+'
+' The window LISTENS, when Settings > Let AI Sessions Connect is on, on a
+' Unix socket in Studio's home that only this user can open (0600). Each
+' connection is one MCP session, BOUND to a workspace by its first line --
+' the bridge's hello naming one, or none for the workspace in front then --
+' and every tool call is answered against THAT workspace, on a copy of the
+' app with it in front: what the person has on screen does not move it.
+
+function qt_ai_start()
+    if G.ai_listener != nothing then
+        return nothing
+    end if
+    path = studio_bridge.socket_path(G.app.paths.home)
+    f{file} = path
+    on error goto next
+    ' A socket left at the path is replaced: from a Studio that crashed, or
+    ' another Studio on this home, which is unsupported anyway (the last one
+    ' to close writes the home).
+    if exists(f) then
+        delete(f)
+    end if
+    l = net.listen({ path: path, mode: "0600" })
+    if error then
+        G.last_action = "ai-listen-failed"
+        G.last_detail = error.message
+        return nothing
+    end if
+    on error stop
+    G.ai_listener = l
+    return nothing
+end function
+
+function qt_ai_stop()
+    for each s in G.ai_sessions
+        z = s.conn.close()
+    end for
+    G.ai_sessions = []
+    if G.ai_listener != nothing then
+        z = G.ai_listener.close()
+        G.ai_listener = nothing
+    end if
+    G.app["ai_sessions"] = []
+    return nothing
+end function
+
+function qt_ai_names()
+    out = []
+    for each s in G.ai_sessions
+        if s.bound and s.refused = "" then
+            out = append(out, s.ws_name)
+        end if
+    end for
+    return out
+end function
+
+function on_qt_ai_connect()
+    r = studio_ui.toggle_ai_connect(G.app)
+    G.app = r.app
+    if r.action = "ai-connect-on" then
+        z = qt_ai_start()
+        if G.last_action = "ai-listen-failed" then
+            return qt_redraw()
+        end if
+    else
+        z = qt_ai_stop()
+    end if
+    return qt_took(r)
+end function
+
+function qt_ai_event(e)
+    if e.kind = "accepted" then
+        G.ai_sessions = append(G.ai_sessions, { id: e.connection.id, conn: e.connection,
+                                                ws_id: "", ws_name: "", bound: false, refused: "" })
+        return nothing
+    end if
+    if e.kind = "data" then
+        l = e.connection.take_line()
+        while not is_unknown(l)
+            z = qt_ai_line(e.connection.id, l)
+            l = e.connection.take_line()
+        end while
+        return nothing
+    end if
+    if e.kind = "closed" then
+        kept = []
+        gone = ""
+        for each s in G.ai_sessions
+            if s.id = e.connection.id then
+                gone = s.ws_name
+            else
+                kept = append(kept, s)
+            end if
+        end for
+        if count(kept) != count(G.ai_sessions) then
+            G.ai_sessions = kept
+            G.app["ai_sessions"] = qt_ai_names()
+            if ui.is_open(G.win) then
+                G.last_action = "ai-session-closed"
+                G.last_detail = gone
+                z = qt_redraw()
+            end if
+        end if
+    end if
+    return nothing
+end function
+
+function qt_ai_session(cid)
+    for each s in G.ai_sessions
+        if s.id = cid then
+            return s
+        end if
+    end for
+    return nothing
+end function
+
+function qt_ai_put(s)
+    out = []
+    for each x in G.ai_sessions
+        if x.id = s.id then
+            out = append(out, s)
+        else
+            out = append(out, x)
+        end if
+    end for
+    G.ai_sessions = out
+    return nothing
+end function
+
+function qt_ai_workspace(name)
+    for each w in studio.workspace_list(G.app)
+        if w.name = name then
+            return w
+        end if
+    end for
+    return nothing
+end function
+
+function qt_ai_line(cid, line)
+    s = qt_ai_session(cid)
+    if s = nothing then
+        return nothing
+    end if
+    if not s.bound then
+        h = studio_bridge.hello_of(line)
+        want = ""
+        if h.hello then
+            want = h.workspace
+        end if
+        if want = "" then
+            ws = G.app.model.workspace
+            if ws = nothing then
+                s.refused = "gBASIC Studio has no workspace open"
+            else
+                s.ws_id = ws.id
+                s.ws_name = ws.name
+            end if
+        else
+            w = qt_ai_workspace(want)
+            if w = nothing then
+                s.refused = studio_bridge.no_workspace(want)
+            else
+                s.ws_id = w.id
+                s.ws_name = w.name
+            end if
+        end if
+        s.bound = true
+        z = qt_ai_put(s)
+        if s.refused = "" then
+            G.app["ai_sessions"] = qt_ai_names()
+            G.last_action = "ai-session-connected"
+            G.last_detail = s.ws_name
+            z = qt_redraw()
+        end if
+        if h.hello then
+            return nothing
+        end if
+    end if
+    if s.refused != "" then
+        id = studio_bridge.request_id(line)
+        if not is_unknown(id) then
+            n = s.conn.write(studio_bridge.error_reply(id, s.refused) + chr(10))
+        end if
+        return nothing
+    end if
+    d = studio_mcp.bridge_request(line, s.ws_name)
+    if has(d, "reply") then
+        if d.reply != "" then
+            n = s.conn.write(d.reply + chr(10))
+        end if
+        return nothing
+    end if
+    n = s.conn.write(qt_ai_call(s, d.call) + chr(10))
+    return nothing
+end function
+
+' One tool call, answered about the session's OWN workspace: on a copy of
+' the app with that workspace in front (`studio.switch_workspace` is a
+' function of its argument), so the window is untouched.
+function qt_ai_call(s, c)
+    if not studio_mcp.is_bridge_tool(c.name) then
+        why = "no such tool: " + c.name
+        if studio_tools.is_tool(c.name) then
+            why = c.name + " is not offered: AI sessions through the bridge are read-only"
+        end if
+        return studio_mcp.call_reply(c.id, [studio_mcp.text_block(why)], true)
+    end if
+    found = false
+    for each w in studio.workspace_list(G.app)
+        if w.id = s.ws_id then
+            found = true
+        end if
+    end for
+    if not found then
+        return studio_mcp.call_reply(c.id, [studio_mcp.text_block("the workspace this session is bound to (" + s.ws_name + ") was removed from Studio")], true)
+    end if
+    a = studio.switch_workspace(G.app, s.ws_id)
+    if c.name = "workspace" then
+        v = qt_ai_workspace_info(a, s)
+    else
+        r = studio_tools.call(a, G.log, c.name, c.args)
+        if not r.ok then
+            return studio_mcp.call_reply(c.id, [studio_mcp.text_block(r.why)], true)
+        end if
+        v = r.value
+    end if
+    return studio_mcp.call_reply(c.id, [studio_mcp.text_block(json_encode(v))], false)
+end function
+
+function qt_ai_workspace_info(a, s)
+    ws = a.model.workspace
+    folders = []
+    for each pr in ws.projects
+        folders = append(folders, { name: pr.name, path: pr.path })
+    end for
+    files = []
+    for each t in studio_ui.tab_rows(a)
+        files = append(files, studio_docs.doc_by_id(a.dm, t.doc_id).path)
+    end for
+    active = ""
+    d = studio_docs.active_doc(a.dm)
+    if d != nothing then
+        active = d.path
+    end if
+    front = G.app.model.workspace
+    on_screen = false
+    if front != nothing then
+        on_screen = front.id = ws.id
+    end if
+    return { workspace: ws.name, on_screen: on_screen,
+             folders: folders, loose_files: ws.files, open_files: files, active_file: active }
+end function
+
+' The bridge tier's hand on the window (mode `bridgedemo`): a request is a
+' file in the control folder, done as a person would do it, and answered by
+' a file saying so.
+function qt_control_tick()
+    sw{file} = G.control + "/switch"
+    if exists(sw) then
+        name = trim(read(sw))
+        delete(sw)
+        z = ui.write(G.win, studio_shell_qt.part_ws_pick(), name)
+        ok{file} = G.control + "/switched-" + name
+        write(ok, G.app.model.workspace.name)
+    end if
+    off{file} = G.control + "/ai-off"
+    if exists(off) then
+        delete(off)
+        z = ui.invoke(G.win, qt_item("ai-connect"), "press")
+        ok{file} = G.control + "/ai-off-done"
+        write(ok, G.last_action)
+    end if
+    q{file} = G.control + "/quit"
+    if exists(q) then
+        delete(q)
+        z = ui.close(G.win)
+    end if
+    return nothing
+end function
+
 ' ---- the Assistant tab ------------------------------------------------------
 
 function on_qt_open_assistant()
@@ -3517,6 +3797,8 @@ function on_qt_closed()
     if not ui.is_open(G.win) then
         return nothing
     end if
+    ' Every AI session ends with the window, and the socket goes with it.
+    z = qt_ai_stop()
     ' The grid window goes with the main one: it shows a result of THIS
     ' window's run, and left open it would keep the loop alive after the
     ' window the user closed -- with the session not yet written.
@@ -3640,6 +3922,7 @@ function qt_wire(win)
     win = qt_on(win, qt_item("text-reset"), "pressed", on_qt_text_reset)
     win = qt_on(win, qt_item("restore-session"), "pressed", on_qt_restore_session)
     win = qt_on(win, qt_item("show-whitespace"), "pressed", on_qt_whitespace)
+    win = qt_on(win, qt_item("ai-connect"), "pressed", on_qt_ai_connect)
     win = qt_on(win, qt_item("show-inline"), "pressed", on_qt_inline)
     win = qt_on(win, qt_item("show-prose"), "pressed", on_qt_prose)
     win = qt_on(win, qt_item("export-md"), "pressed", on_qt_export_md)
@@ -3744,6 +4027,8 @@ program main(args)
     load studio_permissions
     load studio_shots
     load studio_mcp
+    load studio_bridge
+    load net
 
     mode = "gui"
     if count(args) > 0 then
@@ -3786,6 +4071,11 @@ program main(args)
           ' flag: moving the selection between two clicks re-arms on the new row
           ' instead of deleting it.
           armed_path: "", armed_doc: "", armed_save: "", armed_ws: "", ws_list_opened: false,
+          ' AI sessions through `./studio bridge`: the listener, and each
+          ' connection with the workspace it is bound to.
+          ai_listener: nothing, ai_sessions: [],
+          ' A test's control folder (mode `bridgedemo`), or "".
+          control: "",
           list_in: 0,
           ' Set across every render, because our own writes echo back as
           ' signals -- see `qt_redraw_saying`.
@@ -3839,6 +4129,16 @@ program main(args)
           ' The MCP session's plan while `./studio mcp` serves -- see
           ' `qt_mcp_line`; `nothing` in every other mode.
           mcp: nothing }
+    ' AI SESSIONS, through `./studio bridge` (studio_bridge): watched as soon
+    ' as G exists, BEFORE anything can listen -- a listener made with no
+    ' watcher is a waited one, and the connections it takes never arrive as
+    ' events (measured: a bridge connected and waited for an answer forever).
+    watch(net.events)
+        while count(net.events) > 0
+            e = take_first(net.events)
+            z = qt_ai_event(e)
+        end while
+    end watch
 
     ' SHOOT: the script is read and CHECKED before the window exists, because
     ' its first step can say what the window is -- size, theme, text size,
@@ -4305,6 +4605,37 @@ program main(args)
         z = qt_point("run_panel", "highlight", "")
         print "  action=" + G.last_action + " — " + G.last_detail
         return nothing
+    end if
+
+    ' BRIDGEDEMO: the open window the bridge tier's clients connect to.
+    ' Workspace A holds alpha (a.bas open), B holds beta (b.bas open), A in
+    ' front, Let AI Sessions Connect turned on by its menu item -- then the
+    ' ORDINARY event loop, as a person's window runs. The test drives it
+    ' through files in <home>/control (`qt_control_tick`): switch the visible
+    ' workspace through the picker, turn the setting off, close the window.
+    '   app/studio.bas bridgedemo <home> <alpha> <beta>
+    if mode = "bridgedemo" then
+        a = studio_ui.adopt_folder(G.app, args[2])
+        G.app = a.app
+        o = studio.open_file(G.app, "", args[2] + "/a.bas")
+        G.app = o.app
+        r = studio_ui.rename_workspace(G.app, "A")
+        G.app = r.app
+        r = studio_ui.new_workspace(G.app, "B")
+        G.app = r.app
+        a = studio_ui.adopt_folder(G.app, args[3])
+        G.app = a.app
+        o = studio.open_file(G.app, "", args[3] + "/b.bas")
+        G.app = o.app
+        G.app = studio.switch_workspace(G.app, "ws-1")
+        z = qt_redraw()
+        z = ui.invoke(win, qt_item("ai-connect"), "press")
+        G.control = G.app.paths.home + "/control"
+        persist.ensure_dir(G.control)
+        rd{file} = G.control + "/ready"
+        write(rd, G.last_action)
+        G.polling = false
+        print "bridgedemo: " + G.last_action + " " + G.last_detail
     end if
 
     ' SHOWCASE: a reproducible window to LOOK AT -- for a capture during
@@ -6321,6 +6652,10 @@ program main(args)
         return nothing
     end if
 
+    if studio_ui.ai_connect(G.app) then
+        z = qt_ai_start()
+    end if
+
     ' THE RUN POLLER. gBASIC's own timer, which fires while `ui.run()` holds
     ' the thread -- measured, eight ticks of a 50ms timer delivered inside the
     ' loop, each one writing into the window. The GTK shell uses `gi.timeout`
@@ -6393,6 +6728,9 @@ program main(args)
                 end if
                 ' THE ASSISTANT'S REPLIES, filed where they were asked for.
                 z = qt_assistant_tick()
+                if G.control != "" then
+                    z = qt_control_tick()
+                end if
                 ' THE BUFFER SYNC, on the editor's `changed` and not every
                 ' tick: reading the whole text sixteen times a second cost
                 ' 2.3 s a second at 50 MB (measured), a frozen window.

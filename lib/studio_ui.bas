@@ -3460,6 +3460,40 @@ library studio_ui
         return { app: app, action: "whitespace-off", detail: "" }
     end function
 
+    ' Whether AI sessions may connect to this window (`./studio bridge`).
+    ' Guarded like the others; anything but `true` is off.
+    function ai_connect(app)
+        v = app.model.settings["ai_connect"]
+        if is_unknown(v) then
+            return false
+        end if
+        if not is_boolean(v) then
+            return false
+        end if
+        return v
+    end function
+
+    ' The status bar's word on connected AI sessions: each one's workspace,
+    ' from `app.ai_sessions` (names, kept there by the window).
+    function ai_status_text(app)
+        names = default(app["ai_sessions"], [])
+        if count(names) = 0 then
+            return ""
+        end if
+        return "AI: " + join(names, ", ")
+    end function
+
+    function toggle_ai_connect(app)
+        st = app.model.settings
+        now = not studio_ui.ai_connect(app)
+        st.ai_connect = now
+        app.model.settings = st
+        if now then
+            return { app: app, action: "ai-connect-on", detail: "" }
+        end if
+        return { app: app, action: "ai-connect-off", detail: "" }
+    end function
+
     ' Toggle whether the last session reopens. Read by `studio.startup`, so it
     ' takes effect on the NEXT launch and the notice says so -- a setting whose
     ' effect is invisible until tomorrow is one a user will otherwise press
@@ -3566,6 +3600,7 @@ library studio_ui
                             items: ["theme-system", "theme-dark", "-",
                                     "text-bigger", "text-smaller", "text-reset", "-",
                                     "show-whitespace", "show-inline", "show-prose", "-",
+                                    "ai-connect", "-",
                                     "restore-session"] })
         return out
     end function
@@ -3725,6 +3760,9 @@ library studio_ui
         if action = "show-prose" then
             return "Show documentation comments as prose"
         end if
+        if action = "ai-connect" then
+            return "Let AI Sessions Connect"
+        end if
         if action = "export-md" then
             return "Export as Markdown"
         end if
@@ -3796,6 +3834,9 @@ library studio_ui
         if action = "live" then
             return true
         end if
+        if action = "ai-connect" then
+            return true
+        end if
         return false
     end function
 
@@ -3821,6 +3862,9 @@ library studio_ui
         end if
         if action = "live" then
             return studio_ui.live_now(app)
+        end if
+        if action = "ai-connect" then
+            return studio_ui.ai_connect(app)
         end if
         return false
     end function
@@ -3986,6 +4030,9 @@ library studio_ui
         end if
         if action = "show-prose" then
             return "Show comment lines that begin with '' as formatted Markdown, in place of the comment. Put the caret on one to edit it as text. The file keeps the comments."
+        end if
+        if action = "ai-connect" then
+            return "Let AI sessions on this computer (Claude Code, through ./studio bridge) connect to this window and read the workspace each one is bound to. Off by default; turning it off closes every connection."
         end if
         if action = "export-md" then
             return "Write the open file as one Markdown document beside it: the documentation comments as prose, the code as listings, and each section's last result under it. A result whose code changed since it ran is left out. The document opens in a tab."
@@ -4421,6 +4468,21 @@ library studio_ui
         end if
         if action = "workspace-switched" then
             return ""
+        end if
+        if action = "ai-connect-on" then
+            return "AI sessions may connect -- ./studio bridge, registered with Claude Code"
+        end if
+        if action = "ai-connect-off" then
+            return "AI sessions may not connect; any that were are closed"
+        end if
+        if action = "ai-listen-failed" then
+            return "AI sessions cannot connect: " + detail
+        end if
+        if action = "ai-session-connected" then
+            return "an AI session connected, bound to " + detail
+        end if
+        if action = "ai-session-closed" then
+            return "an AI session disconnected (" + detail + ")"
         end if
         if action = "assistant-opened" or action = "assistant-closed" or action = "assistant-front" then
             return ""

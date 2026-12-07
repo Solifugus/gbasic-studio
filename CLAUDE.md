@@ -103,7 +103,7 @@ directory with `GBASIC_PATH=lib`.
 ## Tests
 
 ```sh
-tests/run_studio.sh            # 250 cases, headless; honours GBASIC / GBASIC_STDLIB
+tests/run_studio.sh            # 251 cases, headless; honours GBASIC / GBASIC_STDLIB
 tests/run_studio_agent.sh      # 30 cases, headless AND offline (scripted transport)
 ```
 
@@ -641,6 +641,50 @@ requests in flight; `studio_ui` the presses; the window a centre tab.
 - `qtview_assistant` drives all of it in the window (held reply, two
   workspaces, drafts, attachments, Where was I? offline) and the teaching
   cues after it.
+
+### The MCP bridge: AI sessions connected to the OPEN window (2026-12-06)
+
+`./studio bridge [home] [--workspace NAME]` is what Claude Code runs as its
+MCP server (`claude mcp add --scope user gbasic-studio -- <studio> bridge`).
+It is headless (`app/studio_cli.bas`, mode `bridge`; the launcher gives it
+`--line-buffered`) and only PASSES LINES between its stdin/stdout and a Unix
+socket the window listens on; the window speaks the protocol
+(`studio_mcp.bridge_request`). `lib/studio_bridge.bas` is what both ends
+share, and loads nothing.
+
+- **Opt-in**: `settings.ai_connect`, Settings > Let AI Sessions Connect, off
+  by default. On, the window listens on `studio_bridge.socket_path(home)`,
+  mode 0600: `<home>/studio.sock`, or -- a Unix socket path is at most 107
+  bytes, which `net.listen` refuses by name -- `$XDG_RUNTIME_DIR/gbasic-studio-<hash of home>.sock`
+  for a long home. A socket file already there is replaced (a crash's, or a
+  second Studio on one home, unsupported anyway). Off, or the window closing,
+  closes every session and removes the socket.
+- **`watch(net.events)` is registered as soon as `G` exists**, before any
+  mode can listen: a listener made with no watcher is a WAITED one, and its
+  connections never arrive as events (measured: a bridge waited forever).
+- **A session is BOUND by its first line**: the bridge's hello names a
+  workspace ("" = the one in front then); a name Studio does not have
+  refuses every request with `studio_bridge.no_workspace`. Every tool call
+  is answered on a COPY of the app with the bound workspace in front
+  (`studio.switch_workspace` is a function of its argument), so switching the
+  visible workspace moves no session (`qtview_bridge`, red when calls are
+  answered about the workspace in front).
+- **Read-only**: `studio_mcp.bridge_tools` -- the registry's read tools plus
+  `workspace` (name, on screen, folders, files, active file) -- under a policy
+  denying local and external. An act is refused by name.
+- **With nothing listening** the bridge answers every request itself with
+  `studio_bridge.not_running` and never starts a window; a connection Studio
+  closes answers what was in flight with `closed_by_studio`. At end of input
+  it waits for replies already in flight before closing (a pipe that closed
+  at once lost them).
+- The status bar's `ai_status` names the workspace of each connected session.
+- `qtview_bridge` runs a REAL window (`bridgedemo`, the ordinary event loop,
+  steered through files in `<home>/control` and saying `ready` when it is)
+  and real clients through the launcher. It waits for `ready`, not for the
+  socket: a long home's socket outlives a killed run, outside the home.
+- **Not yet**: tools that act (the Assistant tab's own tool loop is a
+  separate decision: Studio's own loop, or a CLI agent's); dropping one
+  session from the window.
 
 ### Open Table, and no Tables pane (2026-12-06)
 

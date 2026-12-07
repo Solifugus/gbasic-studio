@@ -54,6 +54,8 @@ program main(args)
     show("windows, a relative folder on another drive, and an absolute home", { os: "windows", args: ["gui", "E:\\homes\\h", "proj"], env: wn, root: wroot, cwd: wcwd })
     show("windows, no LOCALAPPDATA, no GBASIC", { os: "windows", args: ["startup"], env: { USERPROFILE: "C:\\Users\\u" }, root: wroot, cwd: wcwd })
     show("windows, shoot", { os: "windows", args: ["shoot", "s.shot", "out"], env: wn, root: wroot, cwd: wcwd })
+    show("linux, the bridge, the default home", { os: "linux", args: ["bridge"], env: lx, root: root, cwd: cwd })
+    show("linux, the bridge, a home and a workspace", { os: "linux", args: ["bridge", "h", "--workspace", "Rich Text Editor"], env: lx, root: root, cwd: cwd })
     show("windows, mcp in a fresh home", { os: "windows", args: ["mcp"], env: wn, root: wroot, cwd: wcwd })
     show("windows, mcp in a named home", { os: "windows", args: ["mcp", "h"], env: wn, root: wroot, cwd: wcwd })
   end if

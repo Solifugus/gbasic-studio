@@ -133,6 +133,26 @@
   run: ../gbasic/gbasic.exe app/studio_cli.bas startup C:/Users/u/.gbasic-studio
 == windows, shoot
   refused (2): shoot: figures are drawn on Linux -- their fonts are pinned through fontconfig, which Qt on Windows does not use
+== linux, the bridge, the default home
+  export GBASIC='../gbasic/gbasic'
+  export GBASIC_PATH='lib:../gbasic/stdlib'
+  export GBASIC_STDLIB='../gbasic/stdlib'
+  export GBASIC_STUDIO_CWD='/home/u/work'
+  export GBASIC_STUDIO_SHARE='/opt/studio/share'
+  export GBASIC_STUDIO_VIEWERS='/opt/studio/viewers'
+  export XDG_DATA_DIRS='/opt/studio/share:/usr/share'
+  exec '../gbasic/gbasic' '--line-buffered' 'app/studio_cli.bas' 'bridge' '/home/u/.gbasic-studio' ''
+  checks: ../gbasic/gbasic (file), ../gbasic/stdlib (dir); make: 
+== linux, the bridge, a home and a workspace
+  export GBASIC='../gbasic/gbasic'
+  export GBASIC_PATH='lib:../gbasic/stdlib'
+  export GBASIC_STDLIB='../gbasic/stdlib'
+  export GBASIC_STUDIO_CWD='/home/u/work'
+  export GBASIC_STUDIO_SHARE='/opt/studio/share'
+  export GBASIC_STUDIO_VIEWERS='/opt/studio/viewers'
+  export XDG_DATA_DIRS='/opt/studio/share:/usr/share'
+  exec '../gbasic/gbasic' '--line-buffered' 'app/studio_cli.bas' 'bridge' '/home/u/work/h' 'Rich Text Editor'
+  checks: ../gbasic/gbasic (file), ../gbasic/stdlib (dir); make: 
 == windows, mcp in a fresh home
   refused (2): mcp: a fresh home is a figure's world, which is drawn on Linux -- name a home instead
 == windows, mcp in a named home
