@@ -964,7 +964,10 @@ run_ui asttray
 export GBASIC_STUDIO_CLAUDE="$PWD/tests/drivers/stub_claude"
 export GBASIC_STUDIO_STUB_GATE="$tmproot/assistant_cli_gate"
 run_ui astcli
-unset GBASIC_STUDIO_CLAUDE
+export GBASIC_STUDIO_CODEX="$PWD/tests/drivers/stub_codex"
+export GBASIC_STUDIO_STUB_GATE="$tmproot/assistant_codex_gate"
+run_ui astcodex
+unset GBASIC_STUDIO_CLAUDE GBASIC_STUDIO_CODEX
 unset GBASIC_STUDIO_ASSISTANT_CHILD GBASIC_STUDIO_STUB_GATE
 
 # DOCUMENTATION COMMENTS AS PROSE: the runs, the plan, the caret opening one,

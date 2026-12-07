@@ -103,7 +103,7 @@ directory with `GBASIC_PATH=lib`.
 ## Tests
 
 ```sh
-tests/run_studio.sh            # 252 cases, headless; honours GBASIC / GBASIC_STDLIB
+tests/run_studio.sh            # 253 cases, headless; honours GBASIC / GBASIC_STDLIB
 tests/run_studio_agent.sh      # 30 cases, headless AND offline (scripted transport)
 ```
 
@@ -681,6 +681,42 @@ stream-json --verbose --permission-prompts none` with the message on stdin
   `mcp__studio__workspace`, B sent while A ran; after a relaunch A's
   follow-up resumed the same session (9d81b97d…) and said what was asked
   before, still bound to A in alpha.
+
+### Codex as a second CLI backend (2026-12-07)
+
+Assistant > Answer with Codex (`assistant_backend: "codex"`). One CLI path
+for both (`studio_assistant._send_cli`); what differs is how each is
+started and what its stream says.
+
+- **Sessions are kept PER BACKEND**: `conv.sessions["claude-code"|"codex"]
+  { session, cwd }` (the prototype's single `cli` reads as Claude Code's),
+  so switching backends and back resumes the right one -- `ui_astcodex`
+  would go red otherwise (the Claude stand-in refuses to resume an id it
+  never made).
+- **Codex names its own thread**: `codex exec --json --skip-git-repo-check -`
+  (the message on stdin), the id from `thread.started`; a follow-up is
+  `codex exec resume --json ... <id> -`, from the folder the thread started
+  in. Its first message carries the system text (Codex has no flag for it).
+  The reply is the LAST `agent_message`; `mcp_tool_call` and
+  `command_execution` items show as it works; `turn.failed`/`error` file an
+  error. `OPENAI_API_KEY` is emptied in the child (sign-in by default, as
+  for Claude Code; measured: Codex still runs on the ChatGPT sign-in).
+- **The bridge for Codex is `-c` overrides**
+  (`studio_assistant.codex_mcp_args`): command, args, env, and
+  `default_tools_approval_mode="approve"` for that server only -- Codex's
+  `exec` refuses an MCP call otherwise (measured: "MCP tool call requires
+  approval, but approval policy is never"). Values are TOML (`_toml`).
+- **`./studio bridge ... --socket PATH`**: Codex starts MCP servers with a
+  REDUCED environment (measured: no XDG_RUNTIME_DIR), so a long home's
+  bridge looked for its socket in /tmp and found nothing. Studio now passes
+  the path it listens on, to both CLIs.
+- Codex's own sandbox and approvals are left as its config makes them.
+- `ui_astcodex` (stand-ins for both CLIs, `tests/drivers/stub_codex`);
+  `tests/drivers/live_assistant.bas ... codex` is the live smoke test, run
+  2026-12-07 on both sign-ins: Codex in A and B each answered its own
+  workspace through `studio.workspace`; after a relaunch Codex in A resumed
+  its thread and called the tool again; back on Claude Code, A resumed its
+  session and remembered a word from before Codex was used.
 
 ### The MCP bridge: AI sessions connected to the OPEN window (2026-12-06)
 

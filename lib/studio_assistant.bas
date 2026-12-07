@@ -27,6 +27,7 @@ library studio_assistant
     load persist
     load studio_model
     load studio_paths
+    load studio_bridge
 
     function schema_version()
         return 1
@@ -86,12 +87,28 @@ library studio_assistant
         ' Claude Code's conversation for this workspace: its session and the
         ' folder it lives in (dropping this lost a follow-up's memory after a
         ' relaunch -- `ui_astcli` caught it).
-        cli = raw["cli"]
-        if is_record(cli) then
-            if is_string(cli["session"]) and is_string(cli["cwd"]) then
-                c.cli = { session: cli.session, cwd: cli.cwd }
+        ' One session per CLI backend, kept APART, so switching backends and
+        ' back resumes the right one. A conversation from the first prototype
+        ' kept Claude Code's alone, as `cli`.
+        sessions = {}
+        legacy = raw["cli"]
+        if is_record(legacy) then
+            if is_string(legacy["session"]) and is_string(legacy["cwd"]) then
+                sessions["claude-code"] = { session: legacy.session, cwd: legacy.cwd }
             end if
         end if
+        held = raw["sessions"]
+        if is_record(held) then
+            for each b in studio_assistant.cli_backends()
+                x = held[b]
+                if is_record(x) then
+                    if is_string(x["session"]) and is_string(x["cwd"]) then
+                        sessions[b] = { session: x.session, cwd: x.cwd }
+                    end if
+                end if
+            end for
+        end if
+        c.sessions = sessions
         return c
     end function
 
@@ -272,8 +289,8 @@ library studio_assistant
         c = studio_assistant.conversation(app, ws_id)
         app = c.app
         conv = c.conv
-        if default(o["backend"], "provider") = "claude-code" then
-            return studio_assistant._send_claude(app, conv, ws_id, text, cwd, context, tray, o)
+        if contains(studio_assistant.cli_backends(), default(o["backend"], "provider")) then
+            return studio_assistant._send_cli(app, conv, ws_id, text, cwd, context, tray, o)
         end if
         provider = default(o["provider"], "")
         msg = { role: "user", text: text, attachments: tray, cwd: cwd,
@@ -330,12 +347,76 @@ library studio_assistant
     ' `--permission-prompts none` denies what would have asked, and the reply
     ' says what was denied.
 
+    ' The CLI backends, and each one's word for itself.
+    function cli_backends()
+        return ["claude-code", "codex"]
+    end function
+
+    function backend_label(b)
+        if b = "claude-code" then
+            return "Claude Code"
+        end if
+        if b = "codex" then
+            return "Codex"
+        end if
+        return "an API provider"
+    end function
+
+    ' A workspace's session with one backend: { session, cwd }, empty when
+    ' that backend has not been asked here yet.
+    function session_of(conv, b)
+        return default(default(conv["sessions"], {})[b], { session: "", cwd: "" })
+    end function
+
+    function _set_session(conv, b, x)
+        ss = default(conv["sessions"], {})
+        ss[b] = x
+        conv.sessions = ss
+        return conv
+    end function
+
     function claude_command()
         c = default(env("GBASIC_STUDIO_CLAUDE"), "")
         if c = "" then
             c = default(process.which("claude"), "")
         end if
         return c
+    end function
+
+    function codex_command()
+        c = default(env("GBASIC_STUDIO_CODEX"), "")
+        if c = "" then
+            c = default(process.which("codex"), "")
+        end if
+        return c
+    end function
+
+    ' A TOML string, for Codex's `-c key=value` (the value is parsed as TOML).
+    function _toml(s)
+        return "\"" + replace(replace(s, "\\", "\\\\"), "\"", "\\\"") + "\""
+    end function
+
+    ' The bridge as Codex's per-run config: the same server Claude Code is
+    ' given, and its tools -- read-only -- approved in advance (Codex's own
+    ' `exec` would otherwise refuse them: measured, "MCP tool call requires
+    ' approval, but approval policy is never").
+    function codex_mcp_args(home, ws_id)
+        args = ["bridge", home, "--workspace", ws_id, "--socket", studio_bridge.socket_path(home)]
+        quoted = []
+        for each a in args
+            quoted = append(quoted, studio_assistant._toml(a))
+        end for
+        e = []
+        for each k in ["GBASIC", "GBASIC_STDLIB"]
+            v = default(env(k), "")
+            if v != "" then
+                e = append(e, k + "=" + studio_assistant._toml(v))
+            end if
+        end for
+        return ["-c", "mcp_servers.studio.command=" + studio_assistant._toml(studio_assistant._launcher()),
+                "-c", "mcp_servers.studio.args=[" + join(quoted, ",") + "]",
+                "-c", "mcp_servers.studio.env={" + join(e, ",") + "}",
+                "-c", "mcp_servers.studio.default_tools_approval_mode=\"approve\""]
     end function
 
     function uuid4()
@@ -376,7 +457,8 @@ library studio_assistant
                 e[k] = v
             end if
         end for
-        srv = { command: studio_assistant._launcher(), args: ["bridge", home, "--workspace", ws_id], env: e }
+        srv = { command: studio_assistant._launcher(),
+                args: ["bridge", home, "--workspace", ws_id, "--socket", studio_bridge.socket_path(home)], env: e }
         servers = {}
         servers["studio"] = srv
         c = {}
@@ -388,58 +470,92 @@ library studio_assistant
         return "You are the Assistant inside gBASIC Studio, an IDE for the gBASIC language, working for the Studio workspace '" + ws_name + "'. The tools of the MCP server named 'studio' read that workspace -- its folders, files, sections and runs -- and are read-only. Each message starts with what Studio knows about the workspace."
     end function
 
-    function _send_claude(app, conv, ws_id, text, cwd, context, tray, o)
+    ' A message to a CLI backend (Claude Code or Codex): the workspace's own
+    ' session WITH THAT BACKEND, resumed from the folder it started in, or a
+    ' new one in `cwd`. Everything after the launch -- streaming, filing the
+    ' reply where it was asked -- is the same for both.
+    function _send_cli(app, conv, ws_id, text, cwd, context, tray, o)
+        b = o.backend
         if count(studio_assistant.pending(app, ws_id)) > 0 then
             return { app: app, action: "assistant-busy", detail: "" }
         end if
-        cli = default(conv["cli"], { session: "", cwd: "" })
+        cli = studio_assistant.session_of(conv, b)
         resume = cli.session != ""
         if resume then
             cwd = cli.cwd
         else
-            cli = { session: studio_assistant.uuid4(), cwd: cwd }
+            cli = { session: "", cwd: cwd }
+            if b = "claude-code" then
+                ' Claude Code takes the id it is given; Codex says its own.
+                cli.session = studio_assistant.uuid4()
+            end if
         end if
-        msg = { role: "user", text: text, attachments: tray, cwd: cwd, backend: "claude-code",
-                sent: studio_assistant.sent_text(context, tray, text) }
+        ws_name = default(o["ws_name"], ws_id)
+        sent = studio_assistant.sent_text(context, tray, text)
+        msg = { role: "user", text: text, attachments: tray, cwd: cwd, backend: b, sent: sent }
         conv = studio_assistant._append(conv, msg)
         rid = ws_id + "-" + conv.messages[count(conv.messages) - 1].id
         app = studio_assistant.clear_tray(app, ws_id)
-        cmd = studio_assistant.claude_command()
-        if cmd = "" then
-            conv = studio_assistant._append(conv, { role: "error", text: "no claude command was found (install Claude Code, or set GBASIC_STUDIO_CLAUDE)", request: rid })
-            app = studio_assistant._store(app, conv)
-            return { app: app, action: "assistant-failed", detail: "no claude command" }
-        end if
-        a = ["-p", "--output-format", "stream-json", "--verbose", "--permission-prompts", "none"]
-        if resume then
-            a = append(append(a, "--resume"), cli.session)
-        else
-            a = append(append(a, "--session-id"), cli.session)
-        end if
-        a = append(append(a, "--append-system-prompt"), studio_assistant.claude_system(default(o["ws_name"], ws_id)))
         tools_ok = default(o["tools_ok"], false)
-        if tools_ok then
-            a = append(append(a, "--mcp-config"), studio_assistant.mcp_config(app.paths.home, ws_id))
-            a = append(append(a, "--allowedTools"), "mcp__studio")
+        if b = "codex" then
+            cmd = studio_assistant.codex_command()
+            a = ["exec"]
+            if resume then
+                a = append(a, "resume")
+            end if
+            a = append(append(a, "--json"), "--skip-git-repo-check")
+            if tools_ok then
+                for each x in studio_assistant.codex_mcp_args(app.paths.home, ws_id)
+                    a = append(a, x)
+                end for
+            end if
+            if resume then
+                a = append(a, cli.session)
+            end if
+            a = append(a, "-")
+            ' Codex has no system-prompt flag: the first message says it.
+            if not resume then
+                sent = studio_assistant.claude_system(ws_name) + "\n\n" + sent
+            end if
+            envs = { OPENAI_API_KEY: "" }
+        else
+            cmd = studio_assistant.claude_command()
+            a = ["-p", "--output-format", "stream-json", "--verbose", "--permission-prompts", "none"]
+            if resume then
+                a = append(append(a, "--resume"), cli.session)
+            else
+                a = append(append(a, "--session-id"), cli.session)
+            end if
+            a = append(append(a, "--append-system-prompt"), studio_assistant.claude_system(ws_name))
+            if tools_ok then
+                a = append(append(a, "--mcp-config"), studio_assistant.mcp_config(app.paths.home, ws_id))
+                a = append(append(a, "--allowedTools"), "mcp__studio")
+            end if
+            envs = { ANTHROPIC_API_KEY: "" }
+        end if
+        if cmd = "" then
+            why = "no " + studio_assistant.backend_label(b) + " command was found (install it, or set GBASIC_STUDIO_CLAUDE / GBASIC_STUDIO_CODEX)"
+            conv = studio_assistant._append(conv, { role: "error", text: why, request: rid })
+            app = studio_assistant._store(app, conv)
+            return { app: app, action: "assistant-failed", detail: why }
         end if
         on error goto next
-        h = process.start({ command: cmd, args: a, cwd: cwd, stdin: "pipe",
-                            env: { ANTHROPIC_API_KEY: "" } })
+        h = process.start({ command: cmd, args: a, cwd: cwd, stdin: "pipe", env: envs })
         if error then
             conv = studio_assistant._append(conv, { role: "error", text: error.message, request: rid })
             app = studio_assistant._store(app, conv)
             return { app: app, action: "assistant-failed", detail: error.message }
         end if
         on error stop
-        n = h.write(msg.sent + "\n")
+        n = h.write(sent + "\n")
         x = h.close_stdin()
-        conv.cli = cli
+        conv = studio_assistant._set_session(conv, b, cli)
         app = studio_assistant._store(app, conv)
         s = studio_assistant.state(app)
         s.requests = append(s.requests, { id: rid, ws_id: ws_id, cwd: cwd, handle: h, out: "", err: "",
-                                          kind: "claude", buf: "", live: "", tools: [], result: nothing,
+                                          kind: b, buf: "", live: "", tools: [], result: nothing,
                                           init: false, fresh: not resume, session: cli.session,
-                                          tools_ok: tools_ok, studio_tools: "" })
+                                          tools_ok: tools_ok, studio_tools: "", last_text: "" })
         app = studio_assistant._put(app, s)
         return { app: app, action: "assistant-sent", detail: rid }
     end function
@@ -483,6 +599,43 @@ library studio_assistant
                     if t = "result" then
                         r.result = v
                     end if
+                    ' Codex's events (`codex exec --json`).
+                    if t = "thread.started" then
+                        r.init = true
+                        r.session = default(v["thread_id"], r.session)
+                    end if
+                    if t = "item.started" or t = "item.completed" then
+                        it = default(v["item"], {})
+                        k = default(it["type"], "")
+                        if k = "agent_message" and t = "item.completed" then
+                            r.live = r.live + default(it["text"], "") + "\n"
+                            r.last_text = default(it["text"], "")
+                            changed = true
+                        end if
+                        if k = "mcp_tool_call" and t = "item.started" then
+                            nm = default(it["server"], "?") + "." + default(it["tool"], "?")
+                            r.tools = append(r.tools, nm)
+                            r.live = r.live + "*(" + nm + ")*\n"
+                            changed = true
+                        end if
+                        if k = "mcp_tool_call" and t = "item.completed" and default(it["status"], "") = "failed" then
+                            r.live = r.live + "*(" + default(it["tool"], "?") + " failed: " + default(default(it["error"], {})["message"], "") + ")*\n"
+                            changed = true
+                        end if
+                        if k = "command_execution" and t = "item.started" then
+                            nm = "shell: " + default(it["command"], "?")
+                            r.tools = append(r.tools, nm)
+                            r.live = r.live + "*(" + nm + ")*\n"
+                            changed = true
+                        end if
+                    end if
+                    if t = "turn.completed" then
+                        r.result = { result: r.last_text, is_error: false, session_id: r.session }
+                    end if
+                    if t = "turn.failed" or t = "error" then
+                        why = default(default(v["error"], {})["message"], default(v["message"], "Codex failed"))
+                        r.result = { result: why, is_error: true, session_id: r.session }
+                    end if
                 end if
             end if
         end while
@@ -491,12 +644,12 @@ library studio_assistant
 
     ' A finished Claude Code request, as the message filed for it.
     function _claude_reply(r)
-        msg = { role: "assistant", text: "", request: r.id, cwd: r.cwd, backend: "claude-code",
+        msg = { role: "assistant", text: "", request: r.id, cwd: r.cwd, backend: r.kind,
                 session: r.session, tools: r.tools, denied: [] }
         if r.result = nothing then
             why = trim(r.err)
             if why = "" then
-                why = "Claude Code ended without an answer"
+                why = studio_assistant.backend_label(r.kind) + " ended without an answer"
             end if
             msg.role = "error"
             msg.text = why
@@ -539,7 +692,7 @@ library studio_assistant
             c = process.read(r.handle)
             r.out = r.out + c.stdout
             r.err = r.err + c.stderr
-            if default(r["kind"], "") = "claude" then
+            if contains(studio_assistant.cli_backends(), default(r["kind"], "")) then
                 ab = studio_assistant._claude_absorb(r, c.stdout)
                 r = ab.r
                 if ab.changed then
@@ -553,7 +706,7 @@ library studio_assistant
                 c = process.read(r.handle)
                 r.out = r.out + c.stdout
                 r.err = r.err + c.stderr
-                if default(r["kind"], "") = "claude" then
+                if contains(studio_assistant.cli_backends(), default(r["kind"], "")) then
                     r = studio_assistant._claude_absorb(r, c.stdout + "\n").r
                 end if
                 process.release(r.handle)
@@ -567,10 +720,10 @@ library studio_assistant
             cv = studio_assistant.conversation(app, r.ws_id)
             app = cv.app
             conv = cv.conv
-            if default(r["kind"], "") = "claude" then
+            if contains(studio_assistant.cli_backends(), default(r["kind"], "")) then
                 msg = studio_assistant._claude_reply(r)
                 conv = studio_assistant._append(conv, msg)
-                cli = default(conv["cli"], { session: "", cwd: "" })
+                cli = studio_assistant.session_of(conv, r.kind)
                 if r.fresh and not r.init then
                     ' The session was never made (the CLI stopped first): the
                     ' next request starts one rather than resuming nothing.
@@ -578,7 +731,7 @@ library studio_assistant
                 else
                     cli.session = msg.session
                 end if
-                conv.cli = cli
+                conv = studio_assistant._set_session(conv, r.kind, cli)
             else
                 reply = studio_assistant._reply_of(r)
                 conv = studio_assistant._append(conv, { role: reply.role, text: reply.text,
@@ -697,8 +850,8 @@ library studio_assistant
             end if
             if m.role = "assistant" then
                 head = "**Assistant**"
-                if default(m["backend"], "") = "claude-code" then
-                    head = "**Claude Code**"
+                if contains(studio_assistant.cli_backends(), default(m["backend"], "")) then
+                    head = "**" + studio_assistant.backend_label(m.backend) + "**"
                 end if
                 out = append(out, head)
                 if count(default(m["tools"], [])) > 0 then
@@ -714,8 +867,8 @@ library studio_assistant
             end if
         end for
         for each r in waiting
-            if default(r["kind"], "") = "claude" then
-                out = append(out, "**Claude Code** *-- answering...*")
+            if contains(studio_assistant.cli_backends(), default(r["kind"], "")) then
+                out = append(out, "**" + studio_assistant.backend_label(r.kind) + "** *-- answering...*")
                 if trim(default(r["live"], "")) != "" then
                     out = append(out, trim(r.live))
                 end if

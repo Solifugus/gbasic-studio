@@ -1,0 +1,44 @@
+== A talks to Claude Code first ==
+-> Answer with Claude Code: backend-set claude-code
+-> Send: assistant-sent ws-1-m-1
+turn 1 in alpha; Studio workspace ws-1; earlier: nothing; you said: hello claude
+== then Codex, in A and in B, the window switching between them ==
+-> Answer with Codex: backend-set codex
+Answering: Codex, for workspace ws, starts in <alpha>. Studio's tools: on, read-only. Its own file and shell permissions are Codex's.
+-> Send in A: assistant-sent ws-1-m-3
+-> Send in B: assistant-sent ws-2-m-1
+-- ws in front, its tab:
+Answering: Codex, for workspace ws, starts in <alpha>. Studio's tools: on, read-only. Its own file and shell permissions are Codex's.
+report your workspace
+**Codex** *-- answering...*
+thinking about: report your workspace
+*(studio.workspace)*
+-- B in front, its tab:
+Answering: Codex, for workspace B, starts in <beta>. Studio's tools: on, read-only. Its own file and shell permissions are Codex's.
+report your workspace from B
+**Codex** *-- answering...*
+thinking about: report your workspace from B
+*(studio.workspace)*
+  ws-1:
+    m-1 user: hello claude   [sent from ui_astcodex_proj]
+    m-2 assistant: turn 1 in alpha; Studio workspace ws-1; earlier: nothing; you said: hello claude
+    m-3 user: report your workspace   [sent from ui_astcodex_proj]
+    m-4 assistant: turn 1 in alpha; Studio workspace ws-1; earlier: nothing; you said: report your workspace
+  ws-2:
+    m-1 user: report your workspace from B   [sent from ui_astcodex_beta]
+    m-2 assistant: turn 1 in beta; Studio workspace ws-2; earlier: nothing; you said: report your workspace from B
+A's sessions: Claude Code true, Codex codex-thread-1 in ui_astcodex_proj
+B's sessions: Claude Code false, Codex codex-thread-2 in ui_astcodex_beta
+== relaunched: Codex in A resumes its thread and still calls the Studio tool ==
+backend: codex
+-> Send: assistant-sent ws-1-m-5
+*used: studio.workspace*
+turn 2 in alpha; Studio workspace ws-1; earlier: report your workspace; you said: what did I ask you before?
+the same Codex thread: true
+== back to Claude Code in A: its own session, resumed ==
+-> Answer with Claude Code: backend-set claude-code
+Answering: Claude Code, for workspace ws, in <alpha> -- session <ws-1's claude-code session>. Studio's tools: on, read-only. Its own file and shell permissions are Claude Code's.
+-> Send: assistant-sent ws-1-m-7
+*used: mcp__studio__workspace*
+turn 2 in alpha; Studio workspace ws-1; earlier: hello claude; you said: and what did I say to you?
+the same Claude Code session: true; the Codex thread untouched: true

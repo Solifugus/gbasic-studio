@@ -439,12 +439,12 @@ end function
 ' are random, which workspace holds which is the claim.
 function scrub_sessions(app, t)
   for each w in ["ws-1", "ws-2"]
-    cli = studio_assistant.conversation(app, w).conv["cli"]
-    if not is_unknown(cli) then
+    for each b in studio_assistant.cli_backends()
+      cli = studio_assistant.session_of(studio_assistant.conversation(app, w).conv, b)
       if cli.session != "" then
-        t = replace(t, mid(cli.session, 0, 8), "<" + w + "'s session>")
+        t = replace(t, mid(cli.session, 0, 8), "<" + w + "'s " + b + " session>")
       end if
-    end if
+    end for
   end for
   return t
 end function
@@ -3814,8 +3814,8 @@ program main(args)
     app = release_cli(app, gate, "ws-2")
     show_conv(app, "ws-1")
     show_conv(app, "ws-2")
-    ca = studio_assistant.conversation(app, "ws-1").conv.cli
-    cb = studio_assistant.conversation(app, "ws-2").conv.cli
+    ca = studio_assistant.session_of(studio_assistant.conversation(app, "ws-1").conv, "claude-code")
+    cb = studio_assistant.session_of(studio_assistant.conversation(app, "ws-2").conv, "claude-code")
     print "two CLI conversations: " + string(ca.session != cb.session) + "; A's in " + leafof(ca.cwd) + ", B's in " + leafof(cb.cwd)
 
     banner("relaunched: a follow-up in A, its active file now in beta")
@@ -3832,7 +3832,7 @@ program main(args)
     app = act("Send", r)
     app = release_cli(app, gate, "ws-1")
     print qt_tail_lines(studio_ui.assistant_view(app).transcript, 2)
-    print "the same CLI conversation: " + string(studio_assistant.conversation(app, "ws-1").conv.cli.session = ca.session)
+    print "the same CLI conversation: " + string(studio_assistant.session_of(studio_assistant.conversation(app, "ws-1").conv, "claude-code").session = ca.session)
 
     banner("Let AI Sessions Connect off: no Studio tools reach it")
     r = studio_ui.toggle_ai_connect(app)
@@ -3848,6 +3848,102 @@ program main(args)
     app = act("Send", r)
     app = release_cli(app, gate, "ws-1")
     print qt_tail_lines(studio_ui.assistant_view(app).transcript, 2)
+  end if
+
+  ' ---- astcodex: Codex beside Claude Code, sessions kept apart --------------
+  '
+  ' Stand-ins for both CLIs. A talks to Claude Code, then switches to Codex;
+  ' A and B both ask Codex while the visible workspace is switched between
+  ' them, each tab showing only its own stream; replies land where they were
+  ' asked. After a relaunch, Codex in A resumes ITS thread and still calls
+  ' the Studio tool; switching A back to Claude Code resumes Claude's
+  ' session, the Codex thread untouched.
+  if mode = "astcodex" then
+    gate = env("GBASIC_STUDIO_STUB_GATE")
+    persist.ensure_dir(gate)
+    wa{file} = projdir + "/WHERE.txt"
+    write(wa, "alpha\n")
+    beta = projdir + "/../ui_astcodex_beta"
+    persist.ensure_dir(beta)
+    wb{file} = beta + "/WHERE.txt"
+    write(wb, "beta\n")
+    bf{file} = beta + "/b.bas"
+    write(bf, "print 2\n")
+    r = studio_ui.toggle_ai_connect(app)
+    app = r.app
+    o = studio.open_file(app, "proj-1", projdir + "/main.bas")
+    app = o.app
+    r = studio_ui.open_assistant(app)
+    app = r.app
+
+    banner("A talks to Claude Code first")
+    r = studio_ui.set_assistant_backend(app, "claude-code")
+    app = act("Answer with Claude Code", r)
+    r = studio_ui.assistant_send(app, "hello claude")
+    app = act("Send", r)
+    app = until_streamed(app, "ws-1")
+    app = release_cli(app, gate, "ws-1")
+    print qt_tail_lines(studio_ui.assistant_view(app).transcript, 1)
+
+    banner("then Codex, in A and in B, the window switching between them")
+    r = studio_ui.set_assistant_backend(app, "codex")
+    app = act("Answer with Codex", r)
+    print scrub_sessions(app, scrub_paths(studio_ui.assistant_view(app).agent, projdir, beta))
+    r = studio_ui.assistant_send(app, "report your workspace")
+    app = act("Send in A", r)
+    app = until_streamed(app, "ws-1")
+    app = studio.create_workspace(app, "B")
+    r = studio_ui.adopt_folder(app, beta)
+    app = r.app
+    o = studio.open_file(app, "", beta + "/b.bas")
+    app = o.app
+    r = studio_ui.open_assistant(app)
+    app = r.app
+    r = studio_ui.assistant_send(app, "report your workspace from B")
+    app = act("Send in B", r)
+    app = until_streamed(app, "ws-2")
+    for each front in ["ws-1", "ws-2"]
+      app = studio.switch_workspace(app, front)
+      v = studio_ui.assistant_view(app)
+      app = v.app
+      print "-- " + app.model.workspace.name + " in front, its tab:"
+      print scrub_sessions(app, scrub_paths(v.agent, projdir, beta))
+      print qt_tail_lines(v.transcript, 4)
+    end for
+    app = release_cli(app, gate, "ws-2")
+    app = release_cli(app, gate, "ws-1")
+    show_conv(app, "ws-1")
+    show_conv(app, "ws-2")
+    ca = studio_assistant.conversation(app, "ws-1").conv
+    cb = studio_assistant.conversation(app, "ws-2").conv
+    xa = studio_assistant.session_of(ca, "codex")
+    print "A's sessions: Claude Code " + string(studio_assistant.session_of(ca, "claude-code").session != "") + ", Codex " + xa.session + " in " + leafof(xa.cwd)
+    print "B's sessions: Claude Code " + string(studio_assistant.session_of(cb, "claude-code").session != "") + ", Codex " + studio_assistant.session_of(cb, "codex").session + " in " + leafof(studio_assistant.session_of(cb, "codex").cwd)
+    claude_a = studio_assistant.session_of(ca, "claude-code").session
+
+    banner("relaunched: Codex in A resumes its thread and still calls the Studio tool")
+    saved = studio.persist(app)
+    app = studio.launch(home)
+    app = studio.switch_workspace(app, "ws-1")
+    print "backend: " + studio_ui.assistant_backend(app)
+    r = studio_ui.assistant_send(app, "what did I ask you before?")
+    app = act("Send", r)
+    app = until_streamed(app, "ws-1")
+    app = release_cli(app, gate, "ws-1")
+    print qt_tail_lines(studio_ui.assistant_view(app).transcript, 2)
+    print "the same Codex thread: " + string(studio_assistant.session_of(studio_assistant.conversation(app, "ws-1").conv, "codex").session = xa.session)
+
+    banner("back to Claude Code in A: its own session, resumed")
+    r = studio_ui.set_assistant_backend(app, "claude-code")
+    app = act("Answer with Claude Code", r)
+    print scrub_sessions(app, scrub_paths(studio_ui.assistant_view(app).agent, projdir, beta))
+    r = studio_ui.assistant_send(app, "and what did I say to you?")
+    app = act("Send", r)
+    app = until_streamed(app, "ws-1")
+    app = release_cli(app, gate, "ws-1")
+    print qt_tail_lines(studio_ui.assistant_view(app).transcript, 2)
+    ca = studio_assistant.conversation(app, "ws-1").conv
+    print "the same Claude Code session: " + string(studio_assistant.session_of(ca, "claude-code").session = claude_a) + "; the Codex thread untouched: " + string(studio_assistant.session_of(ca, "codex").session = xa.session)
   end if
 
   ' ---- nestedgrow: the folder list changes UNDER existing work -------------

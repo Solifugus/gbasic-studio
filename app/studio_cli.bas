@@ -223,7 +223,13 @@ program main(args)
         if count(args) > 2 then
             ws = args[2]
         end if
-        BR = { sock: studio_bridge.socket_path(home), state: "connecting", conn: nothing,
+        sock = studio_bridge.socket_path(home)
+        if count(args) > 3 then
+            if args[3] != "" then
+                sock = args[3]
+            end if
+        end if
+        BR = { sock: sock, state: "connecting", conn: nothing,
                queue: [], pending: [], ws: ws, why: "", input_ended: false }
         watch(net.events)
             while count(net.events) > 0

@@ -1,0 +1,3 @@
+#!/bin/sh
+# A stand-in for the Codex CLI (GBASIC_STUDIO_CODEX), for the tests.
+exec "$GBASIC" --line-buffered "$(dirname "$0")/stub_codex.bas" "$@"

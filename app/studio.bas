@@ -2336,6 +2336,22 @@ function qt_control_tick()
         ok{file} = G.control + "/sent-" + parts[0]
         write(ok, G.last_action + " " + G.last_detail + chr(10) + ui.read(G.win, "asst_agent", "text"))
     end if
+    ' "backend": claude | codex | provider -- chosen through the menu.
+    bk{file} = G.control + "/backend"
+    if exists(bk) then
+        b = trim(read(bk))
+        delete(bk)
+        item = "backend-provider"
+        if b = "claude" then
+            item = "backend-claude"
+        end if
+        if b = "codex" then
+            item = "backend-codex"
+        end if
+        z = ui.invoke(G.win, qt_item(item), "press")
+        ok{file} = G.control + "/backend-done"
+        write(ok, G.last_action + " " + G.last_detail)
+    end if
     q{file} = G.control + "/quit"
     if exists(q) then
         delete(q)
@@ -2352,6 +2368,10 @@ end function
 
 function on_qt_backend_claude()
     return qt_took(studio_ui.set_assistant_backend(G.app, "claude-code"))
+end function
+
+function on_qt_backend_codex()
+    return qt_took(studio_ui.set_assistant_backend(G.app, "codex"))
 end function
 
 function on_qt_open_assistant()
@@ -3900,6 +3920,7 @@ function qt_wire(win)
     win = qt_on(win, qt_item("open-assistant"), "pressed", on_qt_open_assistant)
     win = qt_on(win, qt_item("backend-provider"), "pressed", on_qt_backend_provider)
     win = qt_on(win, qt_item("backend-claude"), "pressed", on_qt_backend_claude)
+    win = qt_on(win, qt_item("backend-codex"), "pressed", on_qt_backend_codex)
     win = qt_on(win, qt_item("close-assistant"), "pressed", on_qt_close_assistant)
     win = qt_on(win, qt_item("attach-active"), "pressed", on_qt_attach_active)
     win = qt_on(win, qt_item("attach-pick"), "pressed", on_qt_attach_pick)
@@ -4675,6 +4696,9 @@ program main(args)
         if count(args) > 4 then
             if args[4] = "claude" then
                 z = ui.invoke(win, qt_item("backend-claude"), "press")
+            end if
+            if args[4] = "codex" then
+                z = ui.invoke(win, qt_item("backend-codex"), "press")
             end if
         end if
         G.control = G.app.paths.home + "/control"

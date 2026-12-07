@@ -195,18 +195,23 @@ library studio_launch
             return p
         end if
 
-        ' `./studio bridge [home] [--workspace NAME]`: an AI client's MCP
+        ' `./studio bridge [home] [--workspace NAME] [--socket PATH]`: an AI client's MCP
         ' server, passed through to the OPEN window (studio_bridge). Headless:
         ' it never starts a window. stdout is the protocol, so
         ' `--line-buffered`.
         if mode = "bridge" then
             bhome = studio_launch.default_home(env, os)
             bws = ""
+            bsock = ""
             i = 1
             while i < count(a)
-                if a[i] = "--workspace" then
+                if a[i] = "--workspace" or a[i] = "--socket" then
                     if i + 1 < count(a) then
-                        bws = a[i + 1]
+                        if a[i] = "--workspace" then
+                            bws = a[i + 1]
+                        else
+                            bsock = a[i + 1]
+                        end if
                     end if
                     i = i + 2
                 else
@@ -217,6 +222,12 @@ library studio_launch
                 end if
             end while
             p.args = ["--line-buffered", entry, "bridge", bhome, bws]
+            ' The socket, when the caller knows it: an AI client may start its
+            ' MCP servers with a reduced environment (Codex does -- measured, no
+            ' XDG_RUNTIME_DIR), so the path is not re-derived from it.
+            if bsock != "" then
+                p.args = append(p.args, bsock)
+            end if
             return p
         end if
 

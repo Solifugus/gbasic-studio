@@ -30,12 +30,12 @@ function take(p)
   return t
 end function
 
-function window(home, alpha, beta)
+function window(home, alpha, beta, backend)
   o{file} = home + "/control/ready"
   if exists(o) then
     delete(o)
   end if
-  h = process.start({ command: env("GBASIC"), args: ["--line-buffered", "app/studio.bas", "bridgedemo", home, alpha, beta, "claude"],
+  h = process.start({ command: env("GBASIC"), args: ["--line-buffered", "app/studio.bas", "bridgedemo", home, alpha, beta, backend],
                       env: { QT_QPA_PLATFORM: "offscreen" } })
   print "  the window is ready: " + string(wait_file(home + "/control/ready", 60))
   return h
@@ -84,9 +84,13 @@ end function
 
 function show(home, ws_id)
   c = conv_of(home, ws_id)
-  print "  " + ws_id + " -- Claude Code session " + default(default(c["cli"], {})["session"], "(none)") + " in " + default(default(c["cli"], {})["cwd"], "?")
+  ss = default(c["sessions"], {})
+  for each b in ["claude-code", "codex"]
+    x = default(ss[b], { session: "(none)", cwd: "" })
+    print "  " + ws_id + " -- " + b + " session " + x.session + " in " + x.cwd
+  end for
   for each m in c.messages
-    line = "    [" + m.role + "] " + replace(m.text, chr(10), " / ")
+    line = "    [" + m.role + " " + default(m["backend"], "") + "] " + replace(m.text, chr(10), " / ")
     if count(default(m["tools"], [])) > 0 then
       line = line + "   {tools: " + join(m.tools, ", ") + "}"
     end if
@@ -97,15 +101,65 @@ function show(home, ws_id)
   end for
 end function
 
+function switch_backend(home, b)
+  f{file} = home + "/control/backend"
+  write(f, b)
+  ok = wait_file(home + "/control/backend-done", 20)
+  print "  backend: " + take(home + "/control/backend-done")
+  return ok
+end function
+
+' THE CODEX FLOW (args[3] = "codex"): Claude Code in A first, then Codex in
+' A and B with the window switching, a relaunch and a Codex follow-up that
+' must resume its thread and call the Studio tool, then Claude Code again in
+' A, which must resume ITS session.
+function codex_flow(home, alpha, beta)
+  ask = "Call the studio server's workspace tool, then answer in one short line: the name of the Studio workspace you are bound to, and its folder."
+  print "-- Studio, first launch, Claude Code"
+  w = window(home, alpha, beta, "claude")
+  ok = send_msg(home, "A", "Remember the word heron. Reply with only: noted.")
+  print "  A answered: " + string(wait_replies(home, "ws-1", 1, 240))
+  print "-- Codex, in A and then B (the window switches to B while A runs)"
+  ok = switch_backend(home, "codex")
+  ok = send_msg(home, "A", ask)
+  ok = send_msg(home, "B", ask)
+  print "  A answered: " + string(wait_replies(home, "ws-1", 2, 300)) + ", B answered: " + string(wait_replies(home, "ws-2", 1, 300))
+  show(home, "ws-1")
+  show(home, "ws-2")
+  q{file} = home + "/control/quit"
+  write(q, "")
+  st = process.wait(w, 30)
+  print "  closed: " + string(not st.running)
+  print "-- Studio, launched again on Codex; a follow-up in A"
+  w = window(home, alpha, beta, "codex")
+  ok = send_msg(home, "A", "What exactly did I ask you in my previous message, in a few words? Then call the workspace tool again and say which workspace you are bound to.")
+  print "  A answered: " + string(wait_replies(home, "ws-1", 3, 300))
+  print "-- back to Claude Code in A"
+  ok = switch_backend(home, "claude")
+  ok = send_msg(home, "A", "What word did I ask you to remember? Reply with only the word.")
+  print "  A answered: " + string(wait_replies(home, "ws-1", 4, 240))
+  show(home, "ws-1")
+  write(q, "")
+  st = process.wait(w, 30)
+  print "  closed: " + string(not st.running)
+  return nothing
+end function
+
 program main(args)
   load studio_model
   home = args[0]
   alpha = args[1]
   beta = args[2]
+  if count(args) > 3 then
+    if args[3] = "codex" then
+      z = codex_flow(home, alpha, beta)
+      return
+    end if
+  end if
   ask = "Call the studio server's workspace tool, then answer in one short line: the name of the Studio workspace you are bound to, and its folder."
 
   print "-- Studio, first launch"
-  w = window(home, alpha, beta)
+  w = window(home, alpha, beta, "claude")
   print "-- A asks; the window switches to B while A's request runs, and B asks"
   ok = send_msg(home, "A", ask)
   ok = send_msg(home, "B", ask)
@@ -118,7 +172,7 @@ program main(args)
   print "  closed: " + string(not st.running)
 
   print "-- Studio, launched again; a follow-up in A"
-  w = window(home, alpha, beta)
+  w = window(home, alpha, beta, "claude")
   ok = send_msg(home, "A", "What exactly did I ask you in my previous message, in a few words? Then call the workspace tool again and say which workspace you are bound to.")
   print "  A answered: " + string(wait_replies(home, "ws-1", 2, 240))
   show(home, "ws-1")

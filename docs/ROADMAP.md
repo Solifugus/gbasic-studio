@@ -220,7 +220,8 @@ implementation question.
 Code"): a CLI conversation per workspace, resumed after a relaunch in the
 folder it started in, Studio's read-only tools through the bridge, the
 CLI's own permissions untouched; a live run passed. Codex as a second
-backend is the next decision.
+backend is the next decision. **Codex added 2026-12-07**, sessions kept
+apart per backend; a live smoke test passed on both sign-ins.
 
 Use a Claude or ChatGPT subscription in Studio's Assistant, as Matthew
 already does from Konsole. A subscription gives no API key, and neither
