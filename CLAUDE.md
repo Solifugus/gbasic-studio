@@ -682,6 +682,18 @@ stream-json --verbose --permission-prompts none` with the message on stdin
   follow-up resumed the same session (9d81b97d…) and said what was asked
   before, still bound to A in alpha.
 
+### "Where was I?" closed Studio (2026-12-07)
+
+It asked the API provider WHATEVER backend was chosen; with Matthew's
+`ANTHROPIC_API_KEY` (an account that cannot pay) `llm` raised "request
+failed (HTTP 400)", and the raise, uncaught in the handler, ended the
+program (it saved first). Now: with Claude Code or Codex chosen it is an
+ordinary message to that CLI (`studio_ui.where_was_i_message`, in the
+background, on the sign-in); with the provider the raise is caught and filed
+as Studio's note with the likely cause (`studio_ui.provider_failure`).
+`qtview_assistant` presses both (a transport answering 400). `llm` drops the
+provider's message from its error: asked (docs/gbasic_asks.md), DOGFOOD.
+
 ### What the agent is doing: its steps, and now (2026-12-07)
 
 Matthew: lines reading `*(Bash)*` -- "is it running bash commands but

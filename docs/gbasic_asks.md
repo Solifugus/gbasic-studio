@@ -117,6 +117,15 @@ The ASKING table block is built and NOT used, for the reason below.
   bar is the action, and its text ends "-- Open Table" so it says so
   (`studio_ui.inline_items`; `qtview_opentable` presses it).
 
+## Queued -- the provider's reason in an llm failure (2026-12-07)
+
+- **`llm` raises "request failed (HTTP 400)" and drops the body**, which
+  held the provider's own reason ("Your credit balance is too low"). Asked:
+  the status and the provider's message in the error (`error.details`).
+  *Meanwhile:* Studio catches the raise in "Where was I?" and names the
+  likeliest cause of a 400/401 itself (`studio_ui.provider_failure`).
+  DOGFOOD 2026-12-07.
+
 ## Proposed 2026-12-01 -- fixed-width records (Matthew: "build it in Studio and send gbasic the proposal")
 
 - **Ruled (as reported by gbasic-71, 2026-12-01): option (b)**, a stdlib

@@ -1137,6 +1137,29 @@ library studio_ui
         return ws_id
     end function
 
+    ' "Where was I?" asked of a CLI backend: an ordinary message, so it goes to
+    ' the CLI the person chose, on their sign-in, in the background -- it was
+    ' asked of the API provider whatever was chosen, which with an API key
+    ' that could not pay was an HTTP 400 that closed Studio (Matthew,
+    ' 2026-12-07).
+    function where_was_i_message(app)
+        m = "Where was I? Tell me briefly what I was doing in this workspace and what is likely next."
+        if studio_ui.ai_connect(app) then
+            m = m + " Look first with the studio tools (where_was_i, open_files, section_results, recent_actions)."
+        end if
+        return m
+    end function
+
+    ' What a failed provider request says to the person: the failure, and the
+    ' most likely reason for the commonest one.
+    function provider_failure(why)
+        t = "the API provider did not answer: " + why
+        if find(why, "HTTP 400") != nothing or find(why, "HTTP 401") != nothing then
+            t = t + ". The provider refused the request -- usually the API key Studio found (its secret store, or ANTHROPIC_API_KEY / OPENAI_API_KEY in the environment) has no credit or is not valid. Assistant > Answer with Claude Code or Codex uses your own sign-in instead."
+        end if
+        return t
+    end function
+
     ' Stop what the workspace in front is waiting for; another workspace's
     ' request goes on.
     function assistant_stop(app)

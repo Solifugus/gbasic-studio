@@ -1385,6 +1385,7 @@ fi
     qh="$tmproot/qtview_assistant"; qp="$tmproot/qtview_assistant_proj"
     rm -rf "$qh" "$qp"; mkdir -p "$qh"; mkproj_ui "$qp"
     GBASIC_STUDIO_ASSISTANT_CHILD="$PWD/tests/drivers/stub_assistant.bas" \
+    GBASIC_STUDIO_CLAUDE="$PWD/tests/drivers/stub_claude" \
     GBASIC_STUDIO_STUB_GATE="$tmproot/qt_assistant_gate" \
     qt_mode_tier qtview_assistant assistant "$qh" "$qp" "the Assistant tab: two workspaces, a held reply, attachments, Where was I? offline, and every cue drawn"
 

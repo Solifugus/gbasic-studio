@@ -2019,6 +2019,11 @@ end function
 ' already is: a handle with a scripted transport, so the tier presses the real
 ' button with no network.
 function on_qt_ask()
+    ' A CLI backend is asked like any other message: not here, and not of the
+    ' API provider.
+    if contains(studio_assistant.cli_backends(), studio_ui.assistant_backend(G.app)) then
+        return qt_took(studio_ui.assistant_send(G.app, studio_ui.where_was_i_message(G.app)))
+    end if
     h = G.app["agent_handle"]
     if is_unknown(h) then
         r = studio_providers.resolve(G.app.paths.home, studio_ui._secret_key(G.app),
@@ -2039,12 +2044,19 @@ function on_qt_ask()
             z = ui.set(G.win, "asst_state", "text", "asking here in Studio…")
         end if
         m = studio_agent.model(r.handle, qt_agent_tools())
+        ' A FAILED REQUEST RAISES (llm), and a raise here ended Studio: it is
+        ' caught, and becomes Studio's note in the conversation.
+        on error goto next
         a = studio_agent.ask(m, G.app, G.log, studio_agent.default_question())
+        if error then
+            a = { ok: false, text: "", why: error.message, failed: true }
+        end if
+        on error stop
         if a.ok then
             text = a.text
             ok = true
         else
-            text = "the assistant could not answer — " + a.why
+            text = studio_ui.provider_failure(a.why)
         end if
     end if
     ' INTO THE CONVERSATION, as an exchange like any other.
@@ -2647,6 +2659,11 @@ function qt_scripted_reply(m, req)
     end if
     b = "{\"model\":\"c\",\"content\":[{\"type\":\"text\",\"text\":\"You were in main.bas; nothing has run yet.\"}],\"usage\":{\"input_tokens\":1,\"output_tokens\":1},\"stop_reason\":\"end_turn\"}"
     return { status: 200, headers: {}, body: b }
+end function
+
+' A provider that refuses every request, as one does whose key cannot pay.
+function qt_refusing_reply(m, req)
+    return { status: 400, headers: {}, body: "{\"type\":\"error\",\"error\":{\"type\":\"invalid_request_error\",\"message\":\"Your credit balance is too low\"}}" }
 end function
 
 ' Every row of the browser as the WIDGET holds it: depth, then text.
@@ -4726,6 +4743,23 @@ program main(args)
         z = ui.invoke(win, "asst_where", "press")
         print "  rounds: " + string(G.agent_round)
         print qt_bar(qt_tail(ui.read(win, "asst_log", "text"), 3))
+        print "-- Where was I?, against a provider that refuses the request (HTTP 400): Studio stays open --"
+        G.app["agent_handle"] = llm.with_transport(llm.anthropic("claude-sonnet-4-6", "sk-offline"), qt_refusing_reply)
+        z = ui.invoke(win, "asst_where", "press")
+        print "  the window is still open: " + string(ui.is_open(win))
+        print qt_bar(qt_tail(ui.read(win, "asst_log", "text"), 1))
+        print "-- Where was I?, with Claude Code chosen: a message to the CLI, not the provider --"
+        z = ui.invoke(win, qt_item("backend-claude"), "press")
+        z = ui.invoke(win, "asst_where", "press")
+        print "  " + G.last_action + "; waiting: " + string(count(studio_assistant.pending(G.app, "")))
+        z = ui.invoke(win, "asst_stop", "press")
+        deadline = monotonic() + 20
+        while count(studio_assistant.pending(G.app, "")) > 0 and monotonic() < deadline
+            z = qt_assistant_tick()
+            sleep(0.05)
+        end while
+        print qt_bar(qt_tail(ui.read(win, "asst_log", "text"), 3))
+        z = ui.invoke(win, qt_item("backend-provider"), "press")
 
         print "-- a message from the composer, its reply held --"
         z = ui.write(win, "asst_input", "hello from the window")
