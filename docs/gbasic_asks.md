@@ -81,18 +81,6 @@ The ASKING table block is built and NOT used, for the reason below.
   no tier can assert either. A `current` (or a `visible` that is false for a
   tab behind another) would let it.
 
-## Queued -- hovering in an editor (2026-12-06)
-
-- **A `source` part has no hover event.** Matthew wants to rest the mouse on
-  a variable and see its value from the last run. Studio needs two things:
-  (1) an event when the pointer rests over an editor, carrying the line and
-  column it rests on (one-based, as `caret` is), and ideally the word there;
-  (2) a way to show a tip at that point, since `tip` is one string per part.
-  Studio decides the text from the run's variable capture (`studio_results`),
-  the same answer the Section pane shows. *Meanwhile:* the Section pane is
-  the only place a value is shown. Once hover works, Matthew will judge how
-  much the pane is still needed (docs/ROADMAP.md, "The right pane").
-
 ## Queued -- the provider's reason in an llm failure (2026-12-07)
 
 - **`llm` raises "request failed (HTTP 400)" and drops the body**, which
@@ -169,6 +157,16 @@ Not asks -- Studio's own follow-ups.
   docs/ai/ERRORS.md §3). Nothing in Studio needs one today.
 
 ## Done -- removed from the asks
+
+### Adopted 2026-12-08 (installed 0.12.0+638f4fcc), asked 2026-12-06 -- hovering in an editor
+
+gBASIC 8b618550: `on <part>.hover`, `ui.tip`, `ui.hover`. Resting the
+pointer on a variable shows its value from the last run of the section it
+is in (`studio_ui.hover_text`: the Section pane's line and rows, and the
+run's standing when not current). Attached with the block handler, only
+under the `notebook` group. `qtview_inline` hovers a table variable, a
+function's name and a failed run's variable. Whether the Section pane is
+still needed is Matthew's to judge (docs/ROADMAP.md, "The right pane").
 
 ### Adopted 2026-12-08 (installed 0.12.0+638f4fcc), asked 2026-12-06 -- an action on a block's header
 

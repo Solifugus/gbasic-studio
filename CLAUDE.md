@@ -1923,6 +1923,14 @@ draws a block in a gap between two lines without touching the document.
 - `qt.block_event()` does not say which editor; only the active one is sent
   blocks, so the event is about the active document.
 
+**Hovering shows a variable's value (2026-12-08, gBASIC 8b618550).** An
+editor's `hover` handler (injected with `block`, only under `notebook`)
+asks `studio_ui.hover_text(app, line, column, word)`: the variable named
+`word` in the last result of the section the pointer is in, on the branch
+in front, written as the Section pane writes it, plus "from the last run of
+sec-N" and its standing; "" (no tip) for anything else. `qtview_inline`
+hovers three words.
+
 #### Documentation comments as prose (gBASIC §0.38 B)
 
 Stage 2's second half. A run of `''` comment lines is Markdown, shown as a

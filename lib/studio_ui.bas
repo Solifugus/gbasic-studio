@@ -9169,6 +9169,53 @@ library studio_ui
     ' The results pane's body: the history for the section AT THE CURSOR, judged
     ' against the sections as they are now — so a result recorded before an edit
     ' is marked as describing text that has since changed.
+    ' HOVER (gBASIC 8b618550, Matthew 2026-12-06: rest the pointer on a
+    ' variable and see its value from the last run). The tip for `word` at
+    ' (line, column), 1-based as the caret: the variable of that name in the
+    ' last result of the SECTION the pointer is in, on the branch in front,
+    ' written as the Section pane writes it (its line and up to
+    ' `view_rows` rows), with the run's standing when it is not current. ""
+    ' when there is nothing to say -- not a word, no section, no run, or no
+    ' such variable in that run's capture -- and then no tip is shown.
+    function hover_text(app, line, column, word)
+        if not is_string(word) then
+            return ""
+        end if
+        if not is_record(match(word, "^[A-Za-z_][A-Za-z0-9_]*$")) then
+            return ""
+        end if
+        v = studio_ui.view_for(app)
+        if v.store = nothing then
+            return ""
+        end if
+        app = v.app
+        doc = studio_docs.active_doc(app.dm)
+        sid = studio_ui.section_for(v.st, doc.content, line, column)
+        if sid = "" then
+            return ""
+        end if
+        ab = studio_ui.active_branch(app)
+        app = ab.app
+        r = studio_results.latest_in(v.store, sid, ab.id)
+        if r = nothing then
+            return ""
+        end if
+        for each x in studio_results.vars_of(app.paths.home, v.store, r)
+            if x.name = word then
+                vl = studio_results.var_line(x)
+                lines = [ mid(vl, 2, len(vl) - 2) ]
+                for each pl in studio_results.preview_lines(x)
+                    lines = append(lines, trim(pl))
+                end for
+                bs = studio_ui.branch_sections(app)
+                note = studio_results._standing_note(studio_results.standing_of(r, bs.st))
+                lines = append(lines, "from the last run of " + sid + note)
+                return join(lines, chr(10))
+            end if
+        end for
+        return ""
+    end function
+
     function results_body(app)
         v = studio_ui.view_for(app)
         if v.store = nothing then

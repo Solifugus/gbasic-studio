@@ -3,6 +3,17 @@ before any run: (no blocks)
 while sec-2 runs: res-sec-2@9 text output
 after running all four: res-sec-2@9 text output, res-sec-2-rows@9 table output, res-sec-4@15 text error
   the text is untouched: true, unsaved: false
+hovering
+  on rows at 8:2:
+    rows array[2]
+    id | name
+    1 | a
+    2 | b
+    from the last run of sec-2
+  on twice at 5:25:
+    (no tip)
+  on y at 15:1:
+    (no tip)
 the collapse control
   pressed once: block-collapsed -> res-sec-2@9 text output collapsed, res-sec-2-rows@9 table output, res-sec-4@15 text error
   a click on the body changes nothing: res-sec-2@9 text output collapsed, res-sec-2-rows@9 table output, res-sec-4@15 text error

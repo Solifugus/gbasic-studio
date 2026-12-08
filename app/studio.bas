@@ -545,6 +545,22 @@ function on_qt_editor_gutter()
     return qt_took(r)
 end function
 
+' THE POINTER RESTS ON A WORD in an editor: its value from the last run, as a
+' tip there (`studio_ui.hover_text`). Only the active document's editor is
+' asked about, since the panes and the results follow it.
+function on_qt_editor_hover()
+    ev = ui.event()
+    doc = studio_docs.active_doc(G.app.dm)
+    if doc = nothing then
+        return nothing
+    end if
+    text = studio_ui.hover_text(G.app, ev.line, ev.column, ev.word)
+    if text != "" then
+        z = ui.tip(G.win, studio_shell_qt.part_editor(doc.id), text)
+    end if
+    return nothing
+end function
+
 function on_qt_editor_block()
     if G.redrawing then
         return nothing
@@ -4924,6 +4940,8 @@ program main(args)
                                     { event: "changed", handler: on_qt_editor_changed } ]
     if G.app.qt_blocks_ok then
         G.app["qt_editor_handlers"] = append(G.app.qt_editor_handlers, { event: "block", handler: on_qt_editor_block })
+        ' Hovering is the notebook group's too (gBASIC 8b618550).
+        G.app["qt_editor_handlers"] = append(G.app.qt_editor_handlers, { event: "hover", handler: on_qt_editor_hover })
     end if
     win = qt_wire(studio_view_qt.with_editor_handlers(G.app, studio_shell_qt.window_for(G.app)))
     ' REFUSED BEFORE OPENED, always. `qt.open` validates too, but a validator
@@ -6683,6 +6701,18 @@ program main(args)
         end for
         print "after running all four: " + qt_inline_report(win, ed)
         print "  the text is untouched: " + string(ui.read(win, ed, "text") = text0) + ", unsaved: " + string(studio_docs.is_dirty(studio_docs.active_doc(G.app.dm)))
+        ' HOVERING (gBASIC 8b618550): the pointer rested on a word, and the
+        ' tip shown -- a variable's value from its section's last run, none
+        ' for a function's name, none where the run failed before any capture.
+        print "hovering"
+        for each h in [{ line: 8, column: 2, what: "rows" }, { line: 5, column: 25, what: "twice" }, { line: 15, column: 1, what: "y" }]
+            tip = ui.hover(win, ed, h.line, h.column)
+            if tip = "" then
+                tip = "(no tip)"
+            end if
+            print "  on " + h.what + " at " + string(h.line) + ":" + string(h.column) + ":"
+            print qt_indent(qt_indent(tip))
+        end for
         print "the collapse control"
         z = ui.block_press(win, ed, "res-sec-2", "collapse")
         print "  pressed once: " + G.last_action + " -> " + qt_inline_report(win, ed)
