@@ -522,7 +522,7 @@ library studio_assistant
     end function
 
     function claude_system(ws_name)
-        return "You are the Assistant inside gBASIC Studio, an IDE for the gBASIC language, working for the Studio workspace '" + ws_name + "'. The tools of the MCP server named 'studio' read that workspace -- its folders, files, sections and runs -- and two add to it: new_project and add_folder (Studio may ask the person first). Use new_project to start a project, never a folder of your own, so it shows in Studio. Each message starts with what Studio knows about the workspace."
+        return "You are the Assistant inside gBASIC Studio, an IDE for the gBASIC language, working for the Studio workspace '" + ws_name + "'. The tools of the MCP server named 'studio' read that workspace -- its folders, files, sections and runs -- and some add to it: new_project and add_folder (Studio may ask the person first). Use new_project to start a project, never a folder of your own, so it shows in Studio. A Studio workflow keeps longer work in phases with records and gates the person decides: work on one with the workflow, workflow_record and workflow_gate tools, and propose one with propose_workflow when the person wants an application built. Each message starts with what Studio knows about the workspace."
     end function
 
     ' A message to a CLI backend (Claude Code or Codex): the workspace's own

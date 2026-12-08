@@ -2358,6 +2358,9 @@ function qt_ai_call(s, c)
     if c.name = "show_code" then
         return qt_ai_show(s, c)
     end if
+    if studio_mcp.is_workflow_tool(c.name) then
+        return qt_ai_workflow(s, c)
+    end if
     a = studio.switch_workspace(G.app, s.ws_id)
     if c.name = "workspace" then
         v = qt_ai_workspace_info(a, s)
@@ -2484,12 +2487,38 @@ function qt_ai_do(s, c)
         if c.name = "new_project" then
             kind = "project_created"
         end if
+        if c.name = "propose_workflow" then
+            kind = "agent_action"
+        end if
         qt_note(kind, r.detail, "an AI session")
         G.last_action = r.action
         G.last_detail = r.detail
         z = qt_redraw()
     end if
     return studio_mcp.call_reply(c.id, [studio_mcp.text_block(r.text)], false)
+end function
+
+' A WORKFLOW TOOL from an AI session, on its own workspace's workflows.
+' Only the workflow store is taken back from the answer: the rest of the
+' copy is the session's workspace in front, which the window must not
+' adopt. A gate asked for is said in the status line -- it waits on the
+' person -- and the tab redraws if it shows that workspace.
+function qt_ai_workflow(s, c)
+    a = G.app
+    if a.model.workspace.id != s.ws_id then
+        a = studio.switch_workspace(G.app, s.ws_id)
+    end if
+    r = studio_ui.agent_workflow(a, c.name, default(c.args, {}))
+    G.app["workflows"] = r.app["workflows"]
+    if c.name != "workflow" and r.ok then
+        if c.name = "workflow_gate" then
+            G.last_action = "ai-workflow-gate"
+            G.last_detail = s.ws_name
+            qt_note("agent_action", "workflow_gate", s.ws_name)
+        end if
+        z = qt_redraw()
+    end if
+    return studio_mcp.call_reply(c.id, [studio_mcp.text_block(r.text)], not r.ok)
 end function
 
 ' SHOW_CODE from an AI session: the file opened in ITS workspace with the
@@ -3986,6 +4015,63 @@ end function
 ' NEW WORKSPACE asks for its name (Matthew, 2026-12-07: "I am not sure how
 ' to create a workspace" -- it took the header field's text, which nothing
 ' said). Cancel makes nothing.
+' ---- the Workflow tab -----------------------------------------------------
+
+' NEW WORKFLOW asks for its name, as New Workspace does; Cancel makes none.
+function on_qt_new_workflow()
+    name = ui.ask(G.win, "A name for the new Application Development workflow:", "")
+    if is_unknown(name) then
+        G.last_action = "workflow-cancelled"
+        G.last_detail = ""
+        return qt_redraw()
+    end if
+    return qt_took(studio_ui.new_workflow(G.app, name))
+end function
+
+function on_qt_open_workflow()
+    return qt_took(studio_ui.open_workflow(G.app))
+end function
+
+function on_qt_close_workflow()
+    return qt_took(studio_ui.close_workflow(G.app))
+end function
+
+function on_qt_wf_pick()
+    if G.redrawing then
+        return nothing
+    end if
+    at = ui.read(G.win, "wf_pick", "index")
+    if is_unknown(at) then
+        return nothing
+    end if
+    return qt_took(studio_ui.workflow_pick(G.app, at))
+end function
+
+' CONTINUE: the phase goes to the Assistant as a message, so its listener
+' must be up for the agent's Studio tools first.
+function on_qt_wf_continue()
+    z = qt_ai_own_listen()
+    return qt_took(studio_ui.workflow_continue(G.app))
+end function
+
+function on_qt_wf_approve()
+    return qt_wf_decide(true)
+end function
+
+function on_qt_wf_back()
+    return qt_wf_decide(false)
+end function
+
+' The decision, with what is in the reason box; the box empties only when
+' the decision was taken.
+function qt_wf_decide(approve)
+    r = studio_ui.workflow_decide(G.app, approve, ui.read(G.win, "wf_comment", "text"))
+    if r.action != "workflow-refused" then
+        z = ui.write(G.win, "wf_comment", "")
+    end if
+    return qt_took(r)
+end function
+
 function on_qt_new_workspace()
     name = ui.ask(G.win, "A name for the new workspace:", studio_ui.next_workspace_name(G.app))
     if is_unknown(name) then
@@ -4413,6 +4499,9 @@ function qt_wire(win)
     win = qt_on(win, qt_item("backend-claude"), "pressed", on_qt_backend_claude)
     win = qt_on(win, qt_item("backend-codex"), "pressed", on_qt_backend_codex)
     win = qt_on(win, qt_item("close-assistant"), "pressed", on_qt_close_assistant)
+    win = qt_on(win, qt_item("new-workflow"), "pressed", on_qt_new_workflow)
+    win = qt_on(win, qt_item("open-workflow"), "pressed", on_qt_open_workflow)
+    win = qt_on(win, qt_item("close-workflow"), "pressed", on_qt_close_workflow)
     win = qt_on(win, qt_item("attach-active"), "pressed", on_qt_attach_active)
     win = qt_on(win, qt_item("attach-pick"), "pressed", on_qt_attach_pick)
     win = qt_on(win, qt_item("attach-result"), "pressed", on_qt_attach_result)
@@ -4756,6 +4845,11 @@ program main(args)
                                        { target: "asst_clear", event: "pressed", handler: on_qt_asst_clear },
                                        { target: "asst_stop", event: "pressed", handler: on_qt_asst_stop },
                                        { target: "asst_log", event: "link", handler: on_qt_asst_link } ]
+    ' The Workflow page's, likewise.
+    G.app["qt_workflow_handlers"] = [ { target: "wf_pick", event: "changed", handler: on_qt_wf_pick },
+                                      { target: "wf_continue", event: "pressed", handler: on_qt_wf_continue },
+                                      { target: "wf_approve", event: "pressed", handler: on_qt_wf_approve },
+                                      { target: "wf_back", event: "pressed", handler: on_qt_wf_back } ]
     G.app["qt_editor_handlers"] = [ { event: "wheel", handler: on_qt_editor_wheel },
                                     { event: "gutter", handler: on_qt_editor_gutter },
                                     { event: "changed", handler: on_qt_editor_changed } ]
@@ -5655,6 +5749,84 @@ program main(args)
         tc = ui.read(win, studio_shell_qt.part_editor(studio_docs.active_doc(G.app.dm).id), "colors")
         tp = tc.fg + " on " + tc.base
         print "  in Dark, main.bas is " + mp + "; notes.txt the same: " + string(mp = tp)
+        return nothing
+    end if
+
+    if mode = "workflow" then
+        ' THE WORKFLOW TAB in a real window (docs/workflow_engine.md): Workflow >
+        ' New Workflow… with its name box answered, the agent's records and gate
+        ' (through the same studio_ui calls the bridge makes), Needs You
+        ' answered with the tab's own buttons -- sent back with a reason, then
+        ' approved -- Continue handing the phase to the Assistant, a second
+        ' workflow chosen in the picker, and the tab closed.
+        a = studio_ui.adopt_folder(G.app, args[2])
+        G.app = a.app
+        z = qt_redraw()
+        tabs = studio_shell_qt.part_tabs()
+        answering = timer.every(0.05)
+        watch(timer.ticks)
+            while count(timer.ticks) > 0
+                ev = take_first(timer.ticks)
+                z = qt_answer_dialog()
+            end while
+        end watch
+        print "-- Workflow > New Workflow…, the name box answered --"
+        G.answer = "Guess the Animal"
+        G.dialog_seen = nothing
+        z = ui.invoke(win, qt_item("new-workflow"), "press")
+        x = timer.stop(answering)
+        print "  the box: " + default(G.dialog_seen["kind"], "?") + " -- " + default(G.dialog_seen["text"], "")
+        print "  " + G.last_action + " -- " + studio_ui.action_notice(G.last_action, G.last_detail)
+        print "  pages: " + string(ui.tabs(win, tabs)) + ", in front: " + string(ui.read(win, tabs, "index"))
+        print qt_bar(qt_tail(ui.read(win, "wf_text", "text"), 4))
+        print "  Needs You shown: " + string(ui.read(win, "wf_approve", "visible")) + ", Continue shown: " + string(ui.read(win, "wf_continue", "visible"))
+        print "-- the agent's records and gate request --"
+        for each rec in [{ kind: "problem", text: "A game that learns animals" },
+                         { kind: "objective", text: "A console game that guesses, learns and remembers" }]
+            w = studio_ui.agent_workflow(G.app, "workflow_record", rec)
+            G.app = w.app
+        end for
+        w = studio_ui.agent_workflow(G.app, "workflow_gate", { summary: "The problem and the scarecrow's objective." })
+        G.app = w.app
+        z = qt_redraw()
+        print "  Needs You: " + ui.read(win, "wf_needs_head", "text") + " -- " + ui.read(win, "wf_summary", "text")
+        print "  shown: approve " + string(ui.read(win, "wf_approve", "visible")) + ", send back " + string(ui.read(win, "wf_back", "visible")) + ", Continue " + string(ui.read(win, "wf_continue", "visible"))
+        print "-- Send Back with no reason, then with one --"
+        z = ui.invoke(win, "wf_back", "press")
+        print "  " + G.last_action + " -- " + studio_ui.action_notice(G.last_action, G.last_detail)
+        z = ui.write(win, "wf_comment", "Name who it is for.")
+        z = ui.invoke(win, "wf_back", "press")
+        print "  " + G.last_action + ", the reason box: [" + ui.read(win, "wf_comment", "text") + "], Needs You shown: " + string(ui.read(win, "wf_approve", "visible"))
+        print "  the tab says it: " + string(find(ui.read(win, "wf_text", "text"), "**Sent back:** Name who it is for.") != nothing)
+        print "-- asked again, and Approved --"
+        w = studio_ui.agent_workflow(G.app, "workflow_gate", { summary: "Named." })
+        G.app = w.app
+        z = qt_redraw()
+        z = ui.invoke(win, "wf_approve", "press")
+        print "  " + G.last_action + " -- " + studio_ui.action_notice(G.last_action, G.last_detail)
+        print "  now: " + string(find(ui.read(win, "wf_text", "text"), "**Scarecrow**") != nothing)
+        print "-- Continue with the Assistant --"
+        z = ui.invoke(win, "wf_continue", "press")
+        print "  " + G.last_action + " -- " + studio_ui.action_notice(G.last_action, G.last_detail)
+        print "  in front: page " + string(ui.read(win, tabs, "index")) + " of " + string(ui.tabs(win, tabs))
+        print "  the Assistant was given the phase: " + string(find(ui.read(win, "asst_log", "text"), "[Studio workflow wf-1: Guess the Animal") != nothing)
+        z = ui.invoke(win, "asst_stop", "press")
+        deadline = monotonic() + 20
+        while count(studio_assistant.pending(G.app, "")) > 0 and monotonic() < deadline
+            z = qt_assistant_tick()
+            sleep(0.05)
+        end while
+        print "-- a second workflow, chosen in the picker --"
+        pr = studio_ui.agent_act(G.app, "propose_workflow", { title: "Weather Logger" }, G.app.paths.home)
+        G.app = pr.app
+        z = ui.invoke(win, qt_item("open-workflow"), "press")
+        print "  picker shown: " + string(ui.read(win, "wf_pick", "visible")) + ", on: " + ui.read(win, "wf_pick")
+        z = ui.write(win, "wf_pick", "Weather Logger")
+        print "  " + G.last_action + " -- the tab: " + qt_first_line(win, "wf_text")
+        print "-- Close Workflow Tab --"
+        z = ui.invoke(win, qt_item("close-workflow"), "press")
+        print "  " + G.last_action + ", pages: " + string(ui.tabs(win, tabs))
+        z = qt_ai_stop()
         return nothing
     end if
 

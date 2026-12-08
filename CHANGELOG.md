@@ -27,6 +27,12 @@ The release is cut when that gBASIC is published.
   nothing else. The Assistant tab's own Claude Code or Codex always has
   Studio's tools; Settings > Let AI Sessions Connect is about other AI
   sessions, such as Claude Code in a terminal.
+- Workflows, a first slice: Workflow > New Workflow… starts an
+  Application Development workflow -- Discovery, a Scarecrow (a rough
+  working prototype), Evaluation. Continue hands each phase to the
+  Assistant, which keeps the workflow's records through Studio's tools and
+  asks for each gate; you approve or send it back, with a reason, in the
+  Workflow tab.
 - Claude Code's own commands work from the Assistant tab: `/compact`,
   `/clear`, `/context`, `/usage`, `/model sonnet`, and your own commands
   are sent exactly as typed. A model chosen with `/model` stays chosen for

@@ -1,0 +1,127 @@
+== the pack, read as data ==
+appdev: true, Application Development 0.1.0: Discovery, Scarecrow, Evaluation
+no such pack: no pack nope (missing)
+a gate naming an undeclared kind: phase p's gate names an undeclared kind: nope
+== New Workflow ==
+-> Show Workflow, none yet: no-workflow
+-> New Workflow with no name: workflow-refused a workflow needs a name
+-> New Workflow: workflow-created Guess the Animal
+-> the same name again: workflow-refused this workspace already has a workflow called Guess the Animal
+the tab: open true, in front true
+# Guess the Animal
+
+*Application Development*
+
+**Discovery**  →  Scarecrow  →  Evaluation
+
+## Discovery
+
+Understand the problem and what the application must live alongside, well enough to say what the scarecrow should show.
+
+**Gate:** Is the problem understood well enough to build a scarecrow?
+
+Still needed: a problem statement; a scarecrow objective.
+
+== the agent works Discovery ==
+workflow tool: ok true, carries the phase's guidance: true
+gate asked too soon: the gate is not met yet; still missing: a problem statement; a scarecrow objective
+  added r-1 problem
+  added r-2 stakeholder
+  added r-3 question
+  refused: no record kind colour; this pack's are problem, objective, stakeholder, assumption, question, finding, artifact, check, feedback, requirement, backlog, decision, risk
+  refused: a status for assumption records is one of open, confirmed, wrong, not certain
+  added r-4 objective
+  r-3 answered: true
+  no such record: no record r-99 in Guess the Animal
+gate: ok true
+asked again: the gate is already waiting for the person
+the tab: waiting true, needs 1, summary: The problem and a scarecrow objective are written down; one question answered.
+-> Continue while the gate waits: workflow-refused the gate is waiting for your decision first
+== the person decides ==
+-> Send Back with no reason: workflow-refused say why it goes back, so the work can follow it
+-> Send Back: workflow-sent-back Guess the Animal
+the next message carries the reason: true
+-> Approve: workflow-approved Guess the Animal -- now Scarecrow
+== Scarecrow, then Evaluation ==
+gate with only a failing check: the gate is not met yet; still missing: at least one passing smoke check
+-> Approve: workflow-approved Guess the Animal -- now Evaluation
+gate with a question open: the gate is not met yet; still missing: no open questions (1 now)
+-> Approve: workflow-done Guess the Animal
+-> Continue a finished workflow: workflow-refused Guess the Animal is complete
+# Guess the Animal
+
+*Application Development* -- complete
+
+Discovery ✓  →  Scarecrow ✓  →  Evaluation ✓
+
+### Problem statements
+
+- `r-1` People like a game that learns; the old BASIC one is lost. -- *proposed*
+
+### Scarecrow objectives
+
+- `r-4` A console game: guess, learn a new animal, remember it. -- *proposed*
+
+### Stakeholders
+
+- `r-2` Matthew, and anyone who likes the 1970s classic -- *proposed*
+
+### Assumptions
+
+- `r-9` yes/no questions only -- *open*
+
+### Questions
+
+- `r-3` Should what it learns be kept between runs? -- *answered*  
+  Yes, in a file beside the program.
+- `r-14` Mixed case or capitals? -- *answered*
+
+### Artifacts
+
+- `r-7` animals/main.bas -- *working*  
+  gbasic main.bas
+
+### Checks
+
+- `r-8` teach a dog, then guess it -- *passed*
+
+### Feedback
+
+- `r-11` wants a LIST command -- *open*
+
+### Requirements
+
+- `r-12` LIST shows what it knows -- *proposed*
+
+### Backlog
+
+- `r-13` LIST command -- *proposed*
+
+### Decisions
+
+- `r-5` Discovery sent back: Name the people it is for more exactly. -- *made*  
+  The problem and a scarecrow objective are written down; one question answered.
+- `r-6` Discovery gate approved -- *made*  
+  Stakeholders named.
+- `r-10` Scarecrow gate approved: Plays well. -- *made*  
+  Runs; teach it a dog and it guesses the dog next time.
+- `r-15` Evaluation gate approved -- *made*  
+  Requirements and a first backlog.
+
+== kept across a relaunch ==
+-> Show Workflow: workflow-opened ws
+shown: Guess the Animal, done true
+its log, 23 entries, the last: Evaluation gate approved; this pack's last phase is complete
+== an agent's proposal, and two in progress ==
+proposed: ai-workflow-created -- {"created":"wf-2","title":"Weather Logger","workspace":"ws","next":"call workflow to read its first phase, and begin"}
+  the ask says: An AI session in workspace "ws" proposes an Application Development workflow, "Another": x. It would start in Discovery, and every gate waits for you.
+  the one in progress is found without its id: true
+  with two: this workspace has several workflows in progress; name one: wf-2 (Weather Logger), wf-3 (Budget Tool). Workflows here: wf-1 (Guess the Animal, done), wf-2 (Weather Logger, active), wf-3 (Budget Tool, active)
+-> pick the second: workflow-shown Weather Logger
+== the notebook's pages: documents, Assistant, Workflow ==
+after Open Assistant: assistant at 1
+-> page 2: workflow-front
+  front: workflow
+-> page 0: select doc-1
+  front: doc; the tabs stay open: true
+-> Close Workflow Tab: workflow-closed

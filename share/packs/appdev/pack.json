@@ -1,0 +1,70 @@
+{
+  "schema_version": 1,
+  "id": "appdev",
+  "name": "Application Development",
+  "version": "0.1.0",
+  "publisher": "gBASIC Studio",
+  "engine": 1,
+  "description": "From a rough idea to a running application: discover the problem, build a scarecrow -- a rough working prototype built for learning -- and evaluate it with the people it is for. This first version of the pack has the first three phases; development, release and maintenance come later.",
+  "record_kinds": {
+    "problem":     { "label": "Problem statement", "plural": "Problem statements", "statuses": ["proposed", "confirmed"] },
+    "objective":   { "label": "Scarecrow objective", "plural": "Scarecrow objectives", "statuses": ["proposed", "confirmed"] },
+    "stakeholder": { "label": "Stakeholder", "plural": "Stakeholders", "statuses": ["proposed", "confirmed"] },
+    "assumption":  { "label": "Assumption", "plural": "Assumptions", "statuses": ["open", "confirmed", "wrong"] },
+    "question":    { "label": "Question", "plural": "Questions", "statuses": ["open", "answered", "dropped"] },
+    "finding":     { "label": "Finding", "plural": "Findings", "statuses": ["proposed", "confirmed"] },
+    "artifact":    { "label": "Artifact", "plural": "Artifacts", "statuses": ["working", "ready"] },
+    "check":       { "label": "Check", "plural": "Checks", "statuses": ["passed", "failed", "not run"] },
+    "feedback":    { "label": "Feedback", "plural": "Feedback", "statuses": ["open", "kept", "dropped"] },
+    "requirement": { "label": "Requirement", "plural": "Requirements", "statuses": ["proposed", "approved", "rejected"] },
+    "backlog":     { "label": "Backlog item", "plural": "Backlog", "statuses": ["proposed", "ready", "dropped"] },
+    "decision":    { "label": "Decision", "plural": "Decisions", "statuses": ["made"] },
+    "risk":        { "label": "Risk", "plural": "Risks", "statuses": ["open", "accepted", "resolved"] }
+  },
+  "phases": [
+    {
+      "id": "discovery",
+      "name": "Discovery",
+      "objective": "Understand the problem and what the application must live alongside, well enough to say what the scarecrow should show.",
+      "guidance": "Work from conversation and from what is in the workspace. Find who it is for, what they need, how they work now, constraints, existing systems and known risks. Record each as you learn it: the problem statement, stakeholders, findings, assumptions, open questions. Something you inferred stays 'proposed' until the person confirms it. Ask the person what only they can answer, a few questions at a time, rather than guessing at what changes scope. End with a proposed scarecrow objective: the smallest thing worth building to learn from. Do not build anything yet.",
+      "authority": "Collaborative: gather and organise on your own; the person confirms the framing.",
+      "gate": {
+        "question": "Is the problem understood well enough to build a scarecrow?",
+        "requires": [
+          { "kind": "problem", "min": 1, "why": "a problem statement" },
+          { "kind": "objective", "min": 1, "why": "a scarecrow objective" }
+        ]
+      }
+    },
+    {
+      "id": "scarecrow",
+      "name": "Scarecrow",
+      "objective": "Build a rough working prototype, end to end, that makes the idea concrete and exposes false assumptions -- not production quality.",
+      "guidance": "Build the smallest coherent thing a person can try: the essential path, representative data, enough interface to show behaviour. Stubs, simple storage and synthetic data are fine when recorded as assumptions. Do not stop to ask about every unknown: record an assumption and go on. Loop: plan, build, run, read the failures, repair, until it runs and passes its smoke checks. Record the prototype as an artifact (where it is and how to run it), each smoke check with its result, and every assumption and known limitation. Then ask for the gate with a short review summary: what to try, what it assumes, what it does not do.",
+      "authority": "Delegated within the workspace and outside production. Messages to other people, purchases, production access and destructive actions are not part of this phase.",
+      "gate": {
+        "question": "Is the scarecrow ready for people to try?",
+        "requires": [
+          { "kind": "artifact", "min": 1, "why": "the prototype, recorded as an artifact" },
+          { "kind": "check", "min": 1, "status": "passed", "why": "at least one passing smoke check" },
+          { "kind": "assumption", "min": 1, "why": "the assumptions it was built on" }
+        ]
+      }
+    },
+    {
+      "id": "evaluation",
+      "name": "Evaluation",
+      "objective": "Learn from people using the scarecrow: what to keep, change, drop or explore, turned into requirements and a first backlog.",
+      "guidance": "Help the person try the scarecrow and record their reactions as feedback. Keep requests apart from approved requirements. Mark each assumption confirmed or wrong as you learn. Name conflicts, dependencies and open decisions. Draft requirements with acceptance criteria and a prioritised backlog, as proposals: the person decides the product's direction. If the idea itself turned out wrong, say so -- going back to Scarecrow is a valid outcome.",
+      "authority": "The person decides. Facilitate, draft and trace; never settle direction quietly.",
+      "gate": {
+        "question": "Are the direction, requirements and first backlog approved?",
+        "requires": [
+          { "kind": "requirement", "min": 1, "why": "at least one requirement" },
+          { "kind": "backlog", "min": 1, "why": "a first backlog item" },
+          { "kind": "question", "max": 0, "status": "open", "why": "no open questions" }
+        ]
+      }
+    }
+  ]
+}

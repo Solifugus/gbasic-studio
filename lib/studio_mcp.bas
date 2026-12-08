@@ -393,7 +393,43 @@ library studio_mcp
                    description: "Add an existing folder to THIS session's workspace in gBASIC Studio, beside its other folders. Unless the person has Settings > Let AI Change the Workspace on, Studio asks them first and this call waits for their answer.",
                    schema: { type: "object",
                              properties: { path: { type: "string", description: "The folder, absolute or starting with ~/." } },
-                             required: ["path"] } } ]
+                             required: ["path"] } },
+                 { name: "propose_workflow", tier: "local",
+                   description: "Propose an Application Development workflow in THIS session's workspace, when the conversation is about building a new or substantially changed application: Studio then keeps its phases (Discovery, Scarecrow, Evaluation), its records and its gates, and the person decides each gate. Unless the person has Settings > Let AI Change the Workspace on, Studio asks them first and this call waits for their answer.",
+                   schema: { type: "object",
+                             properties: { title: { type: "string", description: "A short name for the application or the work." },
+                                           objective: { type: "string", description: "The idea, in a sentence or two, as you understand it." } },
+                             required: ["title"] } } ]
+    end function
+
+    ' THE WORKFLOW'S RECORDS AND GATES (docs/workflow_engine.md): they change
+    ' Studio's record of the work, never a file, so they are allowed whenever
+    ' the session may connect, as show_code is. A gate is DECIDED by the
+    ' person; asking for one only puts it in front of them.
+    function _workflow_tools()
+        wf = { type: "string", description: "The workflow's id (wf-N). Leave it out when the workspace has one workflow in progress." }
+        return [ { name: "workflow", tier: "read",
+                   description: "Read a Studio workflow in THIS session's workspace: its phase, the phase's objective and how to work in it, its gate and what the gate still needs, what the person sent back, and every record so far. Read it before working on a workflow, and again after the person decides a gate.",
+                   schema: { type: "object", properties: { workflow: wf }, required: [] } },
+                 { name: "workflow_record", tier: "read",
+                   description: "Add a record to a Studio workflow, or change one (give its id): a problem statement, stakeholder, finding, assumption, question, artifact, check, feedback, requirement, backlog item or risk -- the kinds the workflow names. The records are what lasts across conversations, so keep them current as you work. Something you inferred stays 'proposed' until the person confirms it.",
+                   schema: { type: "object",
+                             properties: { workflow: wf,
+                                           id: { type: "string", description: "A record's id (r-N), to change it. Leave it out to add one." },
+                                           kind: { type: "string", description: "The record's kind, e.g. problem, assumption, question, artifact, check, requirement, backlog." },
+                                           text: { type: "string", description: "The record itself, in a sentence or two." },
+                                           detail: { type: "string", description: "More: how to run an artifact, a check's command and output, the evidence." },
+                                           status: { type: "string", description: "One of the kind's statuses, e.g. proposed/confirmed, open/answered, passed/failed." } },
+                             required: [] } },
+                 { name: "workflow_gate", tier: "read",
+                   description: "Ask the person to decide the current phase's gate in a Studio workflow, with a short summary of what to look at. Studio checks the gate's requirements first and says what is missing. Then it waits for the person: stop, and continue only after they decide.",
+                   schema: { type: "object",
+                             properties: { workflow: wf, summary: { type: "string", description: "For the person: what was done, what to try or check, what it assumes." } },
+                             required: ["summary"] } } ]
+    end function
+
+    function is_workflow_tool(name)
+        return name = "workflow" or name = "workflow_record" or name = "workflow_gate"
     end function
 
     ' SHOWING, which changes nothing on disk -- allowed whenever the session
@@ -409,12 +445,15 @@ library studio_mcp
     end function
 
     function is_change_tool(name)
-        return name = "new_project" or name = "add_folder"
+        return name = "new_project" or name = "add_folder" or name = "propose_workflow"
     end function
 
     function bridge_tools()
         out = [studio_mcp._workspace_tool(), studio_mcp._show_tool()]
         for each t in studio_mcp._change_tools()
+            out = append(out, t)
+        end for
+        for each t in studio_mcp._workflow_tools()
             out = append(out, t)
         end for
         for each t in studio_tools.registry()
@@ -435,7 +474,7 @@ library studio_mcp
     end function
 
     function bridge_instructions(ws_name)
-        return "gBASIC Studio, the IDE the person has open, through its bridge. This session is bound to the workspace '" + ws_name + "' (call workspace for what is in it): every tool answers about that workspace, whichever one is on the person's screen. The tools READ files, sections, runs and their results, except two that ADD to this workspace -- new_project and add_folder -- and unless the person has Settings > Let AI Change the Workspace on, Studio asks them in its window first and the call waits for the answer; if they say no, do not do it another way. When you start a project for the person, use new_project rather than making its folder yourself, so it shows in Studio. To point the person at code, call show_code, or write file:line (or file:line-line) in your reply, which they can click."
+        return "gBASIC Studio, the IDE the person has open, through its bridge. This session is bound to the workspace '" + ws_name + "' (call workspace for what is in it): every tool answers about that workspace, whichever one is on the person's screen. The tools READ files, sections, runs and their results, except two that ADD to this workspace -- new_project and add_folder -- and unless the person has Settings > Let AI Change the Workspace on, Studio asks them in its window first and the call waits for the answer; if they say no, do not do it another way. When you start a project for the person, use new_project rather than making its folder yourself, so it shows in Studio. To point the person at code, call show_code, or write file:line (or file:line-line) in your reply, which they can click. Studio WORKFLOWS keep longer work in phases with records and gates the person decides: when asked to work on one, read it with workflow, keep its records with workflow_record, and ask for its gate with workflow_gate; propose_workflow starts one when the conversation is about building an application."
     end function
 
     ' One request line from a bridged client, decided: initialize and

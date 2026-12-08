@@ -1521,6 +1521,11 @@ function _editors(app)
     if studio_ui.assistant_open(app) then
         pages = append(pages, studio_shell_qt._assistant_page())
     end if
+    ' THE WORKFLOW, after the Assistant: one of the workspace's workflow
+    ' instances, chosen in its picker, written by the renderer.
+    if studio_ui.workflow_open(app) then
+        pages = append(pages, studio_shell_qt._workflow_page())
+    end if
     if count(pages) = 0 then
         pages = append(pages, captioned_named("tab", "(no document)", "page_welcome", [
             box("column", { margin: 12, spacing: 6 }, [
@@ -1533,6 +1538,34 @@ end function
 
 function part_assistant_page()
     return "page_assistant"
+end function
+
+function part_workflow_page()
+    return "page_workflow"
+end function
+
+' A workflow: which one (the picker), the workflow itself as Markdown --
+' phases, the gate, the records -- and NEEDS YOU when its gate waits: the
+' summary the worker wrote, a box for your reason, and the two decisions.
+' Continue hands the phase to the Assistant.
+function _workflow_page()
+    u = studio_style.unit()
+    return captioned_named("tab", "Workflow", studio_shell_qt.part_workflow_page(), [
+        box("column", { margin: u, spacing: u }, [
+            box("row", { margin: 0, spacing: u }, [
+                part("choice", "wf_pick", { tip: "This workspace's workflows" }),
+                bare("stretch"),
+                part("button", "wf_continue", { label: "Continue with the Assistant",
+                     tip: "Hand this phase to the Assistant: it reads the workflow, does the phase's work, keeps the records, and asks for the gate when it is met." }) ]),
+            part("markdown", "wf_text", {}),
+            part("text", "wf_needs_head", { label: "", bold: true }),
+            part("text", "wf_summary", { label: "", wrap: true }),
+            part("memo", "wf_comment", { max_height: 80,
+                 tip: "Your reason, when you send it back (needed then); a note, when you approve (optional)." }),
+            box("row", { margin: 0, spacing: u }, [
+                bare("stretch"),
+                part("button", "wf_back", { label: "Send Back" }),
+                part("button", "wf_approve", { label: "Approve" }) ]) ]) ])
 end function
 
 ' The conversation above, what the next message carries (the attachments,

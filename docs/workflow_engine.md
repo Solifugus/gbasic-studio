@@ -1,6 +1,8 @@
 # Workflows in gBASIC Studio: the engine and its packs
 
-Status: design, not scheduled (after gBASIC 1.0 and Studio 0.1.0).
+Status: design; **a first slice is built** (2026-12-08, Matthew: "why not
+begin"): the Application Development pack's first three phases, as the
+test of the idea -- see CLAUDE.md, "Workflows: the first slice".
 Rewritten 2026-12-08 from Matthew's drafts of 2026-12-07/08, with his
 decisions of 2026-12-08. The packs:
 

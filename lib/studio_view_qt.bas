@@ -173,6 +173,45 @@ function render_assistant(win, app)
     return app
 end function
 
+' THE WORKFLOW TAB: the picker (its list only when the names change --
+' `ui.options` resets a choice and every write echoes back as `changed`,
+' which the handler ignores while redrawing), the workflow as Markdown, and
+' NEEDS YOU only while its gate waits. Written only where it differs.
+function render_workflow(win, app)
+    if not studio_ui.workflow_open(app) then
+        ' The page is rebuilt when it opens again, with an empty picker.
+        app["qt_wf_sig"] = ""
+        return app
+    end if
+    v = studio_ui.workflow_view(app)
+    app = v.app
+    sig = join(v.names, chr(10))
+    if default(app["qt_wf_sig"], "") != sig then
+        n = ui.options(win, "wf_pick", v.names)
+        app["qt_wf_sig"] = sig
+    end if
+    z = ui.set(win, "wf_pick", "visible", count(v.names) > 1)
+    if v.index >= 0 then
+        if ui.read(win, "wf_pick", "index") != v.index then
+            z = ui.write(win, "wf_pick", v.names[v.index])
+        end if
+    end if
+    if ui.read(win, "wf_text", "text") != v.text then
+        z = ui.write(win, "wf_text", v.text)
+    end if
+    head = ""
+    if v.waiting then
+        head = "Needs you: decide this gate"
+    end if
+    z = ui.set(win, "wf_needs_head", "text", head)
+    z = ui.set(win, "wf_summary", "text", v.summary)
+    for each p in ["wf_needs_head", "wf_summary", "wf_comment", "wf_back", "wf_approve"]
+        z = ui.set(win, p, "visible", v.waiting)
+    end for
+    z = ui.set(win, "wf_continue", "visible", count(v.names) > 0 and not v.waiting and not v.done)
+    return app
+end function
+
 ' The clock beside the busy bar, written only when its text changes --
 ' the poller asks every tick while a request is out, and the text moves
 ' once a second.
@@ -276,6 +315,7 @@ function render(win, app, notice)
 
     ' THE ASSISTANT TAB, when this workspace shows it.
     app = studio_view_qt.render_assistant(win, app)
+    app = studio_view_qt.render_workflow(win, app)
 
     ' A TEACHING CUE the agent left, drawn and consumed.
     app = studio_view_qt._cue(win, app)
@@ -592,18 +632,7 @@ function _whitespace(win, app, part)
 end function
 
 function _page_of(app)
-    rows = studio_ui.tab_rows(app)
-    if studio_ui.assistant_front(app) or (count(rows) = 0 and studio_ui.assistant_open(app)) then
-        return count(rows)
-    end if
-    i = 0
-    for each r in studio_ui.tab_rows(app)
-        if r.doc_id = app.dm.active then
-            return i
-        end if
-        i = i + 1
-    end for
-    return 0 - 1
+    return studio_ui.front_page(app).index
 end function
 
 ' The `tabs` container's items, out of a freshly built record -- which is
@@ -627,11 +656,20 @@ end function
 function editor_handlers(app, pages)
     hs = default(app["qt_editor_handlers"], [])
     ah = default(app["qt_assistant_handlers"], [])
+    wh = default(app["qt_workflow_handlers"], [])
     rows = studio_ui.tab_rows(app)
     out = []
     i = 0
     for each pg in pages
         name = default(pg["name"], "")
+        if name = studio_shell_qt.part_workflow_page() then
+            its = pg.items
+            for each h in wh
+                its = append(its, { kind: "handler", target: h.target,
+                                    event: h.event, handler: h.handler })
+            end for
+            pg.items = its
+        end if
         if name = studio_shell_qt.part_assistant_page() then
             ' THE ASSISTANT PAGE's buttons, for the same reason: the page
             ' exists only while its tab is open, and a handler is connected

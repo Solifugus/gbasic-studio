@@ -339,6 +339,10 @@ lib/studio_fixed.bas    a FIXED-WIDTH file's layout: guessed by a column
                         profile of samples across the file, read and
                         checked by it, corrected at a column. Toolkit-free;
                         proposed to gBASIC for `ari_discover` or the stdlib
+lib/studio_workflow.bas the workflow engine's first slice: a pack read as
+                        DATA (share/packs/<id>/pack.json), instances per
+                        workspace, records, gates checked by the pack and
+                        decided by the person. Toolkit-free
 lib/studio_paths.bas    a path from the OS in Studio's one inside form (`/`),
                         and "is this absolute" for drives and shares -- the
                         boundary on Windows. Toolkit-free
@@ -652,6 +656,51 @@ Project sets up (main.bas, README, git, a licence).
 - **Add Existing Project or Folder… and Remove Folder from Workspace are in
   the Workspace menu** (2026-12-08; Matthew looked for "add project"
   there), beside New Project….
+
+### Workflows: the first slice (2026-12-08, docs/workflow_engine.md)
+
+Matthew: "if the designs ... are ready then why not begin". The test the
+plan named: an Application Development workflow with Discovery, Scarecrow
+and Evaluation, worked by the Assistant, to compare with plain chat.
+
+- **The pack is data**: `share/packs/appdev/pack.json` -- record kinds
+  (each with its statuses and labels), phases (objective, guidance for the
+  worker, authority, a gate whose `requires` are counts of records of a
+  kind, optionally in a status, `min` or `max`). `studio_workflow.check_pack`
+  refuses a malformed one by name; `shipped()` is a closed list.
+- **The engine keeps the state**, `<home>/workflows/<key of ws id>.json`
+  (persist, written on every change): instances with their phase, state
+  (active / waiting / done), records `{ id r-N, kind, text, detail,
+  status, phase, by, rev }`, the waiting gate and a log. A gate asked for
+  is CHECKED against the pack (`unmet`, every missing thing named), then
+  WAITS; the person approves (next phase, or done after the last) or sends
+  it back -- a reason required, kept as `sent_back` and carried into the
+  next message. Every decision is a `decision` record.
+- **The Workflow tab**, after the Assistant's (`ws.workflow { open, front,
+  shown }`, absent until used, so no migration): a picker, the workflow as
+  Markdown (`studio_workflow.describe`), and Needs You -- the summary, a
+  reason box, Send Back and Approve -- only while a gate waits. Continue
+  sends `work_message` (phase, objective, guidance, authority, gate, what
+  was sent back, the tools) to the Assistant as an ordinary message. The
+  notebook's pages are documents, then Assistant, then Workflow:
+  `studio_ui.front_page` / `select_page`. Menu: Workflow > New Workflow…
+  (asks a name), Show Workflow, Close Workflow Tab.
+- **The agent's tools** (`studio_mcp._workflow_tools`): `workflow` (read,
+  with the work message while active), `workflow_record` (add, or change by
+  id), `workflow_gate`; allowed whenever a session may connect, as
+  show_code is -- they change Studio's records, never files. Answered on
+  the session's own workspace; only the workflow store is copied back into
+  the window (`qt_ai_workflow`). `propose_workflow` is a CHANGE tool: asked
+  in the window, as new_project is, unless Let AI Change the Workspace is on.
+  With several workflows in progress a call without an id is refused,
+  naming them. `studio_workflow.lookup`, not `find`: gBASIC has a `find`.
+- `ui_workflow` (headless: every gate, refusal, send-back, relaunch,
+  proposal, page), `qtview_workflow` (the tab's buttons, Continue to the
+  Assistant), `qtview_bridge` (the tools through a real client).
+- **Not yet:** the comparison with plain chat (Matthew's to run); a
+  Workflows heading in the Files pane; Needs You across workspaces;
+  translating a phase's authority into the CLI's allowed tools; pack logic
+  in a child process; the later phases and the other packs.
 
 ### The Assistant: a centre tab, one conversation per workspace (2026-12-06)
 

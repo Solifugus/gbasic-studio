@@ -256,6 +256,23 @@ program main(args)
   r = rpc(c3, 63, "tools/call", { name: "new_project", arguments: { name: "" } })
   c3 = r.c
   print "  new_project with no name: " + said(r, home)
+  print "-- a workflow, through the bridge (its change already allowed) --"
+  r = rpc(c3, 65, "tools/call", { name: "propose_workflow", arguments: { title: "Guess the Animal", objective: "A game that learns." } })
+  c3 = r.c
+  print "  propose_workflow: " + said(r, home)
+  r = rpc(c3, 66, "tools/call", { name: "workflow_gate", arguments: { summary: "too soon" } })
+  c3 = r.c
+  print "  workflow_gate too soon: " + said(r, home)
+  for each rec in [{ kind: "problem", text: "people want a game that learns" }, { kind: "objective", text: "a console game" }]
+    r = rpc(c3, 67, "tools/call", { name: "workflow_record", arguments: rec })
+    c3 = r.c
+  end for
+  r = rpc(c3, 68, "tools/call", { name: "workflow_gate", arguments: { summary: "ready" } })
+  c3 = r.c
+  print "  workflow_gate: " + said(r, home)
+  r = rpc(c3, 69, "tools/call", { name: "workflow", arguments: {} })
+  c3 = r.c
+  print "  workflow says it waits: " + string(find(r.reply.result.content[0].text, "waiting for your decision") != nothing)
   r = rpc(c3, 64, "tools/call", { name: "workspace", arguments: {} })
   c3 = r.c
   w = try_decode(r.reply.result.content[0].text).value

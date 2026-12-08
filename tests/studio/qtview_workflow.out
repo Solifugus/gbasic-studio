@@ -1,0 +1,28 @@
+-- Workflow > New Workflow…, the name box answered --
+  the box: ask -- A name for the new Application Development workflow:
+  workflow-created -- workflow started: Guess the Animal -- in Discovery; Continue hands the phase to the Assistant
+  pages: ["Workflow"], in front: 0
+    |## Discovery
+    |Understand the problem and what the application must live alongside, well enough to say what the scarecrow should show.
+    |**Gate:** Is the problem understood well enough to build a scarecrow?
+    |Still needed: a problem statement; a scarecrow objective.
+  Needs You shown: false, Continue shown: true
+-- the agent's records and gate request --
+  Needs You: Needs you: decide this gate -- The problem and the scarecrow's objective.
+  shown: approve true, send back true, Continue false
+-- Send Back with no reason, then with one --
+  workflow-refused -- workflow: say why it goes back, so the work can follow it
+  workflow-sent-back, the reason box: [], Needs You shown: false
+  the tab says it: true
+-- asked again, and Approved --
+  workflow-approved -- gate approved: Guess the Animal -- now Scarecrow
+  now: true
+-- Continue with the Assistant --
+  workflow-continued -- Guess the Animal: the phase is with the Assistant
+  in front: page 0 of ["Assistant","Workflow"]
+  the Assistant was given the phase: true
+-- a second workflow, chosen in the picker --
+  picker shown: true, on: Guess the Animal
+  workflow-shown -- the tab: # Weather Logger
+-- Close Workflow Tab --
+  workflow-closed, pages: ["Assistant"]

@@ -68,6 +68,10 @@ Assistant (assistant)
   attach-pick       Attach File…
   --
   clear-attachments Clear Attachments
+Workflow (workflow)
+  new-workflow      New Workflow…
+  open-workflow     Show Workflow
+  close-workflow    Close Workflow Tab
 Lesson (lesson)
   check-lesson      Check Lesson
   export-student    Export Student Edition
@@ -89,7 +93,7 @@ Settings (settings)
   projects-dir      Default Project Folder…
   restore-session   Reopen last session on start
 == every item has a label and a hint, and no two share a label ==
-items=62 problems=0
+items=65 problems=0
 == an item nobody declared ==
   unknown -> no-such-item
   hint    -> []

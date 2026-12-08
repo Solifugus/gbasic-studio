@@ -685,6 +685,7 @@ program main(args)
   load studio_overlays
   load studio_drafts
   load studio_assistant
+  load studio_workflow
   load studio_branches
   load studio_sections
   load studio_projects
@@ -3929,6 +3930,160 @@ program main(args)
     r = studio_ui.assistant_send(app, "/compact")
     app = act("Send /compact to Codex", r)
     print "   " + studio_ui.action_notice(r.action, r.detail)
+  end if
+
+  ' ---- workflow: the engine's first slice (docs/workflow_engine.md) ---------
+  '
+  ' The Application Development pack read as data; an instance made from the
+  ' menu's press; the agent's tools working Discovery, Scarecrow and
+  ' Evaluation, each gate checked by the pack's own requirements and decided
+  ' by the person (sent back once, with its reason reaching the next message);
+  ' the store kept across a relaunch; an agent's proposal; the tab's pages.
+  if mode = "workflow" then
+    banner("the pack, read as data")
+    lp = studio_workflow.load_pack("appdev")
+    names = []
+    for each ph in lp.pack.phases
+      names = append(names, ph.name)
+    end for
+    print "appdev: " + string(lp.ok) + ", " + lp.pack.name + " " + lp.pack.version + ": " + join(names, ", ")
+    print "no such pack: " + studio_workflow.load_pack("nope").why
+    bad = studio_workflow.check_pack({ id: "x", name: "x", version: "1", record_kinds: { a: { statuses: ["s"] } },
+                                       phases: [{ id: "p", name: "P", objective: "o", guidance: "g",
+                                                  gate: { question: "q", requires: [{ kind: "nope", min: 1 }] } }] })
+    print "a gate naming an undeclared kind: " + bad.why
+
+    banner("New Workflow")
+    r = studio_ui.open_workflow(app)
+    app = act("Show Workflow, none yet", r)
+    r = studio_ui.new_workflow(app, "  ")
+    app = act("New Workflow with no name", r)
+    r = studio_ui.new_workflow(app, "Guess the Animal")
+    app = act("New Workflow", r)
+    r = studio_ui.new_workflow(app, "Guess the Animal")
+    app = act("the same name again", r)
+    print "the tab: open " + string(studio_ui.workflow_open(app)) + ", in front " + string(studio_ui.workflow_front(app))
+    print studio_ui.workflow_view(app).text
+
+    banner("the agent works Discovery")
+    t = studio_ui.agent_workflow(app, "workflow", {})
+    print "workflow tool: ok " + string(t.ok) + ", carries the phase's guidance: " + string(find(t.text, "How to work:") != nothing)
+    g = studio_ui.agent_workflow(app, "workflow_gate", { summary: "too soon" })
+    app = g.app
+    print "gate asked too soon: " + g.text
+    for each rec in [{ kind: "problem", text: "People like a game that learns; the old BASIC one is lost." },
+                     { kind: "stakeholder", text: "Matthew, and anyone who likes the 1970s classic" },
+                     { kind: "question", text: "Should what it learns be kept between runs?" },
+                     { kind: "colour", text: "a kind the pack does not have" },
+                     { kind: "assumption", text: "plain text is enough", status: "certain" },
+                     { kind: "objective", text: "A console game: guess, learn a new animal, remember it." }]
+      w = studio_ui.agent_workflow(app, "workflow_record", rec)
+      app = w.app
+      if w.ok then
+        print "  added " + try_decode(w.text).value.id + " " + rec.kind
+      else
+        print "  refused: " + w.text
+      end if
+    end for
+    w = studio_ui.agent_workflow(app, "workflow_record", { id: "r-3", status: "answered", detail: "Yes, in a file beside the program." })
+    app = w.app
+    print "  r-3 answered: " + string(w.ok)
+    w = studio_ui.agent_workflow(app, "workflow_record", { id: "r-99", status: "answered" })
+    print "  no such record: " + w.text
+    g = studio_ui.agent_workflow(app, "workflow_gate", { summary: "The problem and a scarecrow objective are written down; one question answered." })
+    app = g.app
+    print "gate: ok " + string(g.ok)
+    g = studio_ui.agent_workflow(app, "workflow_gate", { summary: "again" })
+    print "asked again: " + g.text
+    v = studio_ui.workflow_view(app)
+    print "the tab: waiting " + string(v.waiting) + ", needs " + string(v.needs) + ", summary: " + v.summary
+    r = studio_ui.workflow_continue(app)
+    app = act("Continue while the gate waits", r)
+
+    banner("the person decides")
+    r = studio_ui.workflow_decide(app, false, "")
+    app = act("Send Back with no reason", r)
+    r = studio_ui.workflow_decide(app, false, "Name the people it is for more exactly.")
+    app = act("Send Back", r)
+    t = studio_ui.agent_workflow(app, "workflow", {})
+    print "the next message carries the reason: " + string(find(t.text, "Name the people it is for more exactly.") != nothing)
+    g = studio_ui.agent_workflow(app, "workflow_gate", { summary: "Stakeholders named." })
+    app = g.app
+    r = studio_ui.workflow_decide(app, true, "")
+    app = act("Approve", r)
+
+    banner("Scarecrow, then Evaluation")
+    for each rec in [{ kind: "artifact", text: "animals/main.bas", detail: "gbasic main.bas" },
+                     { kind: "check", text: "teach a dog, then guess it", status: "failed" },
+                     { kind: "assumption", text: "yes/no questions only" }]
+      w = studio_ui.agent_workflow(app, "workflow_record", rec)
+      app = w.app
+    end for
+    g = studio_ui.agent_workflow(app, "workflow_gate", { summary: "Try it." })
+    print "gate with only a failing check: " + g.text
+    w = studio_ui.agent_workflow(app, "workflow_record", { id: "r-8", status: "passed" })
+    app = w.app
+    g = studio_ui.agent_workflow(app, "workflow_gate", { summary: "Runs; teach it a dog and it guesses the dog next time." })
+    app = g.app
+    r = studio_ui.workflow_decide(app, true, "Plays well.")
+    app = act("Approve", r)
+    for each rec in [{ kind: "feedback", text: "wants a LIST command" },
+                     { kind: "requirement", text: "LIST shows what it knows" },
+                     { kind: "backlog", text: "LIST command" },
+                     { kind: "question", text: "Mixed case or capitals?" }]
+      w = studio_ui.agent_workflow(app, "workflow_record", rec)
+      app = w.app
+    end for
+    g = studio_ui.agent_workflow(app, "workflow_gate", { summary: "Requirements drafted." })
+    print "gate with a question open: " + g.text
+    w = studio_ui.agent_workflow(app, "workflow_record", { id: "r-14", status: "answered" })
+    app = w.app
+    g = studio_ui.agent_workflow(app, "workflow_gate", { summary: "Requirements and a first backlog." })
+    app = g.app
+    r = studio_ui.workflow_decide(app, true, "")
+    app = act("Approve", r)
+    r = studio_ui.workflow_continue(app)
+    app = act("Continue a finished workflow", r)
+    print studio_ui.workflow_view(app).text
+
+    banner("kept across a relaunch")
+    saved = studio.persist(app)
+    app = studio.launch(home)
+    r = studio_ui.open_workflow(app)
+    app = act("Show Workflow", r)
+    v = studio_ui.workflow_view(app)
+    print "shown: " + v.names[v.index] + ", done " + string(v.done)
+    inst = studio_workflow.lookup(app, app.model.workspace.id, "wf-1").inst
+    print "its log, " + string(count(inst.log)) + " entries, the last: " + inst.log[count(inst.log) - 1].what
+
+    banner("an agent's proposal, and two in progress")
+    pr = studio_ui.agent_act(app, "propose_workflow", { title: "Weather Logger", objective: "Record the shed's temperature every hour." }, home)
+    app = pr.app
+    print "proposed: " + pr.action + " -- " + pr.text
+    print "  the ask says: " + studio_ui.agent_ask_text(app, "propose_workflow", { title: "Another", objective: "x" }, "")
+    t = studio_ui.agent_workflow(app, "workflow", {})
+    print "  the one in progress is found without its id: " + string(find(t.text, "# Weather Logger") != nothing)
+    pr = studio_ui.agent_act(app, "propose_workflow", { title: "Budget Tool" }, home)
+    app = pr.app
+    t = studio_ui.agent_workflow(app, "workflow", {})
+    print "  with two: " + t.text
+    r = studio_ui.workflow_pick(app, 1)
+    app = act("pick the second", r)
+
+    banner("the notebook's pages: documents, Assistant, Workflow")
+    o = studio.open_file(app, "proj-1", projdir + "/main.bas")
+    app = o.app
+    r = studio_ui.open_assistant(app)
+    app = r.app
+    print "after Open Assistant: " + studio_ui.front_page(app).kind + " at " + string(studio_ui.front_page(app).index)
+    r = studio_ui.select_page(app, 2)
+    app = act("page 2", r)
+    print "  front: " + studio_ui.front_page(app).kind
+    r = studio_ui.select_page(app, 0)
+    app = act("page 0", r)
+    print "  front: " + studio_ui.front_page(app).kind + "; the tabs stay open: " + string(studio_ui.assistant_open(app) and studio_ui.workflow_open(app))
+    r = studio_ui.close_workflow(app)
+    app = act("Close Workflow Tab", r)
   end if
 
   ' ---- astcodex: Codex beside Claude Code, sessions kept apart --------------

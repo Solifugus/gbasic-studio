@@ -990,6 +990,7 @@ run_ui asttray
 export GBASIC_STUDIO_CLAUDE="$PWD/tests/drivers/stub_claude"
 export GBASIC_STUDIO_STUB_GATE="$tmproot/assistant_cli_gate"
 run_ui astcli
+run_ui workflow
 export GBASIC_STUDIO_STUB_GATE="$tmproot/assistant_stop_gate"
 run_ui aststop
 export GBASIC_STUDIO_CODEX="$PWD/tests/drivers/stub_codex"
@@ -1511,6 +1512,14 @@ fi
     # that editor was deleted and built again (a stale edit-log mirror once
     # doubled a line there); the picker stepped by keys through 42 workspaces;
     # Switch Workspace... by its key; Remove Workspace, armed.
+    # THE WORKFLOW TAB (docs/workflow_engine.md): New Workflow… answered,
+    # Needs You sent back and approved with the tab's buttons, Continue to
+    # the Assistant (held by the stand-in, then stopped), the picker.
+    qh="$tmproot/qtview_workflow"; qp="$tmproot/qtview_workflow_proj"
+    rm -rf "$qh" "$qp"; mkdir -p "$qh"; mkproj_ui "$qp"
+    GBASIC_STUDIO_ASSISTANT_CHILD="$PWD/tests/drivers/stub_assistant.bas" \
+    GBASIC_STUDIO_STUB_GATE="$tmproot/qt_workflow_gate" \
+    qt_mode_tier qtview_workflow workflow "$qh" "$qp" "the Workflow tab: a gate sent back and approved, Continue to the Assistant, the picker"
     qh="$tmproot/qtview_workspaces"; qp="$tmproot/qtview_workspaces_proj"
     rm -rf "$qh" "$qp"; mkdir -p "$qh" "$qp/src" "$qp/docs"
     printf 'print "main"\n' > "$qp/main.bas"; printf '# readme\n' > "$qp/README.md"

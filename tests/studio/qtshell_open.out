@@ -13,13 +13,14 @@
     1 [  README.md]
     1 [  main.bas]
 == the menus are the toolkit's own now ==
-  bar:     ["Workspace","View","File","Search","Run","Assistant","Lesson","Settings"]
+  bar:     ["Workspace","View","File","Search","Run","Assistant","Workflow","Lesson","Settings"]
   Workspace: ["New Project…","Add Existing Project or Folder…","Remove Folder from Workspace",unknown,"New Workspace…","Rename Workspace…","Switch Workspace…","Remove Workspace",unknown,"Open Samples","Show Kept Drafts"]
   View: ["Files","Console","Search Results",unknown,"Section","Branches","Git"]
   File: ["Open File…",unknown,"New File","New Folder","Open Data File…",unknown,"Rename Selected","Delete Selected",unknown,"Add .gstudio.json to Folder",unknown,"Reload Changed Files","Close Tab",unknown,"Export as Markdown","Export as Measured Program"]
   Search: ["Find…","Replace…","Find in Files…",unknown,"Find Next","Find Previous",unknown,"Clear Marks"]
   Run: ["Run Section","Run Section and Go to the Next","Run All",unknown,"Stop","Force Stop",unknown,"Live","Restart Session"]
   Assistant: ["Open Assistant","Close Assistant Tab",unknown,"Answer with an API Provider","Answer with Claude Code","Answer with Codex",unknown,"Attach Active File","Attach This Section's Result","Attach File…",unknown,"Clear Attachments"]
+  Workflow: ["New Workflow…","Show Workflow","Close Workflow Tab"]
   Lesson: ["Check Lesson","Export Student Edition"]
   Settings: ["Follow the desktop","Dark",unknown,"Bigger editor text","Smaller editor text","Reset editor text size",unknown,"Show invisible characters","Show results under sections","Show documentation comments as prose",unknown,"Let AI Sessions Connect","Let AI Change the Workspace",unknown,"Default Project Folder…","Reopen last session on start"]
   a separator has no caption, where an empty label would have one

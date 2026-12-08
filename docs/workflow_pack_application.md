@@ -1,6 +1,7 @@
 # Workflow pack: Application Development
 
-Status: design, the FIRST pack to build (Matthew, 2026-12-08). Rewritten
+Status: design, the FIRST pack. Its first three phases are built as
+`share/packs/appdev/pack.json` (2026-12-08). Rewritten
 from his draft of 2026-12-07. Built on the
 [workflow engine](workflow_engine.md), which supplies persistence, phases,
 gates, events, workers, authority, Needs You and audit; this pack supplies

@@ -42,6 +42,7 @@ library studio_ui
     load studio_docs
     load studio_drafts
     load studio_assistant
+    load studio_workflow
     load studio
     load studio_sections
     load studio_session
@@ -1006,18 +1007,56 @@ library studio_ui
         row = rows[index]
         app = studio.set_active_document(app, row.doc_id)
         app = studio_ui._assistant_front(app, false)
+        app = studio_ui._workflow_front(app, false)
         return { app: app, action: "select", detail: row.doc_id }
     end function
 
     ' A tab of the notebook by its INDEX: the documents' tabs, then the
-    ' Assistant's when this workspace shows it.
+    ' Assistant's when this workspace shows it, then the Workflow's.
     function select_page(app, index)
         rows = studio_ui.tab_rows(app)
-        if index = count(rows) and studio_ui.assistant_open(app) then
-            app = studio_ui._assistant_front(app, true)
-            return { app: app, action: "assistant-front", detail: "" }
+        at = count(rows)
+        if studio_ui.assistant_open(app) then
+            if index = at then
+                app = studio_ui._workflow_front(app, false)
+                app = studio_ui._assistant_front(app, true)
+                return { app: app, action: "assistant-front", detail: "" }
+            end if
+            at = at + 1
+        end if
+        if index = at and studio_ui.workflow_open(app) then
+            app = studio_ui._assistant_front(app, false)
+            app = studio_ui._workflow_front(app, true)
+            return { app: app, action: "workflow-front", detail: "" }
         end if
         return studio_ui.select_tab(app, rows, index)
+    end function
+
+    ' Which page of the notebook is in front: { kind: "doc" | "assistant" |
+    ' "workflow", index }. The documents' pages first, then the Assistant's,
+    ' then the Workflow's, as the shell builds them.
+    function front_page(app)
+        rows = studio_ui.tab_rows(app)
+        at = count(rows)
+        if studio_ui.assistant_open(app) then
+            if studio_ui.assistant_front(app) or (count(rows) = 0 and not studio_ui.workflow_front(app)) then
+                return { kind: "assistant", index: at }
+            end if
+            at = at + 1
+        end if
+        if studio_ui.workflow_open(app) then
+            if studio_ui.workflow_front(app) or count(rows) = 0 then
+                return { kind: "workflow", index: at }
+            end if
+        end if
+        i = 0
+        for each r in rows
+            if r.doc_id = app.dm.active then
+                return { kind: "doc", index: i }
+            end if
+            i = i + 1
+        end for
+        return { kind: "doc", index: 0 - 1 }
     end function
 
     ' ---- the Assistant (a centre tab, one conversation per workspace) -------
@@ -1060,6 +1099,7 @@ library studio_ui
         end if
         ws.assistant = { open: true, front: true }
         app = studio.set_workspace(app, ws)
+        app = studio_ui._workflow_front(app, false)
         return { app: app, action: "assistant-opened", detail: ws.name }
     end function
 
@@ -1073,6 +1113,306 @@ library studio_ui
         ws.assistant = { open: false, front: false }
         app = studio.set_workspace(app, ws)
         return { app: app, action: "assistant-closed", detail: "" }
+    end function
+
+    ' ---- the Workflow tab (docs/workflow_engine.md, the first slice) ------
+    '
+    ' One centre tab per workspace, after the Assistant's, showing ONE of the
+    ' workspace's workflow instances (`shown`). Its state rides on the
+    ' workspace record as `workflow { open, front, shown }`, absent until
+    ' first used, so older workspaces need no migration.
+
+    function _wf_tab(app)
+        ws = app.model.workspace
+        if ws = nothing then
+            return { open: false, front: false, shown: "" }
+        end if
+        t = ws["workflow"]
+        if not is_record(t) then
+            return { open: false, front: false, shown: "" }
+        end if
+        return t
+    end function
+
+    function _set_wf_tab(app, t)
+        ws = app.model.workspace
+        ws["workflow"] = t
+        return studio.set_workspace(app, ws)
+    end function
+
+    function workflow_open(app)
+        return studio_ui._wf_tab(app).open
+    end function
+
+    function workflow_front(app)
+        t = studio_ui._wf_tab(app)
+        return t.open and t.front
+    end function
+
+    function _workflow_front(app, front)
+        if app.model.workspace = nothing then
+            return app
+        end if
+        t = studio_ui._wf_tab(app)
+        if t.front = front then
+            return app
+        end if
+        t.front = front
+        return studio_ui._set_wf_tab(app, t)
+    end function
+
+    ' The pack every new workflow uses in this slice.
+    function workflow_pack()
+        return "appdev"
+    end function
+
+    ' NEW WORKFLOW: an Application Development instance in the workspace in
+    ' front, its tab opened on it. The idea itself is worked out in
+    ' Discovery, with the Assistant.
+    function new_workflow(app, title)
+        ws = app.model.workspace
+        if ws = nothing then
+            return { app: app, action: "no-workspace", detail: "" }
+        end if
+        c = studio_workflow.create(app, ws.id, studio_ui.workflow_pack(), title, "", "person")
+        if not c.ok then
+            return { app: c.app, action: "workflow-refused", detail: c.why }
+        end if
+        app = c.app
+        app = studio_ui._assistant_front(app, false)
+        app = studio_ui._set_wf_tab(app, { open: true, front: true, shown: c.id })
+        return { app: app, action: "workflow-created", detail: trim(title) }
+    end function
+
+    ' Show the Workflow tab, on the instance it showed last, else the first
+    ' unfinished one, else the newest.
+    function open_workflow(app)
+        ws = app.model.workspace
+        if ws = nothing then
+            return { app: app, action: "no-workspace", detail: "" }
+        end if
+        l = studio_workflow.instances(app, ws.id)
+        app = l.app
+        if count(l.list) = 0 then
+            return { app: app, action: "no-workflow", detail: "" }
+        end if
+        t = studio_ui._wf_tab(app)
+        shown = studio_ui._wf_choose(l.list, t.shown)
+        app = studio_ui._assistant_front(app, false)
+        app = studio_ui._set_wf_tab(app, { open: true, front: true, shown: shown })
+        return { app: app, action: "workflow-opened", detail: ws.name }
+    end function
+
+    function _wf_choose(list, shown)
+        for each x in list
+            if x.id = shown then
+                return shown
+            end if
+        end for
+        for each x in list
+            if x.state != "done" then
+                return x.id
+            end if
+        end for
+        return list[count(list) - 1].id
+    end function
+
+    function close_workflow(app)
+        if app.model.workspace = nothing then
+            return { app: app, action: "none", detail: "" }
+        end if
+        t = studio_ui._wf_tab(app)
+        t.open = false
+        t.front = false
+        app = studio_ui._set_wf_tab(app, t)
+        return { app: app, action: "workflow-closed", detail: "" }
+    end function
+
+    ' The instance the tab shows, and its pack: { app, ok, inst, pack, why }.
+    function _wf_shown(app)
+        ws = app.model.workspace
+        if ws = nothing then
+            return { app: app, ok: false, inst: nothing, pack: nothing, why: "no workspace" }
+        end if
+        l = studio_workflow.instances(app, ws.id)
+        app = l.app
+        if count(l.list) = 0 then
+            return { app: app, ok: false, inst: nothing, pack: nothing, why: "this workspace has no workflow" }
+        end if
+        id = studio_ui._wf_choose(l.list, studio_ui._wf_tab(app).shown)
+        f = studio_workflow.lookup(app, ws.id, id)
+        lp = studio_workflow.load_pack(f.inst.pack)
+        if not lp.ok then
+            return { app: f.app, ok: false, inst: f.inst, pack: nothing, why: lp.why }
+        end if
+        return { app: f.app, ok: true, inst: f.inst, pack: lp.pack, why: "" }
+    end function
+
+    ' What the tab shows: { app, text, names, index, waiting, summary,
+    ' needs, done }. `needs` counts the gates waiting on the person across
+    ' the workspace's instances.
+    function workflow_view(app)
+        ws = app.model.workspace
+        out = { app: app, text: "", names: [], index: 0 - 1, waiting: false, summary: "", needs: 0, done: false }
+        if ws = nothing then
+            return out
+        end if
+        sh = studio_ui._wf_shown(app)
+        app = sh.app
+        out.app = app
+        if sh.inst = nothing then
+            out.text = "*No workflow in this workspace. Workspace > New Workflow… starts one.*"
+            return out
+        end if
+        l = studio_workflow.instances(app, ws.id)
+        i = 0
+        for each x in l.list
+            out.names = append(out.names, x.title)
+            if x.id = sh.inst.id then
+                out.index = i
+            end if
+            if x.state = "waiting" then
+                out.needs = out.needs + 1
+            end if
+            i = i + 1
+        end for
+        if not sh.ok then
+            out.text = "*" + sh.why + "*"
+            return out
+        end if
+        out.text = studio_workflow.describe(sh.pack, sh.inst)
+        out.waiting = sh.inst.state = "waiting"
+        out.done = sh.inst.state = "done"
+        if out.waiting then
+            out.summary = sh.inst.gate.summary
+        end if
+        return out
+    end function
+
+    ' The tab's picker chose instance `index`.
+    function workflow_pick(app, index)
+        ws = app.model.workspace
+        l = studio_workflow.instances(app, ws.id)
+        app = l.app
+        if index < 0 or index >= count(l.list) then
+            return { app: app, action: "none", detail: "" }
+        end if
+        t = studio_ui._wf_tab(app)
+        t.shown = l.list[index].id
+        app = studio_ui._set_wf_tab(app, t)
+        return { app: app, action: "workflow-shown", detail: l.list[index].title }
+    end function
+
+    ' THE PERSON'S DECISION on the gate the tab's instance is waiting at.
+    function workflow_decide(app, approve, comment)
+        sh = studio_ui._wf_shown(app)
+        app = sh.app
+        if sh.inst = nothing then
+            return { app: app, action: "no-workflow", detail: "" }
+        end if
+        d = studio_workflow.decide_gate(app, app.model.workspace.id, sh.inst.id, approve, comment, "person")
+        if not d.ok then
+            return { app: d.app, action: "workflow-refused", detail: d.why }
+        end if
+        if d.done then
+            return { app: d.app, action: "workflow-done", detail: sh.inst.title }
+        end if
+        if approve then
+            ph = studio_workflow.phase_of(sh.pack, d.phase)
+            return { app: d.app, action: "workflow-approved", detail: sh.inst.title + " -- now " + ph.name }
+        end if
+        return { app: d.app, action: "workflow-sent-back", detail: sh.inst.title }
+    end function
+
+    ' CONTINUE: the phase's work handed to the Assistant, as an ordinary
+    ' message in this workspace's conversation (so the person sees it and
+    ' can join in). The message names the phase, its objective, guidance
+    ' and gate, and the tools that keep the records.
+    function workflow_continue(app)
+        sh = studio_ui._wf_shown(app)
+        app = sh.app
+        if not sh.ok then
+            return { app: app, action: "workflow-refused", detail: sh.why }
+        end if
+        if sh.inst.state = "waiting" then
+            return { app: app, action: "workflow-refused", detail: "the gate is waiting for your decision first" }
+        end if
+        if sh.inst.state = "done" then
+            return { app: app, action: "workflow-refused", detail: sh.inst.title + " is complete" }
+        end if
+        r = studio_ui.assistant_send(app, studio_workflow.work_message(sh.pack, sh.inst))
+        if r.action != "assistant-sent" then
+            return r
+        end if
+        app = r.app
+        ws = app.model.workspace
+        ws.assistant = { open: true, front: true }
+        app = studio.set_workspace(app, ws)
+        app = studio_ui._workflow_front(app, false)
+        return { app: app, action: "workflow-continued", detail: sh.inst.title }
+    end function
+
+    ' THE AGENT'S WORKFLOW TOOLS (`studio_mcp._workflow_tools`), on the
+    ' session's own workspace (`app` has it in front). They change Studio's
+    ' records of the work, never files, so they are allowed whenever a
+    ' session may connect, as show_code is. Answers { app, ok, text }.
+    function agent_workflow(app, name, a)
+        ws = app.model.workspace
+        wf = default(a["workflow"], "")
+        if not is_string(wf) then
+            wf = ""
+        end if
+        if name = "workflow" then
+            l = studio_workflow.instances(app, ws.id)
+            app = l.app
+            if count(l.list) = 0 then
+                return { app: app, ok: true, text: "This workspace has no workflow. The person can start one (Workspace > New Workflow…), or you can propose one with propose_workflow." }
+            end if
+            f = studio_workflow.lookup(app, ws.id, wf)
+            app = f.app
+            if not f.ok then
+                names = []
+                for each x in l.list
+                    names = append(names, x.id + " (" + x.title + ", " + x.state + ")")
+                end for
+                return { app: app, ok: false, text: f.why + ". Workflows here: " + join(names, ", ") }
+            end if
+            lp = studio_workflow.load_pack(f.inst.pack)
+            if not lp.ok then
+                return { app: app, ok: false, text: lp.why }
+            end if
+            t = studio_workflow.describe(lp.pack, f.inst)
+            if f.inst.state = "active" then
+                t = t + "
+---
+" + studio_workflow.work_message(lp.pack, f.inst) + "
+"
+            end if
+            return { app: app, ok: true, text: t }
+        end if
+        if name = "workflow_record" then
+            r = studio_workflow.put_record(app, ws.id, wf, studio_ui._str(a["id"]), studio_ui._str(a["kind"]),
+                                           studio_ui._str(a["text"]), studio_ui._str(a["detail"]), studio_ui._str(a["status"]), "agent")
+            if not r.ok then
+                return { app: r.app, ok: false, text: r.why }
+            end if
+            return { app: r.app, ok: true, text: json_encode(r.record) }
+        end if
+        if name = "workflow_gate" then
+            g = studio_workflow.ask_gate(app, ws.id, wf, studio_ui._str(a["summary"]), "agent")
+            if not g.ok then
+                return { app: g.app, ok: false, text: g.why }
+            end if
+            return { app: g.app, ok: true, text: "The gate request is waiting for the person in Studio (Needs You). Stop here until they decide; if they send it back, the reason will be in the workflow." }
+        end if
+        return { app: app, ok: false, text: "no workflow tool " + name }
+    end function
+
+    function _str(v)
+        if is_string(v) then
+            return v
+        end if
+        return ""
     end function
 
     ' What Studio supplies with every message: the workspace it was sent
@@ -3786,6 +4126,22 @@ library studio_ui
                      detail: r.detail + " in " + ws_name,
                      text: json_encode({ created: p.name, path: p.path, workspace: ws_name, files: r.detail }) }
         end if
+        if name = "propose_workflow" then
+            c = studio_workflow.create(app, app.model.workspace.id, studio_ui.workflow_pack(),
+                                       studio_ui._str(a["title"]), studio_ui._str(a["objective"]), "agent")
+            if not c.ok then
+                return { app: app, ok: false, action: "workflow-refused", detail: c.why, text: c.why }
+            end if
+            app = c.app
+            t = studio_ui._wf_tab(app)
+            if not t.open then
+                app = studio_ui._set_wf_tab(app, { open: true, front: false, shown: c.id })
+            end if
+            return { app: app, ok: true, action: "ai-workflow-created",
+                     detail: trim(studio_ui._str(a["title"])) + " in " + ws_name,
+                     text: json_encode({ created: c.id, title: trim(studio_ui._str(a["title"])), workspace: ws_name,
+                                         next: "call workflow to read its first phase, and begin" }) }
+        end if
         if name = "add_folder" then
             path = default(a["path"], "")
             if not is_string(path) then
@@ -3820,6 +4176,14 @@ library studio_ui
                 loc = studio_ui.projects_dir(app)
             end if
             return "An AI session in workspace \"" + ws_name + "\" wants to make a new project, \"" + trim(string(default(a["name"], ""))) + "\", in " + studio_ui.tilde_path(trim(loc), home) + ", and add it to that workspace."
+        end if
+        if name = "propose_workflow" then
+            t = "An AI session in workspace \"" + ws_name + "\" proposes an Application Development workflow, \"" + trim(studio_ui._str(a["title"])) + "\""
+            o = trim(studio_ui._str(a["objective"]))
+            if o != "" then
+                t = t + ": " + o
+            end if
+            return t + ". It would start in Discovery, and every gate waits for you."
         end if
         path = default(a["path"], "")
         if not is_string(path) then
@@ -3958,6 +4322,10 @@ library studio_ui
                                     "backend-provider", "backend-claude", "backend-codex", "-",
                                     "attach-active", "attach-result", "attach-pick", "-",
                                     "clear-attachments"] })
+        ' WORKFLOWS (docs/workflow_engine.md): longer work in phases, with
+        ' records and gates you decide, carried on by the Assistant.
+        out = append(out, { id: "workflow", label: "Workflow",
+                            items: ["new-workflow", "open-workflow", "close-workflow"] })
         out = append(out, { id: "lesson", label: "Lesson",
                             items: ["check-lesson", "export-student"] })
         ' STU-18. Only what the application actually READS is here.
@@ -4033,6 +4401,15 @@ library studio_ui
         end if
         if action = "open-assistant" then
             return "Open Assistant"
+        end if
+        if action = "new-workflow" then
+            return "New Workflow…"
+        end if
+        if action = "open-workflow" then
+            return "Show Workflow"
+        end if
+        if action = "close-workflow" then
+            return "Close Workflow Tab"
         end if
         if action = "backend-provider" then
             return "Answer with an API Provider"
@@ -4332,7 +4709,16 @@ library studio_ui
             return "The Assistant is the Codex CLI, on your own sign-in: one conversation per workspace, kept by Codex apart from Claude Code's, resumed after a relaunch, in the folder it started in. Studio's tools reach it when Let AI Sessions Connect is on; its own sandbox and approvals are Codex's."
         end if
         if action = "backend-claude" then
-            return "The Assistant is the Claude Code CLI, on your own sign-in: one conversation per workspace, kept by the CLI and resumed after a relaunch, in the folder it started in. Studio's tools reach it when Let AI Sessions Connect is on; its own file and shell permissions are its own."
+            return "The Assistant is the Claude Code CLI, on your own sign-in: one conversation per workspace, kept by the CLI and resumed after a relaunch, in the folder it started in. Studio's tools always reach it; its own file and shell permissions are its own."
+        end if
+        if action = "new-workflow" then
+            return "Start an Application Development workflow in this workspace: Discovery, then a Scarecrow (a rough working prototype), then Evaluation. You are asked for its name; the Assistant does the work of each phase, keeps its records, and every gate waits for your decision."
+        end if
+        if action = "open-workflow" then
+            return "Show this workspace's Workflow tab: the phase, its gate, the records so far, and what waits for your decision."
+        end if
+        if action = "close-workflow" then
+            return "Close the Workflow tab. The workflow is kept, and Show Workflow brings it back."
         end if
         if action = "open-assistant" then
             return "Open this workspace's Assistant: one conversation that continues across sessions. A reply may take a while; you can go on working, and switch workspaces."
@@ -4990,6 +5376,9 @@ library studio_ui
         if action = "workspace-switched" then
             return ""
         end if
+        if action = "workflow-cancelled" then
+            return "no workflow started"
+        end if
         if action = "workspace-cancelled" then
             return ""
         end if
@@ -5016,6 +5405,33 @@ library studio_ui
         end if
         if action = "assistant-codex-command" then
             return "Codex takes slash commands only in its own terminal, so " + detail + " was not sent (Claude Code takes them here)"
+        end if
+        if action = "workflow-created" then
+            return "workflow started: " + detail + " -- in Discovery; Continue hands the phase to the Assistant"
+        end if
+        if action = "workflow-refused" then
+            return "workflow: " + detail
+        end if
+        if action = "no-workflow" then
+            return "this workspace has no workflow yet -- Workspace > New Workflow… starts one"
+        end if
+        if action = "workflow-approved" then
+            return "gate approved: " + detail
+        end if
+        if action = "workflow-sent-back" then
+            return "sent back: " + detail + " -- Continue gives the Assistant your reason"
+        end if
+        if action = "workflow-done" then
+            return detail + ": the last phase of this pack is complete"
+        end if
+        if action = "workflow-continued" then
+            return detail + ": the phase is with the Assistant"
+        end if
+        if action = "ai-workflow-created" then
+            return "an AI session started a workflow: " + detail
+        end if
+        if action = "ai-workflow-gate" then
+            return "Needs You: " + detail + " asks for your decision at its gate (the Workflow tab)"
         end if
         if action = "ai-asks" then
             return "an AI session in " + detail + " asks to change its workspace -- answer in the window it opened"
