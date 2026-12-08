@@ -6,8 +6,10 @@
 ' machine: whether the interpreter is there, making a figure's fresh home,
 ' asking fontconfig whether the font pin took.
 '
-'   gbasic app/launch.bas --plan-sh <args>   prints the plan as POSIX shell,
-'                                            for `./studio` to exec
+'   gbasic app/launch.bas --exec <args>      BECOMES Studio (process.exec):
+'                                            `./studio`
+'   gbasic app/launch.bas --plan-sh <args>   prints the plan as POSIX shell
+'                                            (the launch tiers read it)
 '   gbasic app/launch.bas --run <args>       runs it, the terminal passed
 '                                            through (`studio.cmd`)
 '
@@ -207,6 +209,31 @@ function run_plan(p)
     exit(s.exit_code)
 end function
 
+' BECOME Studio (gBASIC b25d5622, `process.exec`): the launcher's process
+' turns into the plan's command, so a terminal's Ctrl+C and the exit status
+' reach Studio as a shell's `exec` gives them -- what `./studio` used to get
+' by evaluating `--plan-sh`'s text. A figure's FRESH home must be removed
+' when Studio ends, which nothing can do after an exec, so that plan execs
+' bash running the same shell text, whose EXIT trap removes it. A refusal
+' is said and exits, as `run_plan` does. Not on Windows (`process.exec`
+' is not there yet): `studio.cmd` keeps `--run`.
+function exec_plan(p)
+    if p.refuse != "" then
+        for each l in split(p.refuse, "\n")
+            print to error l
+        end for
+        exit(p.status)
+    end if
+    if p.cleanup then
+        process.exec({ command: "bash", args: ["-c", studio_launch.sh_text(p)] })
+    end if
+    envr = p.env
+    for each n in p.unset
+        envr[n] = nothing
+    end for
+    process.exec({ command: p.command, args: p.args, env: envr })
+end function
+
 program main(args)
     how = ""
     user = []
@@ -245,8 +272,12 @@ program main(args)
         if how = "--run" then
             z = run_plan(p)
         else
-            print to error "usage: gbasic app/launch.bas --plan-sh|--run [mode] [home] [folder]"
-            exit(2)
+            if how = "--exec" then
+                z = exec_plan(p)
+            else
+                print to error "usage: gbasic app/launch.bas --exec|--plan-sh|--run [mode] [home] [folder]"
+                exit(2)
+            end if
         end if
     end if
 end program

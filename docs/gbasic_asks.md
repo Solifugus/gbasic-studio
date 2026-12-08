@@ -14,15 +14,6 @@ Last reconciled with the gBASIC session's reply of 2026-11-28 (gBASIC HEAD
 
 Keep the workaround until Matthew says the piece is ready.
 
-- **Line continuation after a binary operator.** A line ending in `+`, `and`
-  and the like will continue onto the next. *Workaround to remove:*
-  `studio_lesson.prelude` builds its text as an array and a `join`.
-- **`process.exec`** (POSIX `execve`; on Windows run, wait, and leave with the
-  child's status) and/or `group: "same"` on `process.start`. Measured: a child
-  `process.start` makes sits in a process group of its own, so a terminal's
-  Ctrl+C ended the launcher and orphaned the window. *Workaround to remove:*
-  `./studio` evals the plan `app/launch.bas --plan-sh` prints and lets the
-  shell exec it; the launcher can then be gBASIC alone.
 - **A neutral window-chrome theme**: background, text, button and accent
   colours in one record each backend applies its own way (Qt through its
   palette). *Workaround to revisit:* Studio's toolbar SVGs and the light
@@ -112,16 +103,18 @@ The ASKING table block is built and NOT used, for the reason below.
   *Meanwhile:* Studio uses its own copy, and moves to the stdlib's only
   after a tier shows the two agree.
 
-## Landed upstream 2026-11-28/29 -- waiting for Matthew's word before Studio moves
+## Landed upstream 2026-11-28/29 -- in the installed build (0.12.0+638f4fcc)
 
-Seen on gBASIC HEAD 29272d32, NOT yet adopted (the rule: Matthew says a piece
-is ready first): `process.exec` (b25d5622 and before), `normal_path` /
-`is_absolute_path` / `same_path` / `user_data_dir` (b7dd246e), `GBASIC_PATH`
-split at `;` on Windows (ddd6e346), and `ui.blocks`' `header: false`
-(ace47a0d), and line continuation after a binary operator (its new
-diagnostic -- "line 5 ends in '+', which continues the statement, but the
-file ended" -- moved Studio's `sections_invalid` golden). The chrome theme was
-not seen yet.
+Matthew installed it on 2026-12-08 as near 1.0. Adopted that day:
+`process.exec` and line continuation (see Done). Still open:
+- `ui.blocks`' `header: false` (ace47a0d) for documentation prose: a block
+  without a header cannot be collapsed (gBASIC refuses `collapsed` on one),
+  and Studio's prose paragraphs collapse today -- Matthew's choice, asked.
+- `normal_path` / `is_absolute_path` / `same_path` / `user_data_dir`
+  (b7dd246e) and `GBASIC_PATH` split at `;` on Windows (ddd6e346): for the
+  Windows work, where `lib/studio_paths.bas` and the relative `lib` stand in.
+  Not moved without a Windows run to check them.
+- The chrome theme was not seen yet.
 
 ## Proposed -- not yet confirmed by Matthew
 
@@ -146,6 +139,15 @@ Not asks -- Studio's own follow-ups.
   docs/ai/ERRORS.md §3). Nothing in Studio needs one today.
 
 ## Done -- removed from the asks
+
+### Adopted 2026-12-08 (installed 0.12.0+638f4fcc) -- `process.exec`, and line continuation
+
+`process.exec` (b25d5622): `./studio` execs `app/launch.bas --exec`, which
+becomes Studio; the shell no longer evaluates the printed plan (a figure's
+plan still runs through `bash -c`, for its cleanup trap). SIGINT to the
+job's group measured: Studio ends with 130, nothing orphaned. Line
+continuation: landed; `studio_lesson.prelude` keeps its array of lines and
+`join`, which reads as well as a nine-line expression would.
 
 ### Adopted 2026-12-08 (installed 0.12.0+638f4fcc), asked 2026-12-07 -- the provider's reason in an llm failure
 

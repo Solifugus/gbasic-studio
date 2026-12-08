@@ -12,10 +12,11 @@
 #
 # Every decision -- the entry point, the environment, a figure's fresh home --
 # is gBASIC's, in lib/studio_launch.bas, shared with studio.cmd on Windows.
-# This stub only finds an interpreter and EXECS the plan app/launch.bas prints,
-# so Ctrl+C and the exit status reach Studio exactly as before. (gBASIC has no
-# exec, and a child it starts sits in a process group of its own, which a
-# terminal's Ctrl+C does not reach.)
+# This stub only finds an interpreter and execs app/launch.bas, which BECOMES
+# Studio with gBASIC's process.exec, so Ctrl+C and the exit status reach
+# Studio as a shell's exec gives them. (Until gBASIC had process.exec this
+# evaluated the shell text `--plan-sh` prints: a child gBASIC starts sits in
+# a process group of its own, which a terminal's Ctrl+C does not reach.)
 set -u
 # Remembered before the cd: a path the user typed is relative to where THEY are.
 export GBASIC_STUDIO_CWD="$PWD"
@@ -36,5 +37,4 @@ if [ ! -x "$GBASIC" ]; then
     exit 1
 fi
 export GBASIC
-plan="$(GBASIC_PATH=lib "$GBASIC" app/launch.bas --plan-sh "$@")" || exit $?
-eval "$plan"
+GBASIC_PATH=lib exec "$GBASIC" app/launch.bas --exec "$@"
