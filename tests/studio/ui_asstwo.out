@@ -22,7 +22,7 @@ in front: B
     m-2 assistant: you said: hello from B | ran in: beta | history: 1
 == A's tab, back in A ==
 open=true front=true waiting=0
-**You** -- in ui_asstwo_proj
+**You** -- in [ui_asstwo_proj](<<proj>>)
 
 hello from A
 

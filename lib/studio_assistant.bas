@@ -589,6 +589,40 @@ library studio_assistant
         return studio_assistant._one_line(json_encode(input))
     end function
 
+    ' The FILE a tool's input names, or "": what makes the step a link that
+    ' opens it. A relative path is the request's directory's.
+    function _file_of(input, cwd)
+        if not is_record(input) then
+            return ""
+        end if
+        for each k in ["file_path", "notebook_path", "path"]
+            v = input[k]
+            if is_string(v) then
+                return studio_assistant._absolute(trim(v), cwd)
+            end if
+        end for
+        return ""
+    end function
+
+    function _absolute(p, cwd)
+        if p = "" or mid(p, 0, 1) = "/" or cwd = "" then
+            return p
+        end if
+        return cwd + "/" + p
+    end function
+
+    function _with_file(r, id, file)
+        steps = r.steps
+        st = steps[id]
+        if is_unknown(st) then
+            return r
+        end if
+        st["file"] = file
+        steps[id] = st
+        r.steps = steps
+        return r
+    end function
+
     function _one_line(t)
         t = replace(replace(trim(t), "\r", ""), "\n", " / ")
         if len(t) > 160 then
@@ -603,9 +637,25 @@ library studio_assistant
     function _step_line(st)
         line = "- " + studio_assistant._code(st.tool)
         if st.detail != "" then
-            line = line + " " + studio_assistant._code(st.detail)
+            d = studio_assistant._code(st.detail)
+            if default(st["file"], "") != "" then
+                d = studio_assistant.link(d, st.file)
+            end if
+            line = line + " " + d
         end if
         return line + " -- " + st.status
+    end function
+
+    ' A Markdown link to a file or folder on this machine. The transcript is
+    ' a `markdown` part, whose links do not navigate: pressing one is the
+    ' part's `link` event, and the window opens the target in Studio
+    ' (`studio_ui.open_link`). The destination is in <>, so a space is
+    ' allowed; a path holding < or > is left unlinked.
+    function link(text, path)
+        if find(path, "<") != nothing or find(path, ">") != nothing then
+            return text
+        end if
+        return "[" + text + "](<" + path + ">)"
     end function
 
     function _steps_md(steps)
@@ -750,8 +800,9 @@ library studio_assistant
                             end if
                             if default(c["type"], "") = "tool_use" then
                                 r.tools = append(r.tools, default(c["name"], "?"))
-                                r = studio_assistant._add_step(r, default(c["id"], "t" + string(count(r.tools))),
-                                                               default(c["name"], "?"), studio_assistant._detail_of(c["input"]))
+                                sid = default(c["id"], "t" + string(count(r.tools)))
+                                r = studio_assistant._add_step(r, sid, default(c["name"], "?"), studio_assistant._detail_of(c["input"]))
+                                r = studio_assistant._with_file(r, sid, studio_assistant._file_of(c["input"], r.cwd))
                                 changed = true
                             end if
                         end for
@@ -812,6 +863,27 @@ library studio_assistant
                                 end if
                                 r = studio_assistant._end_step(r, id, status)
                             end if
+                            changed = true
+                        end if
+                        ' A file Codex wrote: one step per file, a link to it.
+                        if k = "file_change" then
+                            i = 0
+                            for each ch in default(it["changes"], [])
+                                i = i + 1
+                                fid = id + "-" + string(i)
+                                f = studio_assistant._absolute(default(ch["path"], ""), r.cwd)
+                                if is_unknown(r.steps[fid]) then
+                                    r = studio_assistant._add_step(r, fid, default(ch["kind"], "edit"), studio_assistant._one_line(f))
+                                    r = studio_assistant._with_file(r, fid, f)
+                                end if
+                                if t = "item.completed" then
+                                    status = "ran"
+                                    if default(it["status"], "") = "failed" then
+                                        status = "failed"
+                                    end if
+                                    r = studio_assistant._end_step(r, fid, status)
+                                end if
+                            end for
                             changed = true
                         end if
                         if k = "command_execution" then
@@ -1081,6 +1153,9 @@ library studio_assistant
             end if
             if m.role = "user" then
                 head = "**You** -- in " + studio_assistant._leaf(default(m["cwd"], ""))
+                if default(m["cwd"], "") != "" then
+                    head = "**You** -- in " + studio_assistant.link(studio_assistant._leaf(m.cwd), m.cwd)
+                end if
                 if default(m["local"], false) then
                     head = "**You** -- asked in Studio, with read-only tools"
                 end if

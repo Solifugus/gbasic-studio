@@ -1,0 +1,23 @@
+the default folder, unset: ~/projects, open in: a new workspace
+-> Default Project Folder…: projects-dir-set made
+  New Project now starts in: <made>
+  places offered: ["a new workspace","this workspace"]
+-- a project in its own workspace (the default) --
+-> Create: project-created Alpha — main.bas, in its own workspace
+  created Alpha — main.bas, in its own workspace
+  workspaces: ["ws","Alpha"], in front: Alpha
+  its folders: 1, tabs: [{"doc_id":"doc-1","label":"main.bas"}], active: main.bas
+-- another, into this workspace --
+-> Create: project-created Beta — main.bas
+  workspaces: ["ws","Alpha"], in front: Alpha, its folders: 2
+-- a project named like a workspace that exists --
+-> Create: project-created Alpha — main.bas, in its own workspace
+  workspaces: ["ws","Alpha","Alpha 2"], in front: Alpha 2
+-- from an empty workspace with a made-up name --
+-> New Workspace: workspace-created Workspace 4
+  open in, offered: this workspace
+-> Create, asking for a new workspace: project-created Gamma — main.bas
+  workspaces: ["ws","Alpha","Alpha 2","Gamma"], in front: Gamma, its folders: 1
+-- the menus --
+  Workspace: New Project…, New Workspace…, |, Rename Workspace…, Switch Workspace…, Remove Workspace, |, Open Samples, Show Kept Drafts
+  File: Open File…, Add Folder…, |, New File, New Folder, Open Data File…, |, Rename Selected, Delete Selected, |, Remove Folder from Workspace, Add .gstudio.json to Folder, |, Reload Changed Files, Close Tab, |, Export as Markdown, Export as Measured Program

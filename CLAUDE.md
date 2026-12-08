@@ -592,6 +592,45 @@ over every root and the drop-down come next.
   workspace's tabs (Matthew: leave it; a "current workspace tabs" scope is
   a separate decision).
 
+### One unit in the window: the workspace; New Project makes one (2026-12-07)
+
+Matthew: projects and workspaces were confusing -- "it needs to be clear and
+intuitive in the interface". The WORKSPACE is the one thing you work in,
+switch between, and the agent's arena; "project" means only the folder New
+Project sets up (main.bas, README, git, a licence).
+
+- **There is no Project menu.** Workspace: New Project…, New Workspace…,
+  Rename / Switch / Remove, Open Samples, Show Kept Drafts. File: Open File…
+  (Ctrl+O), Add Folder… (Ctrl+Shift+O), New File / Folder, Open Data File…,
+  Rename / Delete, **Remove Folder from Workspace** and **Add .gstudio.json
+  to Folder** (both act on the folder holding the selection), Reload, Close
+  Tab, the exports. The teaching cue is `workspace_menu`.
+- **New Project asks "Open in": a new workspace (the DEFAULT -- "not always
+  but usually") or this workspace** (`place`, radios; `studio_ui.places`).
+  A new workspace is named after the project (`_free_workspace_name`: "Alpha
+  2" when "Alpha" is taken). When the current workspace is EMPTY the project
+  goes into it whatever was chosen (a new one would only leave an empty one
+  behind), and an empty workspace still called "Workspace N" takes the
+  project's name. `main.bas`, when made, opens in a tab. The form field is
+  `place`, not `where` (G-SQL's word).
+- **The default location is the Default Project Folder setting**
+  (`settings.projects_dir`, `~/projects`; Settings > Default Project
+  Folder…, a chooser). Never Studio's own home any more. **The window tiers
+  that press Create with the defaults (`press`, `cold`) set it to their own
+  scratch home first** -- otherwise a test would write into the person's
+  real ~/projects.
+- **Open File…** (`studio_ui.open_file_at`): a file under a workspace folder
+  opens where it is; one outside them all is added beside them as a loose
+  file ("opened", not "added", the second time). **A link in the Assistant's
+  transcript** (`open_link`) opens a file the same way, or adds a folder.
+  The assistant tiers scrub the project path out of the transcript, which
+  now carries it in its links.
+- `ui_newprojws` decides it headlessly; `ui_openfile` covers Open File… and
+  the links.
+- **Not yet (docs/ROADMAP.md):** an agent's `new_project` / `add_folder`
+  through the bridge, on its own workspace, behind Let AI Change the
+  Workspace.
+
 ### The Assistant: a centre tab, one conversation per workspace (2026-12-06)
 
 `lib/studio_assistant.bas` (toolkit-free) holds the conversations and the

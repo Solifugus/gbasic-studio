@@ -12,6 +12,7 @@
   --
   ai-connect      ○ Let AI Sessions Connect
   --
+  projects-dir    Default Project Folder…
   restore-session ● Reopen last session on start
   recent_limit is offered: false
 == choosing a theme ==

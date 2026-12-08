@@ -3496,6 +3496,8 @@ function on_qt_new_project()
     ' offered in the first place.
     z = ui.options(G.npwin, "license", studio_ui.license_ids())
     z = ui.write(G.npwin, "license", opts.license)
+    z = ui.options(G.npwin, "place", studio_ui.places())
+    z = ui.write(G.npwin, "place", opts.place)
     return nothing
 end function
 
@@ -3508,6 +3510,9 @@ function on_qt_np_create()
     ' widgets and maps a drop-down index back to a licence id; a `form to edit`
     ' binds the record and `qt.subject` hands it back.
     opts = ui.subject(G.npwin, studio_shell_qt.newproj_subject())
+    ' The workspace being left (when the project gets one of its own)
+    ' keeps its text, caret and pane sizes, as on any switch.
+    z = qt_ws_leave()
     r = studio_ui.create_project(G.app, opts)
     if r.action = "project-created" then
         G.app = r.app
@@ -3551,6 +3556,23 @@ end function
 ' was refused here once because no test could answer one; `ui.answer` can,
 ' and `qtview_open` does. A backend with no file dialogs keeps the old
 ' route: the path typed in the name field.
+' SETTINGS > DEFAULT PROJECT FOLDER…: where New Project starts, chosen with
+' the folder chooser. Cancel changes nothing.
+function on_qt_projects_dir()
+    start = studio_ui.expand_path(studio_ui.projects_dir(G.app), studio_ui.home_dir(), studio_ui.launch_dir())
+    sd{dir} = start
+    if not exists(sd) then
+        start = studio_ui.home_dir()
+    end if
+    chosen = ui.choose_folder(G.win, { title: "Default Project Folder", folder: start })
+    if is_unknown(chosen) then
+        G.last_action = "projects-dir-cancelled"
+        G.last_detail = ""
+        return qt_redraw()
+    end if
+    return qt_took(studio_ui.set_projects_dir(G.app, studio_paths.from_os(chosen)))
+end function
+
 function on_qt_open_folder()
     path = qt_typed_name()
     if studio_ui.ui_can(G.app, "file_dialogs") then
@@ -3786,7 +3808,7 @@ function on_qt_add_file()
     path = qt_typed_name()
     if studio_ui.ui_can(G.app, "file_dialogs") then
         start = studio_ui.folder_start(G.app, "")
-        chosen = ui.choose_file(G.win, { title: "Add File", folder: start })
+        chosen = ui.choose_file(G.win, { title: "Open File", folder: start })
         if is_unknown(chosen) then
             G.last_action = "file-cancelled"
             G.last_detail = ""
@@ -3794,7 +3816,29 @@ function on_qt_add_file()
         end if
         path = studio_paths.from_os(chosen)
     end if
-    return qt_took(studio_ui.add_loose_file(G.app, path))
+    return qt_opened(studio_ui.open_file_at(G.app, path), path)
+end function
+
+' What Open File… and a transcript link answer: a large file is asked about,
+' an opened one is noted for the history.
+function qt_opened(r, path)
+    if r.action = "big-file" then
+        return qt_big_file(r)
+    end if
+    if r.action = "file-opened" or r.action = "file-added" then
+        qt_note("file_opened", r.detail, "")
+    end if
+    if r.action = "adopted" then
+        qt_note("folder_opened", path, r.detail)
+    end if
+    return qt_took(r)
+end function
+
+' A LINK IN THE ASSISTANT'S TRANSCRIPT, pressed: the file or folder it names
+' opened in Studio (a markdown part's link never navigates).
+function on_qt_asst_link()
+    target = ui.event().target
+    return qt_opened(studio_ui.open_link(G.app, target), target)
 end function
 
 function on_qt_project_file()
@@ -4163,6 +4207,7 @@ function qt_wire(win)
     win = qt_on(win, qt_item("restore-session"), "pressed", on_qt_restore_session)
     win = qt_on(win, qt_item("show-whitespace"), "pressed", on_qt_whitespace)
     win = qt_on(win, qt_item("ai-connect"), "pressed", on_qt_ai_connect)
+    win = qt_on(win, qt_item("projects-dir"), "pressed", on_qt_projects_dir)
     win = qt_on(win, qt_item("show-inline"), "pressed", on_qt_inline)
     win = qt_on(win, qt_item("show-prose"), "pressed", on_qt_prose)
     win = qt_on(win, qt_item("export-md"), "pressed", on_qt_export_md)
@@ -4431,7 +4476,8 @@ program main(args)
     G.app["qt_assistant_handlers"] = [ { target: "asst_where", event: "pressed", handler: on_qt_ask },
                                        { target: "asst_send", event: "pressed", handler: on_qt_asst_send },
                                        { target: "asst_clear", event: "pressed", handler: on_qt_asst_clear },
-                                       { target: "asst_stop", event: "pressed", handler: on_qt_asst_stop } ]
+                                       { target: "asst_stop", event: "pressed", handler: on_qt_asst_stop },
+                                       { target: "asst_log", event: "link", handler: on_qt_asst_link } ]
     G.app["qt_editor_handlers"] = [ { event: "wheel", handler: on_qt_editor_wheel },
                                     { event: "gutter", handler: on_qt_editor_gutter },
                                     { event: "changed", handler: on_qt_editor_changed } ]
@@ -4749,11 +4795,11 @@ program main(args)
         print "-- Assistant > Open Assistant --"
         z = ui.invoke(win, qt_item("open-assistant"), "press")
         print "  tabs: " + string(ui.tabs(win, studio_shell_qt.part_tabs())) + ", in front: " + string(ui.read(win, studio_shell_qt.part_tabs(), "index"))
-        print "  " + ui.read(win, "asst_log", "text")
+        print "  " + replace(ui.read(win, "asst_log", "text"), args[2], "<proj>")
         print "  " + ui.read(win, "asst_tray_head", "text")
         print "-- Where was I?, with no key anywhere: Studio's note goes into the conversation --"
         z = ui.invoke(win, "asst_where", "press")
-        print qt_bar(ui.read(win, "asst_log", "text"))
+        print qt_bar(replace(ui.read(win, "asst_log", "text"), args[2], "<proj>"))
         print "-- every read tool the assistant is offered has a callable --"
         print "  read tools " + string(qt_read_tool_count()) + ", wrapped " + string(count(qt_agent_tools()))
         print "-- Where was I?, against a scripted provider that calls git_status first --"
@@ -4762,12 +4808,12 @@ program main(args)
         G.app["agent_handle"] = h
         z = ui.invoke(win, "asst_where", "press")
         print "  rounds: " + string(G.agent_round)
-        print qt_bar(qt_tail(ui.read(win, "asst_log", "text"), 3))
+        print qt_bar(qt_tail(replace(ui.read(win, "asst_log", "text"), args[2], "<proj>"), 3))
         print "-- Where was I?, against a provider that refuses the request (HTTP 400): Studio stays open --"
         G.app["agent_handle"] = llm.with_transport(llm.anthropic("claude-sonnet-4-6", "sk-offline"), qt_refusing_reply)
         z = ui.invoke(win, "asst_where", "press")
         print "  the window is still open: " + string(ui.is_open(win))
-        print qt_bar(qt_tail(ui.read(win, "asst_log", "text"), 1))
+        print qt_bar(qt_tail(replace(ui.read(win, "asst_log", "text"), args[2], "<proj>"), 1))
         print "-- Where was I?, with Claude Code chosen: a message to the CLI, not the provider --"
         z = ui.invoke(win, qt_item("backend-claude"), "press")
         z = ui.invoke(win, "asst_where", "press")
@@ -4778,7 +4824,7 @@ program main(args)
             z = qt_assistant_tick()
             sleep(0.05)
         end while
-        print qt_bar(qt_tail(ui.read(win, "asst_log", "text"), 3))
+        print qt_bar(qt_tail(replace(ui.read(win, "asst_log", "text"), args[2], "<proj>"), 3))
         z = ui.invoke(win, qt_item("backend-provider"), "press")
 
         print "-- a message from the composer, its reply held --"
@@ -4799,7 +4845,7 @@ program main(args)
         z = ui.invoke(win, qt_item("new-workspace"), "press")
         x = timer.stop(answering)
         z = ui.invoke(win, qt_item("open-assistant"), "press")
-        print "  in front: " + G.app.model.workspace.name + ", its conversation: " + ui.read(win, "asst_log", "text")
+        print "  in front: " + G.app.model.workspace.name + ", its conversation: " + replace(ui.read(win, "asst_log", "text"), args[2], "<proj>")
         z = ui.write(win, "asst_input", "typed in Second, not sent")
         z = ui.write(win, studio_shell_qt.part_ws_pick(), "workspace")
         print "  back in the first: the composer [" + ui.read(win, "asst_input", "text") + "], " + ui.read(win, "asst_state", "text")
@@ -4814,9 +4860,9 @@ program main(args)
             sleep(0.05)
         end while
         print "  " + ui.read(win, studio_shell_qt.part_status(), "text")
-        print "  Second's conversation is untouched: " + ui.read(win, "asst_log", "text")
+        print "  Second's conversation is untouched: " + replace(ui.read(win, "asst_log", "text"), args[2], "<proj>")
         z = ui.write(win, studio_shell_qt.part_ws_pick(), "workspace")
-        print qt_bar(qt_tail(ui.read(win, "asst_log", "text"), 4))
+        print qt_bar(qt_tail(replace(ui.read(win, "asst_log", "text"), args[2], "<proj>"), 4))
 
         print "-- Attach to Assistant: the active file, then the section's result --"
         z = ui.invoke(win, qt_item("attach-active"), "press")
@@ -4862,11 +4908,11 @@ program main(args)
         end while
         z = qt_redraw()
         print "  shown afterwards: " + string(ui.read(win, "asst_stop", "visible"))
-        print qt_bar(qt_tail(ui.read(win, "asst_log", "text"), 2))
+        print qt_bar(qt_tail(replace(ui.read(win, "asst_log", "text"), args[2], "<proj>"), 2))
 
         print "-- the transcript is Markdown, shown rendered, and keeps the reader's place --"
         shown = ui.read(win, "asst_log", "shown_text")
-        print "  written with **: " + string(contains(ui.read(win, "asst_log", "text"), "**")) + "; shown with **: " + string(contains(shown, "**"))
+        print "  written with **: " + string(contains(replace(ui.read(win, "asst_log", "text"), args[2], "<proj>"), "**")) + "; shown with **: " + string(contains(shown, "**"))
         ws_id = G.app.model.workspace.id
         for i = 1 to 12
             G.app = studio_assistant.add_local(G.app, ws_id, "question " + string(i), "an answer with `code` and **bold**, number " + string(i), true)
@@ -6269,6 +6315,9 @@ program main(args)
     end if
 
     if mode = "cold" then
+        ' New Project's default folder is this test's own home, never the
+        ' person's ~/projects: these tiers press Create with the defaults.
+        G.app = studio_ui.set_projects_dir(G.app, G.app.paths.home + "/projects").app
         ' A COLD HOME TO A FILE IN THE BROWSER -- the retired `ui_gui_cold`. The
         ' one path in this application that cannot be allowed to break: nothing
         ' at all, New Project as the way in, and a project with a file to click.
@@ -6625,6 +6674,9 @@ program main(args)
     end if
 
     if mode = "press" then
+        ' New Project's default folder is this test's own home, never the
+        ' person's ~/projects: these tiers press Create with the defaults.
+        G.app = studio_ui.set_projects_dir(G.app, G.app.paths.home + "/projects").app
         ' PRESSING EVERY CONTROL, FOR REAL, WITH NO DISPLAY.
         '
         ' This is what replaces `ui_gui_menus` and `ui_gui_name`, and it is

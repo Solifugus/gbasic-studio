@@ -20,7 +20,7 @@
     |**Studio** -- no reply: the API provider did not answer: llm: request failed (HTTP 400) after 0 retries. The provider refused the request -- usually the API key Studio found (its secret store, or ANTHROPIC_API_KEY / OPENAI_API_KEY in the environment) has no credit or is not valid. Assistant > Answer with Claude Code or Codex uses your own sign-in instead.
 -- Where was I?, with Claude Code chosen: a message to the CLI, not the provider --
   assistant-sent; waiting: 1
-    |**You** -- in qtview_assistant_proj
+    |**You** -- in [qtview_assistant_proj](<<proj>>)
     |Where was I? Tell me briefly what I was doing in this workspace and what is likely next.
     |*stopped -- no reply*
 -- a message from the composer, its reply held --
@@ -33,7 +33,7 @@
 -- the reply released, with Second in front --
   the Assistant replied in workspace
   Second's conversation is untouched: *No conversation yet. Write below and press Send.*
-    |**You** -- in qtview_assistant_proj
+    |**You** -- in [qtview_assistant_proj](<<proj>>)
     |hello from the window
     |**Assistant**
     |you said: hello from the window | ran in: alpha | history: 3
@@ -56,7 +56,7 @@
     |
     |--- end of <proj>/README.md ---
 -- sent with it: the transcript names the attachment --
-    |**You** -- in qtview_assistant_proj
+    |**You** -- in [qtview_assistant_proj](<<proj>>)
     |*attached file: <proj>/README.md*
     |what is this file?
     |**Assistant**
@@ -90,4 +90,4 @@ annotating line 1 of the editor
 pointing somewhere else takes the notes away
   note marks: []
 pointing at something that is not there
-  action=point_at — no widget named "run_panel"; there is browser, tabs, editor, gutter, run_strip, output, results, branches, assistant, name_field, run_button, save_button, project_menu, file_menu, overlay_strip
+  action=point_at — no widget named "run_panel"; there is browser, tabs, editor, gutter, run_strip, output, results, branches, assistant, name_field, run_button, save_button, workspace_menu, file_menu, overlay_strip

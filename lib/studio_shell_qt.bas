@@ -1001,7 +1001,13 @@ function new_project_window(opts, license_ids)
                             tip: "What the project is called. The DIRECTORY is a slug of this, so \"My Thing\" lands in my-thing." }),
                      part("field", "location",
                           { label: "Location",
-                            tip: "The directory the project directory is made inside. ~/ and relative paths work." }),
+                            tip: "The directory the project directory is made inside. ~/ and relative paths work. Settings > Default Project Folder… sets where this starts." }),
+                     ' WHERE IT GOES IN STUDIO: its own workspace, usually, or
+                     ' this one (Matthew, 2026-12-07). The choice's list is
+                     ' set after the window opens, like the licence's.
+                     part("choice", "place",
+                          { label: "Open in", radios: true,
+                            tip: "A new workspace, named after the project, holds just this project -- switch back to what you were doing from the workspace list. Or add the project's folder to the workspace you are in." }),
                      part("field", "author",
                           { label: "Author",
                             tip: "Who a licence names as the copyright holder. Taken from git's user.name when there is one." }),
@@ -1110,6 +1116,12 @@ function shortcut_for(action)
     end if
     if action = "text-reset" then
         return "Ctrl+0"
+    end if
+    if action = "add-file" then
+        return "Ctrl+O"
+    end if
+    if action = "open-folder" then
+        return "Ctrl+Shift+O"
     end if
     if action = "new-file" then
         return "Ctrl+N"
@@ -1588,7 +1600,7 @@ end function
 ' a pane hidden behind another tab is a cue nobody sees.
 '
 ' THREE NAMES POINT AT THE TOOLBAR, and that is a stated limit. `save_button`
-' is a QAction (a toolbar entry is not a widget), and `project_menu` and
+' is a QAction (a toolbar entry is not a widget), and `workspace_menu` and
 ' `file_menu` are menu-bar menus, which gBASIC does not name at all -- and a
 ' cue on an item inside a shut menu draws nothing and reports success, the
 ' exact failure `agent_widgets` exists to stop. The toolbar holds Save, New
@@ -1631,7 +1643,7 @@ function teach_target(app, name)
     if name = "overlay_strip" then
         return { part: "ov_edit", dock: studio_shell_qt.part_side_dock("branch") }
     end if
-    if contains(["save_button", "project_menu", "file_menu"], name) then
+    if contains(["save_button", "workspace_menu", "file_menu"], name) then
         return { part: studio_shell_qt.part_toolbar(), dock: "" }
     end if
     return { part: "", dock: "" }
@@ -1643,7 +1655,7 @@ end function
 function teachable()
     return ["browser", "tabs", "editor", "gutter", "run_strip", "output",
             "results", "branches", "assistant", "name_field",
-            "run_button", "save_button", "project_menu",
+            "run_button", "save_button", "workspace_menu",
             "file_menu", "overlay_strip"]
 end function
 

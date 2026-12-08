@@ -1,7 +1,7 @@
 == Add Folder, Add File, and what Add File refuses ==
 -> Add Folder: adopted proj-2 ui_roots_beta
 -> Add File: file-added ui_roots_loose.txt
-   added ui_roots_loose.txt to the workspace
+   added ui_roots_loose.txt to the workspace, beside its folders
 -> Add File on a folder: is-folder ui_roots_beta
 -> Add File on nothing: no-file nope.txt
 nav rows=9

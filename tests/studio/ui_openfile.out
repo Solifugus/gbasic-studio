@@ -1,0 +1,19 @@
+-> Open File… src/a.bas, inside the workspace's folder: file-opened a.bas
+  loose files: 0, selected: <proj>/src/a.bas
+-> Open File… a file outside every folder: file-added loose.txt
+  loose files: 1, tabs: 2
+-> Open File… it again: file-opened loose.txt
+  loose files: 1, tabs: 2
+-> Open File… a folder: is-folder elsewhere
+-> Open File… a file that is not there: no-file gone.txt
+-- links in the transcript --
+  - `Write` [`<out>/new.bas`](<<out>/new.bas>) -- ran
+  - `Bash` `ls -la` -- ran
+  x   (a path with < is not linked)
+  a relative path is the request's directory's: /w/src/x.bas, /abs/y, []
+-> a folder link pressed: adopted proj-2 elsewhere
+  roots: 2
+-> pressed again: activated proj-2 elsewhere
+  roots: 2
+-> a file link, now under a folder of the workspace: file-opened inside.bas
+  loose files: 1

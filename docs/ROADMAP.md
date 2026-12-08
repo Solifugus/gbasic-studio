@@ -259,6 +259,10 @@ holds the login, and Studio reads back the answer.
 
 ### Starting a project (Matthew, 2026-12-07)
 
+*Built 2026-12-07, except the agent's two tools:* the Default Project Folder
+setting, New Project's "Open in" (a new workspace by default), no Project
+menu (the workspace is the one unit; folders are File's). See CLAUDE.md.
+
 Reported: Project > New Project… offered `~/.gbasic-studio/projects`, a hidden
 folder; and a project the Assistant made (under `~/development`) never showed
 on the left, because the agent wrote it to disk and the bridge can only read.

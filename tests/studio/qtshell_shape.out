@@ -1,11 +1,14 @@
 == the window, cold ==
 window studio
   menu "Workspace"
+    item mi_new_project
     item mi_new_workspace
+    separator
     item mi_rename_workspace
     item mi_switch_workspace
-    separator
     item mi_remove_workspace
+    separator
+    item mi_open_samples
     item mi_kept_drafts
   menu "View"
     item mi_show_files
@@ -15,21 +18,19 @@ window studio
     item mi_show_section
     item mi_show_branches
     item mi_show_git
-  menu "Project"
-    item mi_new_project
-    item mi_open_folder
-    item mi_add_file
-    item mi_open_samples
-    separator
-    item mi_project_file
-    item mi_close_project
   menu "File"
+    item mi_add_file
+    item mi_open_folder
+    separator
     item mi_new_file
     item mi_new_folder
     item mi_open_data
     separator
     item mi_rename
     item mi_delete
+    separator
+    item mi_close_project
+    item mi_project_file
     separator
     item mi_reload
     item mi_close_tab
@@ -85,6 +86,7 @@ window studio
     separator
     item mi_ai_connect
     separator
+    item mi_projects_dir
     item mi_restore_session
   popup nav_menu
     item ctx_open
@@ -185,10 +187,12 @@ window studio
           stretch
 == and every option in it ==
   /studio                                             height=800 title=gBASIC Studio — ws width=1200
+  /studio/mi_new_project                              label=New Project… tip=Make a new project folder -- name it, choose where it goes on disk, pick what to create -- and open it in a workspace of its own, or in this one.
   /studio/mi_new_workspace                            label=New Workspace… tip=Start an empty workspace -- you are asked for its name -- and switch to it. The one you leave keeps its folders, its tabs and your place in each file. The + beside the workspace list does the same.
   /studio/mi_rename_workspace                         label=Rename Workspace… tip=Give this workspace another name; you are asked for it.
   /studio/mi_switch_workspace                         label=Switch Workspace… shortcut=Ctrl+Alt+W tip=Open the workspace list at the top of the Files pane: the arrow keys move through it and Return switches.
   /studio/mi_remove_workspace                         label=Remove Workspace tip=Take this workspace out of Studio. Its folders and files are untouched, and unsaved edits only it had open are kept as drafts. Press it twice: the first press arms it.
+  /studio/mi_open_samples                             label=Open Samples tip=Open a project of small sample programs, each saying what to try. Your own copy, made the first time, so edit them freely.
   /studio/mi_kept_drafts                              label=Show Kept Drafts tip=Add the folder holding unsaved edits kept from removed workspaces to this workspace, so you can open them.
   /studio/mi_show_files                               label=Files tip=Show this pane and bring it to the front -- how a pane closed with its × comes back.
   /studio/mi_show_console                             label=Console tip=Show this pane and bring it to the front -- how a pane closed with its × comes back.
@@ -196,17 +200,15 @@ window studio
   /studio/mi_show_section                             label=Section tip=Show this pane and bring it to the front -- how a pane closed with its × comes back.
   /studio/mi_show_branches                            label=Branches tip=Show this pane and bring it to the front -- how a pane closed with its × comes back.
   /studio/mi_show_git                                 label=Git tip=Show this pane and bring it to the front -- how a pane closed with its × comes back.
-  /studio/mi_new_project                              label=New Project… tip=Open the New Project window: name it, choose where it goes, and pick what to create.
-  /studio/mi_open_folder                              label=Add Folder… tip=Choose a folder to add to this workspace as a root: a project or a plain reference folder. The chooser starts at a path typed in the name field, if there is one.
-  /studio/mi_add_file                                 label=Add File… tip=Choose a single file to add to this workspace, beside the folders, and open it.
-  /studio/mi_open_samples                             label=Open Samples tip=Open a project of small sample programs, each saying what to try. Your own copy, made the first time, so edit them freely.
-  /studio/mi_project_file                             label=Add Project File tip=Write a .gstudio.json in this project: a stable id so its saved state survives the folder moving, plus a place to list what the browser should hide and pin which gBASIC it runs under. Studio never creates this on its own.
-  /studio/mi_close_project                            label=Remove Folder tip=Take the folder holding the current selection out of this workspace, and close its tabs here. The folder is untouched and Add Folder puts it back.
+  /studio/mi_add_file                                 label=Open File… shortcut=Ctrl+O tip=Choose a file and open it in a tab. A file outside this workspace's folders is added beside them in the Files pane, so it is there to come back to.
+  /studio/mi_open_folder                              label=Add Folder… shortcut=Ctrl+Shift+O tip=Choose a folder to add to this workspace as a root: a project or a plain reference folder. The chooser starts at a path typed in the name field, if there is one.
   /studio/mi_new_file                                 label=New File shortcut=Ctrl+N tip=Create a file named by the header field — in the selected folder, the folder holding the selected file, or the project root.
   /studio/mi_new_folder                               label=New Folder tip=Create a folder named by the header field — in the selected folder, the folder holding the selected file, or the project root.
   /studio/mi_open_data                                label=Open Data File… tip=Open a large delimited data file in the data view: read a window at a time, its rows that will not parse listed, and editable line by line.
   /studio/mi_rename                                   label=Rename Selected tip=Rename the selected file or folder to what the header field says.
   /studio/mi_delete                                   label=Delete Selected tip=Delete the selected file or folder from disk. Press it twice: the first press arms it.
+  /studio/mi_close_project                            label=Remove Folder from Workspace tip=Take the folder holding the current selection out of this workspace, and close its tabs here. The folder is untouched and Add Folder puts it back.
+  /studio/mi_project_file                             label=Add .gstudio.json to Folder tip=Write a .gstudio.json in the folder holding the current selection: a stable id so its saved state survives the folder moving, plus a place to list what the browser should hide, its databases, and which gBASIC it runs under. Studio never creates this on its own.
   /studio/mi_reload                                   label=Reload Changed Files tip=Check every open document against the file on disk: re-read the ones you have not edited, and flag the ones you have as conflicts. Nothing you typed is discarded.
   /studio/mi_close_tab                                label=Close Tab shortcut=Ctrl+W tip=Close the active document's tab. Unsaved text is discarded, so press it twice — the first press arms it.
   /studio/mi_export_md                                label=Export as Markdown tip=Write the open file as one Markdown document beside it: the documentation comments as prose, the code as listings, and each section's last result under it. A result whose code changed since it ran is left out. The document opens in a tab.
@@ -244,6 +246,7 @@ window studio
   /studio/mi_show_inline                              checkable=true checked=true label=Show results under sections tip=Show each section's last result in the editor, under the section that made it. Display only: nothing is written into the file.
   /studio/mi_show_prose                               checkable=true checked=true label=Show documentation comments as prose tip=Show comment lines that begin with '' as formatted Markdown, in place of the comment. Put the caret on one to edit it as text. The file keeps the comments.
   /studio/mi_ai_connect                               checkable=true checked=false label=Let AI Sessions Connect tip=Let AI sessions on this computer (Claude Code, through ./studio bridge) connect to this window and read the workspace each one is bound to. Off by default; turning it off closes every connection.
+  /studio/mi_projects_dir                             label=Default Project Folder… tip=Choose the folder New Project starts in. ~/projects until you choose another.
   /studio/mi_restore_session                          checkable=true checked=true label=Reopen last session on start tip=Whether Studio reopens the projects and files you had open. Read when Studio starts, so it takes effect on the next launch.
   /studio/nav_menu/ctx_open                           label=Open
   /studio/nav_menu/ctx_open_data                      label=Open as Data
@@ -252,7 +255,7 @@ window studio
   /studio/nav_menu/ctx_new_folder_here                label=New Folder here
   /studio/nav_menu/ctx_rename                         label=Rename…
   /studio/nav_menu/ctx_delete                         label=Delete
-  /studio/nav_menu/ctx_project_file                   label=Add project file
+  /studio/nav_menu/ctx_project_file                   label=Add .gstudio.json
   /studio/nav_menu/ctx_close_project                  label=Remove from workspace
   /studio/nav_menu/ctx_remove_file                    label=Remove from workspace
   /studio/tab_menu/tabm_tab_close                     label=Close
@@ -310,7 +313,7 @@ window studio
   /studio/book/page_welcome                           margin=12 spacing=6
   /studio/book/page_welcome/welcome                   label=Open a file from the browser, or File ▸ New File.
 == every name it declares ==
-  mi_new_workspace mi_rename_workspace mi_switch_workspace mi_remove_workspace mi_kept_drafts mi_show_files mi_show_console mi_show_search mi_show_section mi_show_branches mi_show_git mi_new_project mi_open_folder mi_add_file mi_open_samples mi_project_file mi_close_project mi_new_file mi_new_folder mi_open_data mi_rename mi_delete mi_reload mi_close_tab mi_export_md mi_export_measured mi_find mi_replace mi_find_in_files mi_find_next mi_find_prev mi_clear_marks mi_run_section mi_run_advance mi_run_all mi_stop mi_force_stop mi_live mi_restart_live mi_open_assistant mi_close_assistant mi_backend_provider mi_backend_claude mi_backend_codex mi_attach_active mi_attach_result mi_attach_pick mi_clear_attachments mi_check_lesson mi_export_student mi_theme_system mi_theme_dark mi_text_bigger mi_text_smaller mi_text_reset mi_show_whitespace mi_show_inline mi_show_prose mi_ai_connect mi_restore_session nav_menu ctx_open ctx_open_data ctx_attach ctx_new_file_here ctx_new_folder_here ctx_rename ctx_delete ctx_project_file ctx_close_project ctx_remove_file tab_menu tabm_tab_close tabm_tab_copy_path toolbar save tb_reload tb_open_folder tb_new_file tb_new_folder tb_whitespace dock_files ws_pick ws_new files text depth dock_console console run_strip run_btn run_all_btn stop_btn force_btn live_chk restart_btn snippet_btn schema_btn run_section run_standing run_state run_live run_branch prefix_head prefix_body target_head target_body err_head err_body dock_find find_title find_list dock_branch branch_list bind_btn ov_edit ov_save ov_compare ov_rebase ov_promote ov_discard ov_editor ov_diff dock_results results_body dock_git git_body status ai_status name_field book page_welcome welcome
+  mi_new_project mi_new_workspace mi_rename_workspace mi_switch_workspace mi_remove_workspace mi_open_samples mi_kept_drafts mi_show_files mi_show_console mi_show_search mi_show_section mi_show_branches mi_show_git mi_add_file mi_open_folder mi_new_file mi_new_folder mi_open_data mi_rename mi_delete mi_close_project mi_project_file mi_reload mi_close_tab mi_export_md mi_export_measured mi_find mi_replace mi_find_in_files mi_find_next mi_find_prev mi_clear_marks mi_run_section mi_run_advance mi_run_all mi_stop mi_force_stop mi_live mi_restart_live mi_open_assistant mi_close_assistant mi_backend_provider mi_backend_claude mi_backend_codex mi_attach_active mi_attach_result mi_attach_pick mi_clear_attachments mi_check_lesson mi_export_student mi_theme_system mi_theme_dark mi_text_bigger mi_text_smaller mi_text_reset mi_show_whitespace mi_show_inline mi_show_prose mi_ai_connect mi_projects_dir mi_restore_session nav_menu ctx_open ctx_open_data ctx_attach ctx_new_file_here ctx_new_folder_here ctx_rename ctx_delete ctx_project_file ctx_close_project ctx_remove_file tab_menu tabm_tab_close tabm_tab_copy_path toolbar save tb_reload tb_open_folder tb_new_file tb_new_folder tb_whitespace dock_files ws_pick ws_new files text depth dock_console console run_strip run_btn run_all_btn stop_btn force_btn live_chk restart_btn snippet_btn schema_btn run_section run_standing run_state run_live run_branch prefix_head prefix_body target_head target_body err_head err_body dock_find find_title find_list dock_branch branch_list bind_btn ov_edit ov_save ov_compare ov_rebase ov_promote ov_discard ov_editor ov_diff dock_results results_body dock_git git_body status ai_status name_field book page_welcome welcome
 == the title carries the marker too, which is conventional ==
   cold: gBASIC Studio — ws
 == and where the record puts each dock, before any window exists ==

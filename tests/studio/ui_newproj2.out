@@ -13,21 +13,16 @@ plan: planned files=main.bas,README.md,LICENSE,.gitignore git=true projfile=true
 -> no-license: no text shipped for Nonesuch — check share/licenses
 nothing was created=true
 == create it for real ==
--> Create: project-created My Thing — main.bas, README.md, LICENSE, .gitignore, .gstudio.json, git
-nav rows=11
-  [project] ▾ Alpha
-  [dir]   ▸ docs
-  [dir]   ▸ made
-  [dir]   ▸ src
-  [file]     README.md
-  [file]     main.bas
+-> Create: project-created My Thing — main.bas, README.md, LICENSE, .gitignore, .gstudio.json, git, in its own workspace
+nav rows=5
   [project] ▾ My Thing
   [file]     .gstudio.json
   [file]     LICENSE
   [file]     README.md
   [file]     main.bas
 selected=my-thing
-tabs=0
+tabs=1
+  * doc-1 main.bas
 on disk: .git .gitignore .gstudio.json LICENSE README.md main.bas
 -- main.bas --
 ' My Thing
@@ -56,6 +51,6 @@ Copyright (c) 2025 A. Author
 == the same name again lands on a directory that is there ==
 -> Create again: exists my-thing
 == a licence copied verbatim carries no placeholder ==
--> Create Apache: project-created Second — main.bas, LICENSE
+-> Create Apache: project-created Second — main.bas, LICENSE, in its own workspace
 has a placeholder=false
 is the Apache licence=true

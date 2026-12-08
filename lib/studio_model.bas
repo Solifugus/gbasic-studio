@@ -172,6 +172,10 @@ library studio_model
             ' request at a time) or "claude-code" (the Claude Code CLI on the
             ' person's own sign-in, a conversation it keeps per workspace).
             assistant_backend: "provider",
+            ' Where New Project makes a project unless told otherwise
+            ' (Matthew, 2026-12-07): "~/projects" by default, a setting
+            ' because his live in ~/development. Never Studio's own home.
+            projects_dir: "~/projects",
             recent_limit: 10
         }
     end function

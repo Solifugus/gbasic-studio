@@ -1,10 +1,13 @@
 == the header menus ==
 Workspace (workspace)
+  new-project       New Project…
   new-workspace     New Workspace…
+  --
   rename-workspace  Rename Workspace…
   switch-workspace  Switch Workspace…
-  --
   remove-workspace  Remove Workspace
+  --
+  open-samples      Open Samples
   kept-drafts       Show Kept Drafts
 View (view)
   show-files        Files
@@ -14,21 +17,19 @@ View (view)
   show-section      Section
   show-branches     Branches
   show-git          Git
-Project (project)
-  new-project       New Project…
-  open-folder       Add Folder…
-  add-file          Add File…
-  open-samples      Open Samples
-  --
-  project-file      Add Project File
-  close-project     Remove Folder
 File (file)
+  add-file          Open File…
+  open-folder       Add Folder…
+  --
   new-file          New File
   new-folder        New Folder
   open-data         Open Data File…
   --
   rename            Rename Selected
   delete            Delete Selected
+  --
+  close-project     Remove Folder from Workspace
+  project-file      Add .gstudio.json to Folder
   --
   reload            Reload Changed Files
   close-tab         Close Tab
@@ -84,9 +85,10 @@ Settings (settings)
   --
   ai-connect        Let AI Sessions Connect
   --
+  projects-dir      Default Project Folder…
   restore-session   Reopen last session on start
 == every item has a label and a hint, and no two share a label ==
-items=60 problems=0
+items=61 problems=0
 == an item nobody declared ==
   unknown -> no-such-item
   hint    -> []

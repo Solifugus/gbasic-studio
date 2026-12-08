@@ -1618,19 +1618,75 @@ library studio_ui
     ' The options record the window starts from, and the shape `project_plan`
     ' consumes. Plain data, so the headless driver builds one directly.
     function default_options(app, home)
+        place = studio_ui.place_new()
+        ws = app.model.workspace
+        if ws != nothing then
+            if studio_ui._ws_empty(ws) then
+                place = studio_ui.place_this()
+            end if
+        end if
         return {
             name: studio_ui.next_project_name(app),
-            ' Shown as `~/...` when it is under your home, the way a person
-            ' writes it -- and the way a book figure must show it, since the
-            ' full path names the machine. `project_plan` expands it back.
-            location: studio_ui.tilde_path(home + "/projects", studio_ui.home_dir()),
+            ' The Default Project Folder setting, shown as `~/...` when it is
+            ' under your home, the way a person writes it -- and the way a
+            ' book figure must show it, since the full path names the
+            ' machine. `project_plan` expands it back.
+            location: studio_ui.tilde_path(studio_ui.expand_path(studio_ui.projects_dir(app), studio_ui.home_dir(), studio_ui.launch_dir()), studio_ui.home_dir()),
             author: studio_ui.default_author(),
             main: true,
             projfile: false,
             readme: false,
             git: false,
-            license: "none"
+            license: "none",
+            ' Where the project goes in Studio. A NEW WORKSPACE by default
+            ' (Matthew: "not always but usually"); this one when it is still
+            ' empty, which a new workspace would only leave behind.
+            place: place
         }
+    end function
+
+    ' New Project's "Open in" choice, in the words the window shows.
+    function place_new()
+        return "a new workspace"
+    end function
+
+    function place_this()
+        return "this workspace"
+    end function
+
+    function places()
+        return [studio_ui.place_new(), studio_ui.place_this()]
+    end function
+
+    function _ws_empty(ws)
+        return count(ws.projects) = 0 and count(default(ws["files"], [])) = 0
+    end function
+
+    ' The Default Project Folder setting: where New Project starts. Guarded:
+    ' anything but a non-empty string is "~/projects".
+    function projects_dir(app)
+        v = app.model.settings["projects_dir"]
+        if is_string(v) then
+            if trim(v) != "" then
+                return trim(v)
+            end if
+        end if
+        return "~/projects"
+    end function
+
+    ' Settings > Default Project Folder…, given the folder chosen. Kept as
+    ' `~/...` under your home, so a home that moves keeps meaning it.
+    function set_projects_dir(app, raw)
+        p = trim(default(raw, ""))
+        if p = "" then
+            return { app: app, action: "no-path", detail: "" }
+        end if
+        full = studio_ui.expand_path(p, studio_ui.home_dir(), studio_ui.launch_dir())
+        shown = studio_ui.tilde_path(full, studio_ui.home_dir())
+        st = app.model.settings
+        st.projects_dir = shown
+        app.model.settings = st
+        return { app: app, action: "projects-dir-set", detail: shown }
     end function
 
     ' Who a licence would name. `git config user.name` is the one place on a
@@ -1931,10 +1987,36 @@ library studio_ui
             app = studio.create_registered_workspace(app, "workspace")
             ws = app.model.workspace
         end if
+        ' WHERE IT GOES IN STUDIO. A new workspace named after the project,
+        ' unless "this workspace" was chosen -- or this one is still EMPTY,
+        ' which a new one would only leave behind. An empty workspace that
+        ' still has its made-up name ("Workspace 1") takes the project's.
+        place = default(opts["place"], studio_ui.place_this())
+        own = false
+        if studio_ui._ws_empty(ws) then
+            if not is_unknown(match(ws.name, "^Workspace [0-9]+$")) then
+                if studio_ui._workspace_named(app, plan.name) = nothing then
+                    ws.name = plan.name
+                    app = studio.set_workspace(app, ws)
+                end if
+            end if
+        else if place = studio_ui.place_new() then
+            app = studio.create_workspace(app, studio_ui._free_workspace_name(app, plan.name))
+            ws = app.model.workspace
+            own = true
+        end if
         ws = studio_model.add_project(ws, plan.name, plan.path)
         proj = studio_model.last_project(ws)
         ws = studio_model.set_selected_path(ws, plan.path)
         app = studio.set_workspace(app, ws)
+        ' The file to start in, open in a tab.
+        if contains(made, "main.bas") then
+            o = studio.open_file(app, proj.id, plan.path + "/main.bas")
+            app = o.app
+        end if
+        if own then
+            made = append(made, "in its own workspace")
+        end if
         ' Its OWN action, not the "created" that New File answers with. That
         ' one reduces its detail to a single token, which for a project is the
         ' minted id — "created proj-1", about a thing the user named. Here the
@@ -3074,7 +3156,7 @@ library studio_ui
             return "Delete"
         end if
         if action = "project-file" then
-            return "Add project file"
+            return "Add .gstudio.json"
         end if
         if action = "close-project" then
             return "Remove from workspace"
@@ -3675,20 +3757,26 @@ library studio_ui
     ' way in.
     function menus()
         out = []
+        ' ONE UNIT IN THE WINDOW: the workspace (Matthew, 2026-12-07: a
+        ' project and a workspace "should be clear and intuitive"). New
+        ' Project makes a folder AND, usually, a workspace for it; the folders
+        ' themselves are File's (Add Folder…, Remove Folder from Workspace).
         out = append(out, { id: "workspace", label: "Workspace",
-                            items: ["new-workspace", "rename-workspace", "switch-workspace", "-",
-                                    "remove-workspace", "kept-drafts"] })
+                            items: ["new-project", "new-workspace", "-",
+                                    "rename-workspace", "switch-workspace", "remove-workspace", "-",
+                                    "open-samples", "kept-drafts"] })
         ' VIEW: every pane's × only HIDES it, and this is how it comes back
         ' (Matthew, 2026-12-07: "it just disappears the pane").
         out = append(out, { id: "view", label: "View",
                             items: ["show-files", "show-console", "show-search", "-",
                                     "show-section", "show-branches", "show-git"] })
-        out = append(out, { id: "project", label: "Project",
-                            items: ["new-project", "open-folder", "add-file", "open-samples", "-",
-                                    "project-file", "close-project"] })
+        ' FILE opens: Open File… and Add Folder… are where a person looks for
+        ' them (Matthew, 2026-12-07), and were under Project.
         out = append(out, { id: "file", label: "File",
-                            items: ["new-file", "new-folder", "open-data", "-",
+                            items: ["add-file", "open-folder", "-",
+                                    "new-file", "new-folder", "open-data", "-",
                                     "rename", "delete", "-",
+                                    "close-project", "project-file", "-",
                                     "reload", "close-tab", "-",
                                     "export-md", "export-measured"] })
         ' Notepad++'s Search menu: Find and Replace open the one window (Ctrl+H
@@ -3723,7 +3811,7 @@ library studio_ui
                                     "text-bigger", "text-smaller", "text-reset", "-",
                                     "show-whitespace", "show-inline", "show-prose", "-",
                                     "ai-connect", "-",
-                                    "restore-session"] })
+                                    "projects-dir", "restore-session"] })
         return out
     end function
 
@@ -3760,7 +3848,7 @@ library studio_ui
             return "Add Folder…"
         end if
         if action = "add-file" then
-            return "Add File…"
+            return "Open File…"
         end if
         if action = "new-workspace" then
             return "New Workspace…"
@@ -3826,10 +3914,13 @@ library studio_ui
             return "Open Samples"
         end if
         if action = "project-file" then
-            return "Add Project File"
+            return "Add .gstudio.json to Folder"
         end if
         if action = "close-project" then
-            return "Remove Folder"
+            return "Remove Folder from Workspace"
+        end if
+        if action = "projects-dir" then
+            return "Default Project Folder…"
         end if
         if action = "new-file" then
             return "New File"
@@ -4060,13 +4151,13 @@ library studio_ui
     ' comes from.
     function menu_hint(action)
         if action = "new-project" then
-            return "Open the New Project window: name it, choose where it goes, and pick what to create."
+            return "Make a new project folder -- name it, choose where it goes on disk, pick what to create -- and open it in a workspace of its own, or in this one."
         end if
         if action = "open-folder" then
             return "Choose a folder to add to this workspace as a root: a project or a plain reference folder. The chooser starts at a path typed in the name field, if there is one."
         end if
         if action = "add-file" then
-            return "Choose a single file to add to this workspace, beside the folders, and open it."
+            return "Choose a file and open it in a tab. A file outside this workspace's folders is added beside them in the Files pane, so it is there to come back to."
         end if
         if action = "backend-provider" then
             return "The Assistant asks an API provider (a key in Studio's secret store or the environment), one request at a time."
@@ -4117,7 +4208,10 @@ library studio_ui
             return "Open a project of small sample programs, each saying what to try. Your own copy, made the first time, so edit them freely."
         end if
         if action = "project-file" then
-            return "Write a .gstudio.json in this project: a stable id so its saved state survives the folder moving, plus a place to list what the browser should hide and pin which gBASIC it runs under. Studio never creates this on its own."
+            return "Write a .gstudio.json in the folder holding the current selection: a stable id so its saved state survives the folder moving, plus a place to list what the browser should hide, its databases, and which gBASIC it runs under. Studio never creates this on its own."
+        end if
+        if action = "projects-dir" then
+            return "Choose the folder New Project starts in. ~/projects until you choose another."
         end if
         if action = "close-project" then
             return "Take the folder holding the current selection out of this workspace, and close its tabs here. The folder is untouched and Add Folder puts it back."
@@ -4388,6 +4482,17 @@ library studio_ui
     ' EMPTY (the first workspace of a home is the one that adopts what was
     ' open) and goes in front; the one left keeps everything.
     ' The name a new workspace is offered: "Workspace N", not yet taken.
+    ' `name`, or `name 2`, `name 3`... -- the first no workspace has.
+    function _free_workspace_name(app, name)
+        n = 1
+        try_name = name
+        while studio_ui._workspace_named(app, try_name) != nothing
+            n = n + 1
+            try_name = name + " " + string(n)
+        end while
+        return try_name
+    end function
+
     function next_workspace_name(app)
         n = count(studio.workspace_list(app)) + 1
         name = "Workspace " + string(n)
@@ -4535,6 +4640,66 @@ library studio_ui
         app = studio.set_workspace(app, ws)
         o = studio.open_file(app, studio_ui._root_id(app, path), path)
         return { app: o.app, action: "file-added", detail: path }
+    end function
+
+    ' FILE > OPEN FILE… (Matthew, 2026-12-07: "The File menu has new file and
+    ' folder options but none to open one"). A file under one of this
+    ' workspace's folders opens in a tab and is selected where it is; one
+    ' outside them all is added beside them as a loose file (Add File's old
+    ' meaning), so it is in the Files pane to come back to. A large file not
+    ' yet open is asked about first, as from the browser (`big-file`).
+    function open_file_at(app, raw)
+        p = trim(raw)
+        if p = "" then
+            return { app: app, action: "no-path", detail: "" }
+        end if
+        path = studio_docs._canonical(studio_ui.expand_path(p, studio_ui.home_dir(), studio_ui.launch_dir()))
+        if studio_docs._is_dir(path) then
+            return { app: app, action: "is-folder", detail: path }
+        end if
+        f{file} = path
+        if not exists(f) then
+            return { app: app, action: "no-file", detail: path }
+        end if
+        root = studio_ui.root_for(app, path)
+        if root = nothing then
+            if studio_docs.find_open(app.dm, path) = "" and studio_ui.is_big_file(path) then
+                return { app: app, action: "big-file", detail: path, project_id: "" }
+            end if
+            ' Already beside the folders: opened, not added a second time.
+            known = false
+            if app.model.workspace != nothing then
+                known = contains(app.model.workspace.files, path)
+            end if
+            a = studio_ui.add_loose_file(app, path)
+            if known and a.action = "file-added" then
+                a.action = "file-opened"
+            end if
+            return a
+        end if
+        if studio_docs.find_open(app.dm, path) = "" and studio_ui.is_big_file(path) then
+            return { app: app, action: "big-file", detail: path, project_id: root.id }
+        end if
+        ws = app.model.workspace
+        ws = studio_model.set_selected_path(ws, path)
+        app = studio.set_workspace(app, ws)
+        o = studio.open_file(app, root.id, path)
+        return { app: o.app, action: "file-opened", detail: path }
+    end function
+
+    ' A link pressed in the Assistant's transcript: a file the assistant
+    ' read or wrote, or the folder a message was sent from. A file opens as
+    ' Open File… opens one; a folder is added to the workspace (or shown, if
+    ' it is there), as Add Folder… does; what is no longer there says so.
+    function open_link(app, target)
+        path = trim(default(target, ""))
+        if path = "" then
+            return { app: app, action: "none", detail: "" }
+        end if
+        if studio_docs._is_dir(path) then
+            return studio_ui.adopt_folder(app, path)
+        end if
+        return studio_ui.open_file_at(app, path)
     end function
 
     ' Take a loose file out of the workspace. The file on disk is untouched
@@ -4742,7 +4907,10 @@ library studio_ui
             return "no drafts have been kept"
         end if
         if action = "file-added" then
-            return "added " + leaf + " to the workspace"
+            return "added " + leaf + " to the workspace, beside its folders"
+        end if
+        if action = "file-opened" then
+            return "opened " + leaf
         end if
         if action = "file-removed" then
             return "removed " + leaf + " from the workspace — the file is untouched"
@@ -5217,6 +5385,12 @@ library studio_ui
             ' list after it is the answer to "what did that button just do to
             ' my directory".
             return "created " + detail
+        end if
+        if action = "projects-dir-set" then
+            return "new projects start in " + detail
+        end if
+        if action = "projects-dir-cancelled" then
+            return "no folder chosen -- new projects still start where they did"
         end if
         if action = "no-name" then
             return "give the project a name"

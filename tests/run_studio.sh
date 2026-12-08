@@ -211,6 +211,19 @@ if command -v git >/dev/null 2>&1; then
     else
         fail "ui_gitfocus (output diff)"
     fi
+    # File > Open File… and the transcript's links.
+    ofh="$tmproot/ui_openfile"; ofp="$tmproot/ui_openfile_proj"; ofo="$tmproot/ui_openfile_out"
+    rm -rf "$ofh" "$ofp" "$ofo"; mkdir -p "$ofh" "$ofo/elsewhere"; mkproj_ui "$ofp"
+    printf 'a note\n' > "$ofo/loose.txt"; printf 'z\n' > "$ofo/elsewhere/inside.bas"
+    : >"$stdout_file"
+    if ! timeout 60 "$GBASIC" tests/drivers/ui.bas openfile "$ofh" "$ofp" "$ofo" >"$stdout_file" 2>&1; then
+        cat "$stdout_file"; fail "ui_openfile (nonzero exit)"
+    fi
+    if diff -u tests/studio/ui_openfile.out "$stdout_file"; then
+        printf 'PASS ui_openfile\n'
+    else
+        fail "ui_openfile (output diff)"
+    fi
     for m in quiet detect status history diff commit tiers; do
         gh="$tmproot/git_$m"; gr="$tmproot/git_${m}_repo"
         rm -rf "$gh"; mkdir -p "$gh"
@@ -962,7 +975,7 @@ done
 for m in sqlconn rows open expand project bounds tabs edit save newproj refresh \
          newfile newfolder adopt exit \
          names rename delete closetab notice \
-         run runstop runerr runrefuse badsyntax filetypes projfile projpin newproj2 panes context menus settings projtabs anchors cursor drafts branch table overlay overlay_conflict inline measured lesson portable steps builders tableblock live find bigfile edits workspaces wsmigrate roots nested nestedgrow wsmenu; do
+         run runstop runerr runrefuse badsyntax filetypes projfile projpin newproj2 panes context menus settings projtabs anchors cursor drafts branch table overlay overlay_conflict inline measured lesson portable steps builders tableblock live find bigfile edits newprojws workspaces wsmigrate roots nested nestedgrow wsmenu; do
     run_ui "$m"
 done
 

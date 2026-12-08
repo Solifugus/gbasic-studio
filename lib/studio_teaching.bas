@@ -82,8 +82,8 @@ library studio_teaching
         ' popover draws nothing and reports success, which is the exact failure
         ' `agent_widgets` exists to stop -- so the name points at the menu that
         ' holds it, which is also the honest answer to "where is New File".
-        out = append(out, studio_teaching._w("project_menu", "control", "the Project menu: new project, open folder, project file, close project"))
-        out = append(out, studio_teaching._w("file_menu", "control", "the File menu: new file, new folder, rename, delete, reload, close tab"))
+        out = append(out, studio_teaching._w("workspace_menu", "control", "the Workspace menu: new project, new workspace, rename, switch, remove, the samples"))
+        out = append(out, studio_teaching._w("file_menu", "control", "the File menu: open file, add folder, new file, new folder, rename, delete, remove folder from workspace, reload, close tab"))
         out = append(out, studio_teaching._w("overlay_strip", "control", "the overlay acts: edit, save, compare, rebase, promote, discard"))
         return out
     end function

@@ -13,7 +13,7 @@ before the start: (no menu)
   new-folder-here -> New Folder here
   rename -> Rename…
   delete -> Delete
-  project-file -> Add project file
+  project-file -> Add .gstudio.json
   close-project -> Remove from workspace
   remove-file -> Remove from workspace
 == right-click selects, it does not open ==

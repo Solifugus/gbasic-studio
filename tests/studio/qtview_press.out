@@ -101,7 +101,7 @@
 -- filled in properly, Create makes the project --
   action:   project-created
   window:   false (closed on success)
-  projects: 2
+  projects: 1
 -- Close Project, which had no toolbar button at all --
   action: project-closed | removed (project) from the workspace — the folder is untouched
-  projects: 1
+  projects: 0

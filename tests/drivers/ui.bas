@@ -3709,7 +3709,7 @@ program main(args)
     v = studio_ui.assistant_view(app)
     app = v.app
     print "open=" + string(studio_ui.assistant_open(app)) + " front=" + string(studio_ui.assistant_front(app)) + " waiting=" + string(v.waiting)
-    print v.transcript
+    print replace(v.transcript, projdir, "<proj>")
 
     banner("the conversation continues: a second message in A carries A's history")
     r = studio_ui.assistant_send(app, "and again")
@@ -3730,7 +3730,7 @@ program main(args)
     saved = studio.persist(app)
     app = studio.launch(home)
     v = studio_ui.assistant_view(app)
-    print qt_tail_lines(v.transcript, 2)
+    print qt_tail_lines(replace(v.transcript, projdir, "<proj>"), 2)
   end if
 
   ' ---- asttray: attachments wait in THEIR workspace's composer -------------
@@ -4023,6 +4023,101 @@ program main(args)
     end for
     print "-> activate untracked.bas's tab again"
     print "  " + studio_ui.git_label(app)
+  end if
+
+  ' ---- newprojws: where New Project puts a project, on disk and in Studio ----
+  ' (Matthew, 2026-12-07): ~/projects unless the setting says otherwise, its
+  ' own workspace by default, this one when asked or when this one is empty.
+  if mode = "newprojws" then
+    app["clock_fixed"] = 1758600000
+    where = projdir + "/made"
+    o = studio_ui.default_options(app, home)
+    print "the default folder, unset: " + o.location + ", open in: " + o.place
+    r = studio_ui.set_projects_dir(app, where)
+    app = act("Default Project Folder…", r)
+    o = studio_ui.default_options(app, home)
+    print "  New Project now starts in: " + replace(o.location, where, "<made>")
+    print "  places offered: " + json_encode(studio_ui.places())
+    print "-- a project in its own workspace (the default) --"
+    o.name = "Alpha"
+    r = studio_ui.create_project(app, o)
+    app = act("Create", r)
+    print "  " + studio_ui.action_notice(r.action, r.detail)
+    print "  workspaces: " + json_encode(studio_ui.workspace_names(app)) + ", in front: " + app.model.workspace.name
+    print "  its folders: " + string(count(app.model.workspace.projects)) + ", tabs: " + json_encode(studio_ui.tab_rows(app)) + ", active: " + studio_docs.active_doc(app.dm).display_name
+    print "-- another, into this workspace --"
+    o = studio_ui.default_options(app, home)
+    o.name = "Beta"
+    o.place = studio_ui.place_this()
+    r = studio_ui.create_project(app, o)
+    app = act("Create", r)
+    print "  workspaces: " + json_encode(studio_ui.workspace_names(app)) + ", in front: " + app.model.workspace.name + ", its folders: " + string(count(app.model.workspace.projects))
+    print "-- a project named like a workspace that exists --"
+    o = studio_ui.default_options(app, home)
+    o.name = "Alpha"
+    o.location = projdir + "/elsewhere"
+    r = studio_ui.create_project(app, o)
+    app = act("Create", r)
+    print "  workspaces: " + json_encode(studio_ui.workspace_names(app)) + ", in front: " + app.model.workspace.name
+    print "-- from an empty workspace with a made-up name --"
+    r = studio_ui.new_workspace(app, "")
+    app = act("New Workspace", r)
+    o = studio_ui.default_options(app, home)
+    print "  open in, offered: " + o.place
+    o.name = "Gamma"
+    o.place = studio_ui.place_new()
+    r = studio_ui.create_project(app, o)
+    app = act("Create, asking for a new workspace", r)
+    print "  workspaces: " + json_encode(studio_ui.workspace_names(app)) + ", in front: " + app.model.workspace.name + ", its folders: " + string(count(app.model.workspace.projects))
+    print "-- the menus --"
+    for each m in studio_ui.menus()
+      if m.id = "workspace" or m.id = "file" then
+        labels = []
+        for each a in m.items
+          if a = "-" then
+            labels = append(labels, "|")
+          else
+            labels = append(labels, studio_ui.menu_label(a))
+          end if
+        end for
+        print "  " + m.label + ": " + join(labels, ", ")
+      end if
+    end for
+  end if
+
+  ' ---- openfile: File > Open File…, and a link pressed in the transcript ------
+  ' args: home proj outside. `outside` holds loose.txt and a folder `elsewhere`.
+  if mode = "openfile" then
+    outside = args[3]
+    r = studio_ui.open_file_at(app, projdir + "/src/a.bas")
+    app = act("Open File… src/a.bas, inside the workspace's folder", r)
+    print "  loose files: " + string(count(app.model.workspace.files)) + ", selected: " + replace(app.model.workspace.nav.selected_path, projdir, "<proj>")
+    r = studio_ui.open_file_at(app, outside + "/loose.txt")
+    app = act("Open File… a file outside every folder", r)
+    print "  loose files: " + string(count(app.model.workspace.files)) + ", tabs: " + string(count(studio_ui.tab_rows(app)))
+    r = studio_ui.open_file_at(app, outside + "/loose.txt")
+    app = act("Open File… it again", r)
+    print "  loose files: " + string(count(app.model.workspace.files)) + ", tabs: " + string(count(studio_ui.tab_rows(app)))
+    r = studio_ui.open_file_at(app, outside + "/elsewhere")
+    app = act("Open File… a folder", r)
+    r = studio_ui.open_file_at(app, outside + "/gone.txt")
+    app = act("Open File… a file that is not there", r)
+    print "-- links in the transcript --"
+    st = { tool: "Write", detail: outside + "/new.bas", file: outside + "/new.bas", status: "ran" }
+    print "  " + replace(studio_assistant._step_line(st), outside, "<out>")
+    st = { tool: "Bash", detail: "ls -la", status: "ran" }
+    print "  " + studio_assistant._step_line(st)
+    print "  " + replace(studio_assistant.link("x", "/a<b"), outside, "<out>") + "   (a path with < is not linked)"
+    print "  a relative path is the request's directory's: " + studio_assistant._file_of({ file_path: "src/x.bas" }, "/w") + ", " + studio_assistant._file_of({ path: "/abs/y" }, "/w") + ", [" + studio_assistant._file_of({ command: "ls" }, "/w") + "]"
+    r = studio_ui.open_link(app, outside + "/elsewhere")
+    app = act("a folder link pressed", r)
+    print "  roots: " + string(count(app.model.workspace.projects))
+    r = studio_ui.open_link(app, outside + "/elsewhere")
+    app = act("pressed again", r)
+    print "  roots: " + string(count(app.model.workspace.projects))
+    r = studio_ui.open_link(app, outside + "/elsewhere/inside.bas")
+    app = act("a file link, now under a folder of the workspace", r)
+    print "  loose files: " + string(count(app.model.workspace.files))
   end if
 
   ' ---- aststop: Stop in one workspace leaves another's request running ------

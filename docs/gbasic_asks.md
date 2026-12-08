@@ -85,6 +85,17 @@ The ASKING table block is built and NOT used, for the reason below.
   Ctrl+Shift+Enter, which the editor leaves alone (Ctrl+Enter, plain Run
   Section, works as it is).
 
+## Queued -- a radio button's ring in a theme (2026-12-07)
+
+- **In Studio's dark theme an unselected radio has no visible ring**, and the
+  selected one is a faint dot (seen in a capture of New Project's "Open in",
+  2026-12-07; the Find window's Search mode and Do are radios too). The
+  theme record styles `QCheckBox::indicator` from its `tick` icon, and has
+  no rule or field for `QRadioButton::indicator`, so the ring is left to a
+  palette it does not show against. Asked: draw radios from the theme too
+  (a ring in `faint`, the chosen one filled in `fg` or from an icon field).
+  *Meanwhile:* the labels say what each choice is; the selected dot shows.
+
 ## Queued -- which tabbed dock is in front (2026-12-01)
 
 - **`ui.dock` cannot say which of two TABBED docks is in front**: it answers

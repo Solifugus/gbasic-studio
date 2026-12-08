@@ -23,9 +23,9 @@ widgets an agent may point at:
       can: highlight, pulse, focus
   save_button (control) — the Save button
       can: highlight, pulse, focus
-  project_menu (control) — the Project menu: new project, open folder, project file, close project
+  workspace_menu (control) — the Workspace menu: new project, new workspace, rename, switch, remove, the samples
       can: highlight, pulse, focus
-  file_menu (control) — the File menu: new file, new folder, rename, delete, reload, close tab
+  file_menu (control) — the File menu: open file, add folder, new file, new folder, rename, delete, remove folder from workspace, reload, close tab
       can: highlight, pulse, focus
   overlay_strip (control) — the overlay acts: edit, save, compare, rebase, promote, discard
       can: highlight, pulse, focus

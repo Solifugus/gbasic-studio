@@ -13,16 +13,15 @@
     1 [  README.md]
     1 [  main.bas]
 == the menus are the toolkit's own now ==
-  bar:     ["Workspace","View","Project","File","Search","Run","Assistant","Lesson","Settings"]
-  Workspace: ["New Workspace…","Rename Workspace…","Switch Workspace…",unknown,"Remove Workspace","Show Kept Drafts"]
+  bar:     ["Workspace","View","File","Search","Run","Assistant","Lesson","Settings"]
+  Workspace: ["New Project…","New Workspace…",unknown,"Rename Workspace…","Switch Workspace…","Remove Workspace",unknown,"Open Samples","Show Kept Drafts"]
   View: ["Files","Console","Search Results",unknown,"Section","Branches","Git"]
-  Project: ["New Project…","Add Folder…","Add File…","Open Samples",unknown,"Add Project File","Remove Folder"]
-  File: ["New File","New Folder","Open Data File…",unknown,"Rename Selected","Delete Selected",unknown,"Reload Changed Files","Close Tab",unknown,"Export as Markdown","Export as Measured Program"]
+  File: ["Open File…","Add Folder…",unknown,"New File","New Folder","Open Data File…",unknown,"Rename Selected","Delete Selected",unknown,"Remove Folder from Workspace","Add .gstudio.json to Folder",unknown,"Reload Changed Files","Close Tab",unknown,"Export as Markdown","Export as Measured Program"]
   Search: ["Find…","Replace…","Find in Files…",unknown,"Find Next","Find Previous",unknown,"Clear Marks"]
   Run: ["Run Section","Run Section and Go to the Next","Run All",unknown,"Stop","Force Stop",unknown,"Live","Restart Session"]
   Assistant: ["Open Assistant","Close Assistant Tab",unknown,"Answer with an API Provider","Answer with Claude Code","Answer with Codex",unknown,"Attach Active File","Attach This Section's Result","Attach File…",unknown,"Clear Attachments"]
   Lesson: ["Check Lesson","Export Student Edition"]
-  Settings: ["Follow the desktop","Dark",unknown,"Bigger editor text","Smaller editor text","Reset editor text size",unknown,"Show invisible characters","Show results under sections","Show documentation comments as prose",unknown,"Let AI Sessions Connect",unknown,"Reopen last session on start"]
+  Settings: ["Follow the desktop","Dark",unknown,"Bigger editor text","Smaller editor text","Reset editor text size",unknown,"Show invisible characters","Show results under sections","Show documentation comments as prose",unknown,"Let AI Sessions Connect",unknown,"Default Project Folder…","Reopen last session on start"]
   a separator has no caption, where an empty label would have one
 == and a state item is CHECKABLE, not a glyph in its label ==
   mi_theme_system: checkable=true checked=true
