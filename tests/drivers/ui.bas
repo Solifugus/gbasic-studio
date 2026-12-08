@@ -1691,21 +1691,13 @@ program main(args)
     print "  " + r.action
     r = studio_ui.block_event(app, { id: "doc-1", action: "link", target: "#rates" })
     print "  a link: " + r.action
-    r = studio_ui.block_event(app, { id: "doc-1", action: "collapse", target: unknown })
-    app = r.app
+    ' PROSE HAS NO HEADER (gBASIC ace47a0d; Matthew, 2026-12-08), so it
+    ' has no collapse control and nothing to fold.
     p = studio_ui.prose_plan(app)
     app = p.app
     for each b in studio_ui.prose_items(p)
-      t = ""
-      if b.collapsed then
-        t = "  collapsed, titled \"" + b.title + "\""
-      end if
-      print "  " + b.id + t
+      print "  " + b.id + "  header: " + string(b.header) + ", collapsed: " + string(has(b, "collapsed"))
     end for
-    print "  and the plan moved: " + string(json_encode(p.entries) != sig1)
-    r = studio_ui.block_event(app, { id: "doc-1", action: "collapse", target: unknown })
-    app = r.app
-    print "  pressed again: " + r.action
 
     banner("a half-typed line that does not parse keeps the prose below it")
     t = studio_docs.active_doc(app.dm).content

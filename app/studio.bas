@@ -6892,11 +6892,8 @@ program main(args)
         print "  the caret is on line " + string(c.line) + ": " + qt_prose_report(win, ed)
         z = ui.set(win, ed, "caret", { line: 8, column: 1 })
         G.app = qt_sync_caret(G.app)
-        print "the collapse control on prose"
-        z = ui.block_press(win, ed, "doc-5", "collapse")
-        print "  pressed once: " + G.last_action + " -> " + qt_prose_report(win, ed)
-        z = ui.block_press(win, ed, "doc-5", "collapse")
-        print "  pressed again: " + G.last_action + " -> " + qt_prose_report(win, ed)
+        ' PROSE HAS NO HEADER (gBASIC ace47a0d, 2026-12-08), so nothing on it
+        ' collapses: the collapse control this tier pressed here is gone.
         print "a paragraph typed at the top, as the editor would: the prose moves with its lines"
         G.app = studio.edit_document(G.app, did, "'' A new paragraph." + chr(10) + chr(10) + text0)
         z = qt_redraw()

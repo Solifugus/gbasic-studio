@@ -18,9 +18,6 @@ Keep the workaround until Matthew says the piece is ready.
   colours in one record each backend applies its own way (Qt through its
   palette). *Workaround to revisit:* Studio's toolbar SVGs and the light
   palette under a dark rendering, for what a stylesheet could not reach.
-- **A header-less `markdown` block** (an option on `ui.blocks`; spelling to
-  come). The collapse bar shows over open documentation prose too. *Meanwhile:*
-  nothing; it is cosmetic (CLAUDE.md, "Documentation comments as prose").
 
 ## Agreed 2026-11-29 -- a live session and a G-SQL catalog
 
@@ -107,9 +104,6 @@ The ASKING table block is built and NOT used, for the reason below.
 
 Matthew installed it on 2026-12-08 as near 1.0. Adopted that day:
 `process.exec` and line continuation (see Done). Still open:
-- `ui.blocks`' `header: false` (ace47a0d) for documentation prose: a block
-  without a header cannot be collapsed (gBASIC refuses `collapsed` on one),
-  and Studio's prose paragraphs collapse today -- Matthew's choice, asked.
 - `normal_path` / `is_absolute_path` / `same_path` / `user_data_dir`
   (b7dd246e) and `GBASIC_PATH` split at `;` on Windows (ddd6e346): for the
   Windows work, where `lib/studio_paths.bas` and the relative `lib` stand in.
@@ -139,6 +133,14 @@ Not asks -- Studio's own follow-ups.
   docs/ai/ERRORS.md §3). Nothing in Studio needs one today.
 
 ## Done -- removed from the asks
+
+### Adopted 2026-12-08 -- a header-less markdown block for prose
+
+gBASIC ace47a0d, `header: false`. Matthew chose the cleaner look over
+folding: documentation prose has no bar, and a paragraph no longer
+collapses (a header-less block cannot). Seen in a capture: a markdown
+block is drawn taller than its text (the same before the change); told to
+the gBASIC session.
 
 ### Adopted 2026-12-08 (installed 0.12.0+638f4fcc) -- `process.exec`, and line continuation
 

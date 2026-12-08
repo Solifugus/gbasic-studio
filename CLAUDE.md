@@ -1961,14 +1961,13 @@ other -- and the folds are sent with it.
   LINES, and lost every paragraph below a line typed above them.
 - The runs are cached on the document's content (`app.prose_cache`), because
   the caret poll asks sixteen times a second.
-- **The collapse control works on prose too**, through the same per-block list,
-  and a collapsed paragraph is titled with its first line. Without that it was
-  a control on every paragraph that did nothing.
+- **Prose has NO header (2026-12-08, gBASIC ace47a0d, Matthew's choice):**
+  no collapse bar over a paragraph, so it reads as part of the page, and a
+  paragraph no longer folds (a header-less block cannot be collapsed). Until
+  then the collapse control worked on prose, titled by its first line.
 - `prose_possible()` is `has_builtin("source_comments")`; on an older gBASIC
   there is no prose and `ui_prose` SKIPs. `sync_cursor` calls into it on every
   caret move, so the guard is not optional.
-- The block's header bar (the collapse arrow) is gBASIC's and shows on open
-  prose too; a header-less markdown block would read better. Not asked yet.
 - **A prose run between two top-level statements ENDS a statements section**
   (`studio_sections._prose_breaks`), the way a Markdown cell does. Without it
   every statement in a file was one section, and its output landed after the

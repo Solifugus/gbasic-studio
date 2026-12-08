@@ -9972,52 +9972,30 @@ library studio_ui
         pr = studio_ui._prose_runs(app, doc)
         app = pr.app
         open = studio_ui._prose_run_at(pr.runs, doc.cursor.line)
-        ' Collapsed through the same per-block list a result's control uses.
-        ' Keyed by the run's first line, so a collapsed paragraph stays
-        ' collapsed until lines are added above it -- in memory, like those.
-        folded = studio_ui._inline_folded(app)
         entries = []
         for each x in pr.runs
             if x.start_line != open then
                 bid = "doc-" + x.start_line
                 entries = append(entries, { id: bid, from: x.start_line,
-                                            to: x.end_line, markdown: x.markdown,
-                                            collapsed: contains(folded, studio_ui._fold_key(doc.id, bid)) })
+                                            to: x.end_line, markdown: x.markdown })
             end if
         end for
         return { app: app, doc_id: doc.id, entries: entries, open: open }
     end function
 
     ' A `markdown` block over each run's first line, at the largest height
-    ' there is, because prose that scrolls inside a box is not reading. No
-    ' title while it is open -- the prose is the page -- and its first line
-    ' when it is collapsed, so a folded paragraph still says what it is.
+    ' there is, because prose that scrolls inside a box is not reading, and
+    ' with NO HEADER (gBASIC ace47a0d; Matthew, 2026-12-08: the cleaner look
+    ' over folding): the prose reads as part of the page. A header-less block
+    ' cannot be collapsed, so a paragraph no longer folds; putting the caret
+    ' in it (a click) still shows it as text to edit.
     function prose_items(plan)
         items = []
         for each e in plan.entries
-            b = { id: e.id, line: e.from, kind: "markdown", content: e.markdown,
-                  covers: true, max_height: 2000, collapsed: e.collapsed }
-            if e.collapsed then
-                b.title = studio_ui._prose_title(e.markdown)
-            end if
-            items = append(items, b)
+            items = append(items, { id: e.id, line: e.from, kind: "markdown", content: e.markdown,
+                                    covers: true, max_height: 2000, header: false })
         end for
         return items
-    end function
-
-    ' The first line with words on it, without a heading's `#`s.
-    function _prose_title(md)
-        for each l in split(md, "\n")
-            t = trim(l)
-            while starts_with(t, "#")
-                t = mid(t, 1, len(t) - 1)
-            end while
-            t = trim(t)
-            if t != "" then
-                return t
-            end if
-        end for
-        return "(empty)"
     end function
 
     ' And the fold that hides the rest of each run. A one-line run needs none:

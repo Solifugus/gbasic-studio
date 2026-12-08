@@ -26,11 +26,9 @@
   prose-edit doc-5 line 5
   block-none
   a link: block-none
-  doc-1  collapsed, titled "Rates"
-  doc-5
-  doc-9
-  and the plan moved: true
-  pressed again: block-expanded
+  doc-1  header: false, collapsed: false
+  doc-5  header: false, collapsed: false
+  doc-9  header: false, collapsed: false
 == a half-typed line that does not parse keeps the prose below it ==
   parses: false, runs still found: 3
   the plan: doc-1, doc-5, doc-10
