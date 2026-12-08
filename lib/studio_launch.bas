@@ -327,6 +327,16 @@ library studio_launch
         return "'" + replace(s, "'", "'\\''") + "'"
     end function
 
+    ' A figure's fresh home: the name it starts with, and the file in it
+    ' naming the shell that will remove it.
+    function figure_prefix()
+        return "gbasic-studio-figure-"
+    end function
+
+    function owner_file()
+        return ".owner"
+    end function
+
     function sh_text(p)
         out = []
         if p.refuse != "" then
@@ -352,6 +362,17 @@ library studio_launch
             ' Not `exec`: the fresh home is removed after, which an exec'd
             ' shell never reaches.
             out = append(out, "trap " + studio_launch.sh_quote("rm -rf " + studio_launch.sh_quote(p.figure_root)) + " EXIT")
+            ' The trap does not always run: a client ending its program
+            ' right after `mcp.close` has gBASIC SIGKILL what it started,
+            ' this shell included (measured, 2026-12-08: one home left per
+            ' conversation). So this shell writes its pid into the home,
+            ' and every figure launch removes the homes beside it whose
+            ' shell is gone. A home with no owner yet is another launch
+            ' starting, and is left alone; so is one that is not ours.
+            own = studio_launch.sh_quote(p.figure_root + "/" + studio_launch.owner_file())
+            out = append(out, "echo $$ >" + own)
+            glob = studio_launch.sh_quote(studio_launch._dir_of(p.figure_root)) + "/" + studio_launch.figure_prefix() + "*"
+            out = append(out, "for d in " + glob + "; do o=$(cat \"$d/" + studio_launch.owner_file() + "\" 2>/dev/null) || continue; case $o in ''|*[!0-9]*) continue;; esac; [ -O \"$d\" ] && ! kill -0 \"$o\" 2>/dev/null && rm -rf \"$d\"; done")
             out = append(out, join(words, " "))
             out = append(out, "exit $?")
         else

@@ -161,7 +161,7 @@ function prepared(user)
             p.status = 2
             return p
         end if
-        t = temp_dir({ prefix: "gbasic-studio-figure-" })
+        t = temp_dir({ prefix: studio_launch.figure_prefix() })
         p = studio_launch.with_figure(p, studio_paths.from_os(string(t)), inp)
         s = stray_font(p)
         if s != "" then

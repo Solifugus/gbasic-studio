@@ -134,6 +134,9 @@ The release is cut when that gBASIC is published.
 
 ### Installing
 
+- A figure's fresh home in /tmp (`./studio shoot`, a fresh `./studio mcp`)
+  is no longer left behind when an MCP client kills the server: the
+  next figure launch removes it.
 - `install.sh` (PREFIX, DESTDIR, `--uninstall`), a desktop entry and icons;
   `gbasic-studio --version`; the launcher written in gBASIC for Linux and
   Windows alike.

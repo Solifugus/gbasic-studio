@@ -50,6 +50,8 @@
   export XDG_DATA_HOME='/tmp/fig/.local/share'
   unset USER LOGNAME
   trap 'rm -rf '\''/tmp/fig'\''' EXIT
+  echo $$ >'/tmp/fig/.owner'
+  for d in '/tmp'/gbasic-studio-figure-*; do o=$(cat "$d/.owner" 2>/dev/null) || continue; case $o in ''|*[!0-9]*) continue;; esac; [ -O "$d" ] && ! kill -0 "$o" 2>/dev/null && rm -rf "$d"; done
   '../gbasic/gbasic' 'app/studio.bas' 'shoot' '/tmp/fig/.gbasic-studio' '/home/u/work/s.shot' '/home/u/work/out'
   exit $?
   checks: ../gbasic/gbasic (file), ../gbasic/stdlib (dir); make: /home/u/work/out, /tmp/fig/.gbasic-studio
@@ -78,6 +80,8 @@
   export XDG_DATA_HOME='/tmp/fig/.local/share'
   unset USER LOGNAME
   trap 'rm -rf '\''/tmp/fig'\''' EXIT
+  echo $$ >'/tmp/fig/.owner'
+  for d in '/tmp'/gbasic-studio-figure-*; do o=$(cat "$d/.owner" 2>/dev/null) || continue; case $o in ''|*[!0-9]*) continue;; esac; [ -O "$d" ] && ! kill -0 "$o" 2>/dev/null && rm -rf "$d"; done
   '../gbasic/gbasic' '--line-buffered' 'app/studio.bas' 'mcp' '/tmp/fig/.gbasic-studio' ''
   exit $?
   checks: ../gbasic/gbasic (file), ../gbasic/stdlib (dir); make: /tmp/fig/.gbasic-studio
