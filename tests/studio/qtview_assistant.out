@@ -69,6 +69,11 @@
   shown afterwards: false
     |a question to stop
     |*stopped -- no reply*
+-- the transcript is Markdown, shown rendered, and keeps the reader's place --
+  written with **: true; shown with **: false
+  a long conversation, the reader at the end: true
+  scrolled to the top, a message arrives: still at the top: true
+  at the end, a message arrives: follows it: true
 -- every name the agent may point at resolves in THIS window --
   unresolved: 0 
   the registry and teachable() agree: true

@@ -1502,7 +1502,7 @@ function _assistant_page()
     return captioned_named("tab", "Assistant", studio_shell_qt.part_assistant_page(), [
         box("column", { margin: u, spacing: u }, [
             part("text", "asst_agent", { label: "", wrap: true }),
-            part("memo", "asst_log", { read_only: true }),
+            part("markdown", "asst_log", {}),
             part("text", "asst_state", { label: "" }),
             part("text", "asst_tray_head", { label: "", bold: true }),
             part("memo", "asst_tray", { read_only: true, max_height: 160 }),

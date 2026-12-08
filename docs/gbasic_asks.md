@@ -126,6 +126,18 @@ The ASKING table block is built and NOT used, for the reason below.
   likeliest cause of a 400/401 itself (`studio_ui.provider_failure`).
   DOGFOOD 2026-12-07.
 
+## Queued -- a markdown part that keeps its view when written (2026-12-07)
+
+- **`ui.write` to a `markdown` part puts the view back at the top**, and a
+  long document's scroll range moves by itself for a while after the write
+  (Qt lays it out a piece at a time, estimating the rest), so "scroll to
+  the end" straight after a write stops short. `ui.append` keeps the view,
+  for a `memo` or `source` only. Asked: a write that keeps the view as
+  `append` does (one at the end follows the end), or `append` for a
+  markdown part. *Meanwhile:* Studio's Assistant transcript keeps a
+  follow-the-end decision itself and re-applies it on every poller tick
+  (`studio_view_qt.follow_assistant`). DOGFOOD 2026-12-07.
+
 ## Proposed 2026-12-01 -- fixed-width records (Matthew: "build it in Studio and send gbasic the proposal")
 
 - **Ruled (as reported by gbasic-71, 2026-12-01): option (b)**, a stdlib

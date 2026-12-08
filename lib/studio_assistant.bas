@@ -597,12 +597,35 @@ library studio_assistant
         return t
     end function
 
+    ' A step as the transcript shows it: a list item, the tool and what it
+    ' was given as code (a command's `*` or `_` is not emphasis), then how it
+    ' went. Steps taken one after another are ONE list (`_steps_md`).
     function _step_line(st)
-        line = "[" + st.tool + "]"
+        line = "- " + studio_assistant._code(st.tool)
         if st.detail != "" then
-            line = line + " " + st.detail
+            line = line + " " + studio_assistant._code(st.detail)
         end if
         return line + " -- " + st.status
+    end function
+
+    function _steps_md(steps)
+        out = []
+        for each st in steps
+            out = append(out, studio_assistant._step_line(st))
+        end for
+        return join(out, "\n")
+    end function
+
+    ' A Markdown code span holding `t` as written: delimited by one backtick,
+    ' or by two (with a space either side) when `t` holds one.
+    function _code(t)
+        if find(t, "`") = nothing then
+            return "`" + t + "`"
+        end if
+        if find(t, "``") = nothing then
+            return "`` " + t + " ``"
+        end if
+        return "`" + replace(t, "`", "'") + "`"
     end function
 
     ' What a tool result's text says about why it failed: a refusal by the
@@ -666,14 +689,22 @@ library studio_assistant
     ' What has been said and done so far, as the tab shows it.
     function _live_of(r)
         out = []
+        run = []
         for each e in r.log
             if e.k = "text" then
+                if count(run) > 0 then
+                    out = append(out, studio_assistant._steps_md(run))
+                    run = []
+                end if
                 out = append(out, trim(e.t))
             else
-                out = append(out, studio_assistant._step_line(r.steps[e.id]))
+                run = append(run, r.steps[e.id])
             end if
         end for
-        return join(out, "\n")
+        if count(run) > 0 then
+            out = append(out, studio_assistant._steps_md(run))
+        end if
+        return join(out, "\n\n")
     end function
 
     ' The steps in the order they were taken.
@@ -1071,9 +1102,9 @@ library studio_assistant
                 end if
                 out = append(out, head)
                 if is_array(m["steps"]) then
-                    for each st in m.steps
-                        out = append(out, studio_assistant._step_line(st))
-                    end for
+                    if count(m.steps) > 0 then
+                        out = append(out, studio_assistant._steps_md(m.steps))
+                    end if
                 else
                     if count(default(m["tools"], [])) > 0 then
                         out = append(out, "*used: " + join(m.tools, ", ") + "*")

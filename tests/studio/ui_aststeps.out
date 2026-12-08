@@ -1,40 +1,40 @@
 == Claude Code ==
 -> Send: please list the files: assistant-sent ws-1-m-1
   while it works: Claude Code is working -- now: running [Bash] ls -la src
-[mcp__studio__workspace] -- ran
-[Bash] ls -la src -- running...
+- `mcp__studio__workspace` -- ran
+- `Bash` `ls -la src` -- running...
   when it is done:
 **Claude Code**
-[mcp__studio__workspace] -- ran
-[Bash] ls -la src -- ran
+- `mcp__studio__workspace` -- ran
+- `Bash` `ls -la src` -- ran
 turn 1 in (no WHERE.txt); Studio workspace ws-1; earlier: nothing; you said: please list the files
 -> Send: please run a shell command: assistant-sent ws-1-m-3
   while it works: Claude Code is working -- now: running [Bash] ls -la src
-[mcp__studio__workspace] -- ran
-[Bash] ls -la src -- running...
+- `mcp__studio__workspace` -- ran
+- `Bash` `ls -la src` -- running...
   when it is done:
-[mcp__studio__workspace] -- ran
-[Bash] ls -la src -- REFUSED by Claude Code's permissions
+- `mcp__studio__workspace` -- ran
+- `Bash` `ls -la src` -- REFUSED by Claude Code's permissions
 turn 2 in (no WHERE.txt); Studio workspace ws-1; earlier: please list the files; you said: please run a shell command
 *not allowed by Claude Code's own permissions (nobody was there to approve): Bash*
   Answering: Claude Code, for workspace ws, in <alpha> -- session <ws-1's claude-code session>. Studio's tools: on, read-only. Its own file and shell permissions are Claude Code's (permission mode: auto, from its settings; what would ask you is refused).
 == Codex ==
 -> Send: please list the files: assistant-sent ws-1-m-5
   while it works: Codex is working -- now: running [shell] ls -la src
-[studio.workspace] -- ran
-[shell] ls -la src -- running...
+- `studio.workspace` -- ran
+- `shell` `ls -la src` -- running...
   when it is done:
 **Codex**
-[studio.workspace] -- ran
-[shell] ls -la src -- ran, exit 0
+- `studio.workspace` -- ran
+- `shell` `ls -la src` -- ran, exit 0
 turn 1 in (no WHERE.txt); Studio workspace ws-1; earlier: nothing; you said: please list the files
 -> Send: please run a forbidden command: assistant-sent ws-1-m-7
   while it works: Codex is working -- now: running [shell] ls -la src
-[studio.workspace] -- ran
-[shell] ls -la src -- running...
+- `studio.workspace` -- ran
+- `shell` `ls -la src` -- running...
   when it is done:
 **Codex**
-[studio.workspace] -- ran
-[shell] ls -la src -- REFUSED by Codex's approvals
+- `studio.workspace` -- ran
+- `shell` `ls -la src` -- REFUSED by Codex's approvals
 turn 2 in (no WHERE.txt); Studio workspace ws-1; earlier: please list the files; you said: please run a forbidden command
   Answering: Codex, for workspace ws, in <alpha> -- session <ws-1's codex session>. Studio's tools: on, read-only. Its own file and shell permissions are Codex's.

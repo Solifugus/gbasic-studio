@@ -712,6 +712,32 @@ no mode). `ui_aststeps` (both stand-ins); real output from both CLIs
 measured through `_claude_absorb`: `[Bash] ls -la -- ran`, `[shell]
 /bin/bash -lc 'ls -la' -- ran, exit 0`.
 
+### The transcript rendered as Markdown (2026-12-07)
+
+Matthew, on a reply full of `**bold**` and lists shown as written: "it
+wants to be styled". The transcript was always Markdown (`studio_assistant.
+transcript`); `asst_log` is now a `markdown` part (rendered, read-only, a
+link does not navigate). A step is a list item with the tool and its input
+as code (`- \`Bash\` \`ls -la\` -- ran`; `_code` takes a span's backticks),
+and steps taken in a row are ONE list (`_steps_md`), in the live view too.
+
+- **The reader's place is kept**, which the memo never did: a write puts
+  the view at the top, and a reply streams many writes a second. Qt lays a
+  long document out a piece at a time, ESTIMATING the rest, so the scroll
+  range moves by itself after a write and clamps the view (measured: 332
+  of 391 on the tick after one), and "scroll to the end" right after a
+  write stops short. So following is a DECISION on the app (`asst_follow`,
+  with `asst_pos`/`asst_max`), re-applied on every poller tick by
+  `studio_view_qt.follow_assistant`; a view that moved while the range
+  stayed put was moved by the person, and following is then whether they
+  left it at the end. Another workspace's conversation opens at its end.
+- `qtview_assistant` asserts it rendered (`shown_text` has no `**`), a
+  long conversation at its end, a view scrolled to the top staying there
+  when a message arrives, and one at the end following it. Reading the
+  view off the scroll bar alone was red on the first (measured).
+- The suite run that found this also lost `../gbasic/gbasic` mid-run to a
+  rebuild in the other session; pinned per "Tests", it is green.
+
 ### Making a workspace, and getting a pane back (2026-12-07)
 
 Matthew: "I am not sure how to create a workspace", and the × on the Files

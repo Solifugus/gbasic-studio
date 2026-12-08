@@ -125,8 +125,12 @@ end function
 
 ' The conversation of the workspace in front, what waits to be sent with
 ' the next message, and whether a reply is coming. Written only where it
-' differs, so a redraw does not move the reader's place in the transcript.
-' The composer is the person's and is never written here.
+' differs. The composer is the person's and is never written here.
+'
+' The transcript is MARKDOWN, shown rendered (a `markdown` part), and a
+' write puts its view back at the top (measured) -- many times a second
+' while a reply streams. So the reader's place is kept: see
+' `follow_assistant`. Another workspace's conversation opens at its end.
 function render_assistant(win, app)
     if not studio_ui.assistant_open(app) then
         return app
@@ -135,7 +139,17 @@ function render_assistant(win, app)
     app = v.app
     z = ui.set(win, "asst_agent", "text", v.agent)
     if ui.read(win, "asst_log", "text") != v.transcript then
+        app = follow_assistant(win, app)
+        pos = ui.scrolled(win, "asst_log")
+        ws_id = app.model.workspace.id
+        if default(app["asst_shown"], "") != ws_id then
+            app["asst_follow"] = true
+            app["asst_shown"] = ws_id
+        end if
         z = ui.write(win, "asst_log", v.transcript)
+        z = ui.scroll_to(win, "asst_log", pos)
+        app["asst_pos"] = ui.scrolled(win, "asst_log")
+        app = follow_assistant(win, app)
     end if
     state = ""
     if v.waiting > 0 then
@@ -153,6 +167,40 @@ function render_assistant(win, app)
     end if
     z = ui.set(win, "asst_tray", "visible", v.attached > 0)
     z = ui.set(win, "asst_clear", "visible", v.attached > 0)
+    return app
+end function
+
+' WHETHER THE TRANSCRIPT FOLLOWS ITS END, kept as a decision rather than
+' read off the scroll bar. Qt lays a long document out a piece at a time
+' after a write, ESTIMATING the height of what it has not laid out yet, so
+' the scroll range moves by itself for a while and the view is clamped to
+' it (measured in the window tier: a view left at the end read 332 of 391
+' on the next tick). "Scroll to the end" straight after a write therefore
+' stops short, and a view that moved is not always a person scrolling.
+'
+' So `asst_follow` says whether to follow, and `asst_pos`/`asst_max` are
+' where this function last left the view and the range then. The view
+' moved while the range stayed put: that was the PERSON, and following is
+' whether they left it at the end. Called after every write and on every
+' poller tick, so a following view catches up as the layout settles.
+function follow_assistant(win, app)
+    far = 1000000000
+    pos = ui.scrolled(win, "asst_log")
+    if is_unknown(pos) then
+        return app
+    end if
+    z = ui.scroll_to(win, "asst_log", far)
+    max = ui.scrolled(win, "asst_log")
+    follow = default(app["asst_follow"], true)
+    if pos != default(app["asst_pos"], -1) and max = default(app["asst_max"], -1) then
+        follow = max - pos <= 8
+    end if
+    if not follow then
+        z = ui.scroll_to(win, "asst_log", pos)
+    end if
+    app["asst_follow"] = follow
+    app["asst_pos"] = ui.scrolled(win, "asst_log")
+    app["asst_max"] = max
     return app
 end function
 

@@ -2662,6 +2662,26 @@ function qt_scripted_reply(m, req)
 end function
 
 ' A provider that refuses every request, as one does whose key cannot pay.
+' The poller's part, ten times over: Qt lays a long transcript out a piece
+' at a time, and the view follows on the ticks after a write.
+function qt_log_settle(win)
+    for i = 1 to 10
+        G.app = studio_view_qt.follow_assistant(win, G.app)
+        sleep(0.02)
+    end for
+    return nothing
+end function
+
+' Whether the Assistant's transcript is scrolled to its end. It asks by
+' scrolling as far as Qt allows and comparing, then puts the view back.
+function qt_log_at_end(win)
+    pos = ui.scrolled(win, "asst_log")
+    z = ui.scroll_to(win, "asst_log", 1000000000)
+    far = ui.scrolled(win, "asst_log")
+    z = ui.scroll_to(win, "asst_log", pos)
+    return far > 0 and far - pos <= 8
+end function
+
 function qt_refusing_reply(m, req)
     return { status: 400, headers: {}, body: "{\"type\":\"error\",\"error\":{\"type\":\"invalid_request_error\",\"message\":\"Your credit balance is too low\"}}" }
 end function
@@ -4843,6 +4863,27 @@ program main(args)
         z = qt_redraw()
         print "  shown afterwards: " + string(ui.read(win, "asst_stop", "visible"))
         print qt_bar(qt_tail(ui.read(win, "asst_log", "text"), 2))
+
+        print "-- the transcript is Markdown, shown rendered, and keeps the reader's place --"
+        shown = ui.read(win, "asst_log", "shown_text")
+        print "  written with **: " + string(contains(ui.read(win, "asst_log", "text"), "**")) + "; shown with **: " + string(contains(shown, "**"))
+        ws_id = G.app.model.workspace.id
+        for i = 1 to 12
+            G.app = studio_assistant.add_local(G.app, ws_id, "question " + string(i), "an answer with `code` and **bold**, number " + string(i), true)
+        end for
+        G.app = studio_view_qt.render_assistant(win, G.app)
+        z = qt_log_settle(win)
+        print "  a long conversation, the reader at the end: " + string(qt_log_at_end(win))
+        z = ui.scroll_to(win, "asst_log", 0)
+        G.app = studio_assistant.add_local(G.app, ws_id, "one more", "and its answer", true)
+        G.app = studio_view_qt.render_assistant(win, G.app)
+        z = qt_log_settle(win)
+        print "  scrolled to the top, a message arrives: still at the top: " + string(ui.scrolled(win, "asst_log") = 0)
+        z = ui.scroll_to(win, "asst_log", 1000000000)
+        G.app = studio_assistant.add_local(G.app, ws_id, "and another", "with its answer", true)
+        G.app = studio_view_qt.render_assistant(win, G.app)
+        z = qt_log_settle(win)
+        print "  at the end, a message arrives: follows it: " + string(qt_log_at_end(win))
 
         print "-- every name the agent may point at resolves in THIS window --"
         missing = []
@@ -7089,6 +7130,9 @@ program main(args)
                 end if
                 ' THE ASSISTANT'S REPLIES, filed where they were asked for.
                 z = qt_assistant_tick()
+                if studio_ui.assistant_open(G.app) then
+                    G.app = studio_view_qt.follow_assistant(G.win, G.app)
+                end if
                 if G.control != "" then
                     z = qt_control_tick()
                 end if
