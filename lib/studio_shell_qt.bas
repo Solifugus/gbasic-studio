@@ -1346,8 +1346,11 @@ function _browser(app)
     ' data, filled by the renderer with `ui.options`; Qt keeps an open list
     ' inside the screen and scrolls it, and the arrow keys step it shut.
     return box("column", { margin: 0, spacing: studio_style.unit() }, [
-        part("choice", studio_shell_qt.part_ws_pick(),
-             { tip: "The workspace: the work you come back to. Switch Workspace… (Ctrl+Alt+W) opens this list." }),
+        box("row", { margin: 0, spacing: studio_style.unit() }, [
+            part("choice", studio_shell_qt.part_ws_pick(),
+                 { tip: "The workspace: the work you come back to. Switch Workspace… (Ctrl+Alt+W) opens this list.", grow: 1 }),
+            part("button", studio_shell_qt.part_ws_new(),
+                 { label: "+", tip: "New workspace: you are asked for its name. Then add folders and files to it with Project > Add Folder… and Add File…." }) ]),
         show_tree(studio_shell_qt.part_browser(),
                   studio_shell_qt.nav_subject(),
                   [ column_of("text", "File"),
@@ -1356,6 +1359,33 @@ end function
 
 function part_ws_pick()
     return "ws_pick"
+end function
+
+function part_ws_new()
+    return "ws_new"
+end function
+
+' The dock a View item shows, or "".
+function view_dock(action)
+    if action = "show-files" then
+        return studio_shell_qt.part_browser_dock()
+    end if
+    if action = "show-console" then
+        return studio_shell_qt.part_console_dock()
+    end if
+    if action = "show-search" then
+        return studio_shell_qt.part_find_dock()
+    end if
+    if action = "show-section" then
+        return studio_shell_qt.part_side_dock("results")
+    end if
+    if action = "show-branches" then
+        return studio_shell_qt.part_side_dock("branch")
+    end if
+    if action = "show-git" then
+        return studio_shell_qt.part_side_dock("git")
+    end if
+    return ""
 end function
 
 ' A tab's right-click menu (STU-21): Close and Copy file path. Both items are

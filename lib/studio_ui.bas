@@ -3632,6 +3632,11 @@ library studio_ui
         out = append(out, { id: "workspace", label: "Workspace",
                             items: ["new-workspace", "rename-workspace", "switch-workspace", "-",
                                     "remove-workspace", "kept-drafts"] })
+        ' VIEW: every pane's × only HIDES it, and this is how it comes back
+        ' (Matthew, 2026-12-07: "it just disappears the pane").
+        out = append(out, { id: "view", label: "View",
+                            items: ["show-files", "show-console", "show-search", "-",
+                                    "show-section", "show-branches", "show-git"] })
         out = append(out, { id: "project", label: "Project",
                             items: ["new-project", "open-folder", "add-file", "open-samples", "-",
                                     "project-file", "close-project"] })
@@ -3712,7 +3717,25 @@ library studio_ui
             return "Add File…"
         end if
         if action = "new-workspace" then
-            return "New Workspace"
+            return "New Workspace…"
+        end if
+        if action = "show-files" then
+            return "Files"
+        end if
+        if action = "show-console" then
+            return "Console"
+        end if
+        if action = "show-search" then
+            return "Search Results"
+        end if
+        if action = "show-section" then
+            return "Section"
+        end if
+        if action = "show-branches" then
+            return "Branches"
+        end if
+        if action = "show-git" then
+            return "Git"
         end if
         if action = "open-assistant" then
             return "Open Assistant"
@@ -3742,7 +3765,7 @@ library studio_ui
             return "Clear Attachments"
         end if
         if action = "rename-workspace" then
-            return "Rename Workspace"
+            return "Rename Workspace…"
         end if
         if action = "switch-workspace" then
             return "Switch Workspace…"
@@ -4027,10 +4050,13 @@ library studio_ui
             return "Take every attachment off the next message."
         end if
         if action = "new-workspace" then
-            return "Start an empty workspace, named by the header field (or Workspace N), and switch to it. The one you leave keeps its folders, its tabs and your place in each file."
+            return "Start an empty workspace -- you are asked for its name -- and switch to it. The one you leave keeps its folders, its tabs and your place in each file. The + beside the workspace list does the same."
         end if
         if action = "rename-workspace" then
-            return "Rename this workspace to what the header field says."
+            return "Give this workspace another name; you are asked for it."
+        end if
+        if contains(["show-files", "show-console", "show-search", "show-section", "show-branches", "show-git"], action) then
+            return "Show this pane and bring it to the front -- how a pane closed with its × comes back."
         end if
         if action = "switch-workspace" then
             return "Open the workspace list at the top of the Files pane: the arrow keys move through it and Return switches."
@@ -4315,15 +4341,21 @@ library studio_ui
     ' New Workspace: named by the header field, else "Workspace N". It starts
     ' EMPTY (the first workspace of a home is the one that adopts what was
     ' open) and goes in front; the one left keeps everything.
+    ' The name a new workspace is offered: "Workspace N", not yet taken.
+    function next_workspace_name(app)
+        n = count(studio.workspace_list(app)) + 1
+        name = "Workspace " + string(n)
+        while studio_ui._workspace_named(app, name) != nothing
+            n = n + 1
+            name = "Workspace " + string(n)
+        end while
+        return name
+    end function
+
     function new_workspace(app, typed)
         name = trim(typed)
         if name = "" then
-            n = count(studio.workspace_list(app)) + 1
-            name = "Workspace " + string(n)
-            while studio_ui._workspace_named(app, name) != nothing
-                n = n + 1
-                name = "Workspace " + string(n)
-            end while
+            name = studio_ui.next_workspace_name(app)
         end if
         if studio_ui._workspace_named(app, name) != nothing then
             return { app: app, action: "workspace-exists", detail: name }
@@ -4568,6 +4600,12 @@ library studio_ui
             return studio_ui._token_leaf(detail, 1) + " is already in the workspace"
         end if
         if action = "workspace-switched" then
+            return ""
+        end if
+        if action = "workspace-cancelled" then
+            return ""
+        end if
+        if action = "pane-shown" then
             return ""
         end if
         if action = "ai-connect-on" then

@@ -7,6 +7,14 @@ window studio
     separator
     item mi_remove_workspace
     item mi_kept_drafts
+  menu "View"
+    item mi_show_files
+    item mi_show_console
+    item mi_show_search
+    separator
+    item mi_show_section
+    item mi_show_branches
+    item mi_show_git
   menu "Project"
     item mi_new_project
     item mi_open_folder
@@ -104,7 +112,9 @@ window studio
   docks left
     dock dock_files "Files"
       column
-        choice ws_pick
+        row
+          choice ws_pick
+          button ws_new
         tree files to show nav
           field text
           field depth
@@ -175,11 +185,17 @@ window studio
           stretch
 == and every option in it ==
   /studio                                             height=800 title=gBASIC Studio — ws width=1200
-  /studio/mi_new_workspace                            label=New Workspace tip=Start an empty workspace, named by the header field (or Workspace N), and switch to it. The one you leave keeps its folders, its tabs and your place in each file.
-  /studio/mi_rename_workspace                         label=Rename Workspace tip=Rename this workspace to what the header field says.
+  /studio/mi_new_workspace                            label=New Workspace… tip=Start an empty workspace -- you are asked for its name -- and switch to it. The one you leave keeps its folders, its tabs and your place in each file. The + beside the workspace list does the same.
+  /studio/mi_rename_workspace                         label=Rename Workspace… tip=Give this workspace another name; you are asked for it.
   /studio/mi_switch_workspace                         label=Switch Workspace… shortcut=Ctrl+Alt+W tip=Open the workspace list at the top of the Files pane: the arrow keys move through it and Return switches.
   /studio/mi_remove_workspace                         label=Remove Workspace tip=Take this workspace out of Studio. Its folders and files are untouched, and unsaved edits only it had open are kept as drafts. Press it twice: the first press arms it.
   /studio/mi_kept_drafts                              label=Show Kept Drafts tip=Add the folder holding unsaved edits kept from removed workspaces to this workspace, so you can open them.
+  /studio/mi_show_files                               label=Files tip=Show this pane and bring it to the front -- how a pane closed with its × comes back.
+  /studio/mi_show_console                             label=Console tip=Show this pane and bring it to the front -- how a pane closed with its × comes back.
+  /studio/mi_show_search                              label=Search Results tip=Show this pane and bring it to the front -- how a pane closed with its × comes back.
+  /studio/mi_show_section                             label=Section tip=Show this pane and bring it to the front -- how a pane closed with its × comes back.
+  /studio/mi_show_branches                            label=Branches tip=Show this pane and bring it to the front -- how a pane closed with its × comes back.
+  /studio/mi_show_git                                 label=Git tip=Show this pane and bring it to the front -- how a pane closed with its × comes back.
   /studio/mi_new_project                              label=New Project… tip=Open the New Project window: name it, choose where it goes, and pick what to create.
   /studio/mi_open_folder                              label=Add Folder… tip=Choose a folder to add to this workspace as a root: a project or a plain reference folder. The chooser starts at a path typed in the name field, if there is one.
   /studio/mi_add_file                                 label=Add File… tip=Choose a single file to add to this workspace, beside the folders, and open it.
@@ -248,7 +264,9 @@ window studio
   /studio/toolbar/tb_new_folder                       icon=SP_FileDialogNewFolder label=New Folder tip=Create a folder named by the header field — in the selected folder, the folder holding the selected file, or the project root.
   /studio/toolbar/tb_whitespace                       checkable=true label=¶ tip=Draw spaces, tabs and line ends in the editor, so trailing blanks and a tab among spaces can be seen. Ctrl+Shift+8, or the ¶ on the toolbar.
   /studio/left/dock_files                             margin=0 spacing=6
-  /studio/left/dock_files/ws_pick                     tip=The workspace: the work you come back to. Switch Workspace… (Ctrl+Alt+W) opens this list.
+  /studio/left/dock_files                             margin=0 spacing=6
+  /studio/left/dock_files/ws_pick                     grow=1 tip=The workspace: the work you come back to. Switch Workspace… (Ctrl+Alt+W) opens this list.
+  /studio/left/dock_files/ws_new                      label=+ tip=New workspace: you are asked for its name. Then add folders and files to it with Project > Add Folder… and Add File….
   /studio/left/dock_files/files/text                  label=File
   /studio/left/dock_files/files/depth                 depth=true
   /studio/bottom/dock_console/console                 margin=6 spacing=6
@@ -292,7 +310,7 @@ window studio
   /studio/book/page_welcome                           margin=12 spacing=6
   /studio/book/page_welcome/welcome                   label=Open a file from the browser, or File ▸ New File.
 == every name it declares ==
-  mi_new_workspace mi_rename_workspace mi_switch_workspace mi_remove_workspace mi_kept_drafts mi_new_project mi_open_folder mi_add_file mi_open_samples mi_project_file mi_close_project mi_new_file mi_new_folder mi_open_data mi_rename mi_delete mi_reload mi_close_tab mi_export_md mi_export_measured mi_find mi_replace mi_find_in_files mi_find_next mi_find_prev mi_clear_marks mi_run_section mi_run_advance mi_run_all mi_stop mi_force_stop mi_live mi_restart_live mi_open_assistant mi_close_assistant mi_backend_provider mi_backend_claude mi_backend_codex mi_attach_active mi_attach_result mi_attach_pick mi_clear_attachments mi_check_lesson mi_export_student mi_theme_system mi_theme_dark mi_text_bigger mi_text_smaller mi_text_reset mi_show_whitespace mi_show_inline mi_show_prose mi_ai_connect mi_restore_session nav_menu ctx_open ctx_open_data ctx_attach ctx_new_file_here ctx_new_folder_here ctx_rename ctx_delete ctx_project_file ctx_close_project ctx_remove_file tab_menu tabm_tab_close tabm_tab_copy_path toolbar save tb_reload tb_open_folder tb_new_file tb_new_folder tb_whitespace dock_files ws_pick files text depth dock_console console run_strip run_btn run_all_btn stop_btn force_btn live_chk restart_btn snippet_btn schema_btn run_section run_standing run_state run_live run_branch prefix_head prefix_body target_head target_body err_head err_body dock_find find_title find_list dock_branch branch_list bind_btn ov_edit ov_save ov_compare ov_rebase ov_promote ov_discard ov_editor ov_diff dock_results results_body dock_git git_body status ai_status name_field book page_welcome welcome
+  mi_new_workspace mi_rename_workspace mi_switch_workspace mi_remove_workspace mi_kept_drafts mi_show_files mi_show_console mi_show_search mi_show_section mi_show_branches mi_show_git mi_new_project mi_open_folder mi_add_file mi_open_samples mi_project_file mi_close_project mi_new_file mi_new_folder mi_open_data mi_rename mi_delete mi_reload mi_close_tab mi_export_md mi_export_measured mi_find mi_replace mi_find_in_files mi_find_next mi_find_prev mi_clear_marks mi_run_section mi_run_advance mi_run_all mi_stop mi_force_stop mi_live mi_restart_live mi_open_assistant mi_close_assistant mi_backend_provider mi_backend_claude mi_backend_codex mi_attach_active mi_attach_result mi_attach_pick mi_clear_attachments mi_check_lesson mi_export_student mi_theme_system mi_theme_dark mi_text_bigger mi_text_smaller mi_text_reset mi_show_whitespace mi_show_inline mi_show_prose mi_ai_connect mi_restore_session nav_menu ctx_open ctx_open_data ctx_attach ctx_new_file_here ctx_new_folder_here ctx_rename ctx_delete ctx_project_file ctx_close_project ctx_remove_file tab_menu tabm_tab_close tabm_tab_copy_path toolbar save tb_reload tb_open_folder tb_new_file tb_new_folder tb_whitespace dock_files ws_pick ws_new files text depth dock_console console run_strip run_btn run_all_btn stop_btn force_btn live_chk restart_btn snippet_btn schema_btn run_section run_standing run_state run_live run_branch prefix_head prefix_body target_head target_body err_head err_body dock_find find_title find_list dock_branch branch_list bind_btn ov_edit ov_save ov_compare ov_rebase ov_promote ov_discard ov_editor ov_diff dock_results results_body dock_git git_body status ai_status name_field book page_welcome welcome
 == the title carries the marker too, which is conventional ==
   cold: gBASIC Studio — ws
 == and where the record puts each dock, before any window exists ==

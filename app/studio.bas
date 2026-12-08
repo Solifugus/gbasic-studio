@@ -3662,13 +3662,66 @@ function on_qt_ws_pick()
     return qt_ws_arrive(studio_ui.switch_workspace_at(G.app, at))
 end function
 
+' NEW WORKSPACE asks for its name (Matthew, 2026-12-07: "I am not sure how
+' to create a workspace" -- it took the header field's text, which nothing
+' said). Cancel makes nothing.
 function on_qt_new_workspace()
+    name = ui.ask(G.win, "A name for the new workspace:", studio_ui.next_workspace_name(G.app))
+    if is_unknown(name) then
+        G.last_action = "workspace-cancelled"
+        G.last_detail = ""
+        return qt_redraw()
+    end if
     z = qt_ws_leave()
-    return qt_ws_arrive(studio_ui.new_workspace(G.app, qt_typed_name()))
+    return qt_ws_arrive(studio_ui.new_workspace(G.app, name))
 end function
 
 function on_qt_rename_workspace()
-    return qt_took(studio_ui.rename_workspace(G.app, qt_typed_name()))
+    ws = G.app.model.workspace
+    if ws = nothing then
+        return nothing
+    end if
+    name = ui.ask(G.win, "A new name for this workspace:", ws.name)
+    if is_unknown(name) then
+        G.last_action = "workspace-cancelled"
+        G.last_detail = ""
+        return qt_redraw()
+    end if
+    return qt_took(studio_ui.rename_workspace(G.app, name))
+end function
+
+' VIEW: show a pane again, and bring it to the front.
+function qt_show_pane(action)
+    d = studio_shell_qt.view_dock(action)
+    z = ui.set(G.win, d, "visible", true)
+    z = ui.invoke(G.win, d, "raise")
+    G.last_action = "pane-shown"
+    G.last_detail = action
+    return qt_redraw()
+end function
+
+function on_qt_show_files()
+    return qt_show_pane("show-files")
+end function
+
+function on_qt_show_console()
+    return qt_show_pane("show-console")
+end function
+
+function on_qt_show_search()
+    return qt_show_pane("show-search")
+end function
+
+function on_qt_show_section()
+    return qt_show_pane("show-section")
+end function
+
+function on_qt_show_branches()
+    return qt_show_pane("show-branches")
+end function
+
+function on_qt_show_git()
+    return qt_show_pane("show-git")
 end function
 
 ' The picker focused and its list opened, for the keyboard: the arrows move
@@ -4029,6 +4082,13 @@ function qt_wire(win)
     win = qt_on(win, qt_item("open-folder"), "pressed", on_qt_open_folder)
     win = qt_on(win, qt_item("add-file"), "pressed", on_qt_add_file)
     win = qt_on(win, qt_item("new-workspace"), "pressed", on_qt_new_workspace)
+    win = qt_on(win, studio_shell_qt.part_ws_new(), "pressed", on_qt_new_workspace)
+    win = qt_on(win, qt_item("show-files"), "pressed", on_qt_show_files)
+    win = qt_on(win, qt_item("show-console"), "pressed", on_qt_show_console)
+    win = qt_on(win, qt_item("show-search"), "pressed", on_qt_show_search)
+    win = qt_on(win, qt_item("show-section"), "pressed", on_qt_show_section)
+    win = qt_on(win, qt_item("show-branches"), "pressed", on_qt_show_branches)
+    win = qt_on(win, qt_item("show-git"), "pressed", on_qt_show_git)
     win = qt_on(win, qt_item("rename-workspace"), "pressed", on_qt_rename_workspace)
     win = qt_on(win, qt_item("switch-workspace"), "pressed", on_qt_switch_workspace)
     win = qt_on(win, qt_item("remove-workspace"), "pressed", on_qt_remove_workspace)
@@ -4674,8 +4734,16 @@ program main(args)
         print "  " + G.last_action + ", the composer is now [" + ui.read(win, "asst_input", "text") + "]"
         print "  " + ui.read(win, "asst_state", "text")
         print "-- New Workspace while it waits; its own composer --"
-        z = ui.write(win, studio_shell_qt.part_name_field(), "Second")
+        answering = timer.every(0.05)
+        watch(timer.ticks)
+            while count(timer.ticks) > 0
+                ev = take_first(timer.ticks)
+                z = qt_answer_dialog()
+            end while
+        end watch
+        G.answer = "Second"
         z = ui.invoke(win, qt_item("new-workspace"), "press")
+        x = timer.stop(answering)
         z = ui.invoke(win, qt_item("open-assistant"), "press")
         print "  in front: " + G.app.model.workspace.name + ", its conversation: " + ui.read(win, "asst_log", "text")
         z = ui.write(win, "asst_input", "typed in Second, not sent")
@@ -5205,9 +5273,19 @@ program main(args)
         z = ui.replace_text(win, ed, { line: 1, column: 1, line2: 1, column2: 6, text: "PRINT" })
         G.app = qt_sync_buffer(G.app)
         print "  typed here, unsaved: " + qt_first_line(win, ed)
-        print "New Workspace, named Second, holding the same folder"
-        z = ui.write(win, studio_shell_qt.part_name_field(), "Second")
+        ' THE NAME BOX is answered by a timer, as the folder chooser is.
+        answering = timer.every(0.05)
+        watch(timer.ticks)
+            while count(timer.ticks) > 0
+                ev = take_first(timer.ticks)
+                z = qt_answer_dialog()
+            end while
+        end watch
+        print "New Workspace…, the name box answered Second, holding the same folder"
+        G.answer = "Second"
+        G.dialog_seen = nothing
         z = ui.invoke(win, qt_item("new-workspace"), "press")
+        print "  the box: " + default(G.dialog_seen["kind"], "?") + " -- " + default(G.dialog_seen["text"], "")
         print "  action=" + G.last_action + ", picker: " + ui.read(win, pick) + " (" + string(ui.read(win, pick, "index")) + "), tabs: " + string(ui.tabs(win, studio_shell_qt.part_tabs()))
         a = studio_ui.adopt_folder(G.app, args[2])
         G.app = a.app
@@ -5232,11 +5310,11 @@ program main(args)
         took = ui.key(win, pick, "Down")
         print "  took=" + string(took) + ", in front: " + G.app.model.workspace.name
         print "  the editor: " + qt_first_line(win, ed) + ", caret " + qt_caret_text(win, ed)
-        print "forty more workspaces"
-        z = ui.write(win, studio_shell_qt.part_name_field(), "")
+        print "forty more workspaces, by the + beside the list"
         i = 0
         while i < 40
-            z = ui.invoke(win, qt_item("new-workspace"), "press")
+            G.answer = "Workspace " + string(i + 3)
+            z = ui.invoke(win, studio_shell_qt.part_ws_new(), "press")
             i = i + 1
         end while
         print "  in front: " + G.app.model.workspace.name + ", the picker at " + string(ui.read(win, pick, "index")) + " of " + string(count(studio_ui.workspace_names(G.app)))
@@ -5253,6 +5331,23 @@ program main(args)
         print "  " + G.last_action + " -- " + studio_ui.action_notice(G.last_action, G.last_detail)
         z = ui.invoke(win, qt_item("remove-workspace"), "press")
         print "  " + G.last_action + ", in front: " + G.app.model.workspace.name + ", the picker: " + ui.read(win, pick) + " of " + string(count(studio_ui.workspace_names(G.app)))
+        print "the + with the name box cancelled: nothing made"
+        G.answer = ""
+        n0 = count(studio_ui.workspace_names(G.app))
+        z = ui.invoke(win, studio_shell_qt.part_ws_new(), "press")
+        print "  " + G.last_action + ", workspaces still " + string(count(studio_ui.workspace_names(G.app)) = n0)
+        print "Rename Workspace…, the box starting at the current name"
+        G.answer = "Renamed"
+        G.dialog_seen = nothing
+        z = ui.invoke(win, qt_item("rename-workspace"), "press")
+        print "  " + G.last_action + ", the picker: " + ui.read(win, pick)
+        print "the Files pane closed by its x, and brought back by View > Files"
+        dk = studio_shell_qt.part_browser_dock()
+        z = ui.set(win, dk, "visible", false)
+        print "  closed: shown=" + string(ui.read(win, dk, "visible"))
+        z = ui.invoke(win, qt_item("show-files"), "press")
+        print "  View > Files: shown=" + string(ui.read(win, dk, "visible"))
+        x = timer.stop(answering)
         z = ui.close(win)
         return nothing
     end if

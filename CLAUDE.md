@@ -682,6 +682,20 @@ stream-json --verbose --permission-prompts none` with the message on stdin
   follow-up resumed the same session (9d81b97d…) and said what was asked
   before, still bound to A in alpha.
 
+### Making a workspace, and getting a pane back (2026-12-07)
+
+Matthew: "I am not sure how to create a workspace", and the × on the Files
+pane "just disappears the pane". So:
+
+- **A + beside the workspace list**, and Workspace > New Workspace… /
+  Rename Workspace…, ASK for the name (`ui.ask`, the next free "Workspace N"
+  offered; Cancel makes nothing). They used to read the header name field,
+  which nothing in the window said. Tiers answer the box from a timer
+  (`qt_answer_dialog`, as for the folder chooser).
+- **A View menu**: Files, Console, Search Results, Section, Branches, Git --
+  each shows its pane and raises it. A dock's × only hides it (gBASIC docks
+  have no `closable`), and nothing used to bring it back.
+
 ### Pane sizes per workspace, the Git repository named, Stop (2026-12-07)
 
 - **Each workspace keeps its pane sizes** (`ws.panes { files, side,

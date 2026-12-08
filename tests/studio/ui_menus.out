@@ -1,11 +1,19 @@
 == the header menus ==
 Workspace (workspace)
-  new-workspace     New Workspace
-  rename-workspace  Rename Workspace
+  new-workspace     New Workspace…
+  rename-workspace  Rename Workspace…
   switch-workspace  Switch Workspace…
   --
   remove-workspace  Remove Workspace
   kept-drafts       Show Kept Drafts
+View (view)
+  show-files        Files
+  show-console      Console
+  show-search       Search Results
+  --
+  show-section      Section
+  show-branches     Branches
+  show-git          Git
 Project (project)
   new-project       New Project…
   open-folder       Add Folder…
@@ -78,7 +86,7 @@ Settings (settings)
   --
   restore-session   Reopen last session on start
 == every item has a label and a hint, and no two share a label ==
-items=54 problems=0
+items=60 problems=0
 == an item nobody declared ==
   unknown -> no-such-item
   hint    -> []

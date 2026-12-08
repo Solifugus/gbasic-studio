@@ -2,7 +2,8 @@
   picker: workspace (0)
   caret: 1:5
   typed here, unsaved: PRINT "main"
-New Workspace, named Second, holding the same folder
+New Workspace…, the name box answered Second, holding the same folder
+  the box: ask -- A name for the new workspace:
   action=workspace-created, picker: Second (1), tabs: ["(no document)"]
   main.bas opened here too, the same editor: true
   the model holds exactly the editor's text=true
@@ -13,7 +14,7 @@ the picker, set to the first workspace
 the Down arrow on the picker
   took=true, in front: Second
   the editor: show "main", caret 1:2
-forty more workspaces
+forty more workspaces, by the + beside the list
   in front: Workspace 42, the picker at 41 of 42
 Switch Workspace… by its key, then Home, End and Up on the picker
   the key took=true, the list opened=true
@@ -23,3 +24,10 @@ Switch Workspace… by its key, then Home, End and Up on the picker
 Remove Workspace, twice
   armed-workspace -- press Remove Workspace again to remove Workspace 41 (its folders and files are untouched)
   workspace-removed, in front: workspace, the picker: workspace of 41
+the + with the name box cancelled: nothing made
+  workspace-cancelled, workspaces still true
+Rename Workspace…, the box starting at the current name
+  workspace-renamed, the picker: Renamed
+the Files pane closed by its x, and brought back by View > Files
+  closed: shown=false
+  View > Files: shown=true
