@@ -9424,6 +9424,54 @@ library studio_ui
         return { columns: heads, rows: rows, row_names: names, row_align: aligns }
     end function
 
+    ' An ASKING table block over a whole source (an export): `asks` is the
+    ' window's cell functions, each told which block asks last (gBASIC
+    ' 26d0ee26): `wide (row, column, block)`, and for the tall view `tall`
+    ' (the same, transposed), `tall_name (row, block)` and `tall_align (row,
+    ' block)` -- an asking table takes its row names and alignments as
+    ' functions, never lists. Wide: the fields across the top, a row a
+    ' record; tall: the field names down the left, a column a record,
+    ' numbered from 1 -- the two views `table_block_content` makes of a
+    ' sample.
+    function table_block_asking(src, tall, asks)
+        if not tall then
+            nums = studio_table.numeric_columns(src)
+            cols = []
+            i = 0
+            for each c in src.cols
+                a = "left"
+                if nums[i] then
+                    a = "right"
+                end if
+                cols = append(cols, { name: string(c), align: a })
+                i = i + 1
+            end for
+            return { columns: cols, count: src.known, ask: asks.wide }
+        end if
+        return { column_count: src.known, count: count(src.cols), ask: asks.tall,
+                 ask_row_name: asks.tall_name, ask_row_align: asks.tall_align }
+    end function
+
+    ' One field's name and alignment in a tall asking table, for the window's
+    ' functions: the source's column `i`.
+    function asking_row_name(src, i)
+        if i < 0 or i >= count(src.cols) then
+            return ""
+        end if
+        return string(src.cols[i])
+    end function
+
+    function asking_row_align(src, i)
+        nums = studio_table.numeric_columns(src)
+        if i < 0 or i >= count(nums) then
+            return "left"
+        end if
+        if nums[i] then
+            return "right"
+        end if
+        return "left"
+    end function
+
     function _inline_list(app, key)
         v = app[key]
         if is_unknown(v) then
@@ -9761,6 +9809,31 @@ library studio_ui
                             end if
                             origin[tid] = { name: tv.name, result_id: r.result_id, sid: e.sid }
                             app["inline_tables"] = origin
+                            ' THE WHOLE TABLE once its rows were fetched (Fetch
+                            ' all rows, in the grid window): the block ASKS for
+                            ' each cell it shows, read from the export a window
+                            ' at a time (`app.inline_srcs`), so a million rows
+                            ' cost the viewport. gBASIC 26d0ee26 tells the one
+                            ' function which block asks. Only where the window
+                            ' gave Studio the functions; else the sample.
+                            content = nothing
+                            asks = app["qt_block_ask"]
+                            if not is_unknown(asks) then
+                                ex = studio_table.matching_export(app.paths.home, studio_docs.active_doc(app.dm).path, tv.name, studio_ui.table_stamp(app, o).stamp)
+                                if ex.kind != "none" then
+                                    src = ex
+                                    srcs = app["inline_srcs"]
+                                    if is_unknown(srcs) then
+                                        srcs = {}
+                                    end if
+                                    srcs[tid] = ex
+                                    app["inline_srcs"] = srcs
+                                    content = studio_ui.table_block_asking(ex, contains(default(plan["tall"], []), tid), asks)
+                                end if
+                            end if
+                            if content = nothing then
+                                content = studio_ui.table_block_content(src, contains(default(plan["tall"], []), tid))
+                            end if
                             item = { id: tid, line: e.line, kind: "table", tone: "output",
                                      ' Open Table is a BUTTON on the header (gBASIC
                                      ' 9ca13063, Studio's ask); the title bar still
@@ -9768,7 +9841,7 @@ library studio_ui
                                      ' place to press.
                                      title: "Table -- " + studio_table.caption(tv.name, src) + studio_results._standing_note(e.standing),
                                      actions: [ { id: "open-table", label: "Open Table" } ],
-                                     content: studio_ui.table_block_content(src, contains(default(plan["tall"], []), tid)),
+                                     content: content,
                                      resizable: true,
                                      collapsed: contains(plan.folded, tid) }
                             h = default(plan["heights"], {})[tid]

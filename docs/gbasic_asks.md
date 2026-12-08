@@ -63,16 +63,6 @@ and a table block's column `align:`, row labels (`row_names`, `row_align`),
 the corner, the title-bar press and `resizable` (the table-block commit).
 The ASKING table block is built and NOT used, for the reason below.
 
-## Queued -- the one table ask left
-
-- **The block id in an asking table block's `ask`.** The callback is told
-  (row, column) and nothing else, and a function value cannot close over
-  which block it serves, so with two tables open in the editor Studio cannot
-  tell which one asks. *Meanwhile:* the editor's table holds the run's sample
-  (about 50 rows), and its title pops it out to the grid window, which reads
-  an export a window at a time. With the id, the editor's table can fetch as
-  it scrolls, which is the last part of the user's table design.
-
 ## Queued -- the provider's reason in an llm failure (2026-12-07)
 
 - **`llm` raises "request failed (HTTP 400)" and drops the body**, which
@@ -165,6 +155,15 @@ Not asks -- Studio's own follow-ups.
   docs/ai/ERRORS.md §3). Nothing in Studio needs one today.
 
 ## Done -- removed from the asks
+
+### Adopted 2026-12-08 (installed 0.12.0+638f4fcc), asked 2026-11-26 -- the block id in an asking table block's `ask`
+
+gBASIC 26d0ee26. A table under its section whose rows were fetched (Fetch
+all rows, in the grid window) is an ASKING table over the export, wide and
+tall (`studio_ui.table_block_asking`; the window's `qt_block_cell`,
+`_tall`, `qt_block_row_name`, `qt_block_row_align`, each told the block).
+The sample stays a held table. `qtview_tables` checks Qt asked, in both
+views, and the last row read back. The last piece of the table design.
 
 ### Adopted 2026-12-08 (installed 0.12.0+638f4fcc), asked 2026-12-01 -- which tabbed dock is in front
 

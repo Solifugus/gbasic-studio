@@ -686,6 +686,48 @@ end function
 ' global, exactly like the GTK `table_cell`. It WRITES the source back because
 ' decoding an export row is what fills its cache; dropping it would re-decode
 ' the same row on every paint.
+' A FETCHED TABLE UNDER ITS SECTION asks for each cell it shows, with the
+' block's id last (gBASIC 26d0ee26): the export kept for that block on
+' `G.app.inline_srcs`, a window at a time, the decoded block written back
+' so a scroll does not decode it again. `block_asks` counts what Qt asked,
+' for a tier to see that it did.
+function qt_block_cell(row, column, block)
+    G.block_asks = G.block_asks + 1
+    srcs = G.app["inline_srcs"]
+    if is_unknown(srcs) then
+        return ""
+    end if
+    src = srcs[block]
+    if is_unknown(src) then
+        return ""
+    end if
+    r = studio_table.cell(src, row, column)
+    srcs[block] = r.src
+    G.app["inline_srcs"] = srcs
+    return r.text
+end function
+
+' The tall view: a row a field, a column a record.
+function qt_block_cell_tall(row, column, block)
+    return qt_block_cell(column, row, block)
+end function
+
+function qt_block_row_name(row, block)
+    src = default(G.app["inline_srcs"], {})[block]
+    if is_unknown(src) then
+        return ""
+    end if
+    return studio_ui.asking_row_name(src, row)
+end function
+
+function qt_block_row_align(row, block)
+    src = default(G.app["inline_srcs"], {})[block]
+    if is_unknown(src) then
+        return "left"
+    end if
+    return studio_ui.asking_row_align(src, row)
+end function
+
 function qt_table_cell(row, column)
     if G.table_src = nothing then
         return ""
@@ -4801,6 +4843,8 @@ program main(args)
           armed_path: "", armed_doc: "", armed_save: "", armed_ws: "", ws_list_opened: false,
           ' Help > About's window, while it is open.
           aboutwin: nothing,
+          ' Cells a fetched table under its section was asked for.
+          block_asks: 0,
           ' AI sessions through `./studio bridge`: the listener, and each
           ' connection with the workspace it is bound to.
           ai_listener: nothing, ai_sessions: [],
@@ -4940,6 +4984,10 @@ program main(args)
                                     { event: "changed", handler: on_qt_editor_changed } ]
     if G.app.qt_blocks_ok then
         G.app["qt_editor_handlers"] = append(G.app.qt_editor_handlers, { event: "block", handler: on_qt_editor_block })
+        ' A fetched table under its section asks for its cells (gBASIC
+        ' 26d0ee26): these read the block's export, `studio_ui.table_block_asking`.
+        G.app["qt_block_ask"] = { wide: qt_block_cell, tall: qt_block_cell_tall,
+                                  tall_name: qt_block_row_name, tall_align: qt_block_row_align }
         ' Hovering is the notebook group's too (gBASIC 8b618550).
         G.app["qt_editor_handlers"] = append(G.app.qt_editor_handlers, { event: "hover", handler: on_qt_editor_hover })
     end if
@@ -6992,6 +7040,22 @@ program main(args)
         print "  finished: " + went + ", and the window opened again on the whole table"
         z = qt_tables_report()
         print "  a whole table offers no Fetch: " + string(not qt_has_part(G.tablewin, studio_shell_qt.part_grid_fetch()))
+        ' AND THE TABLE UNDER THE SECTION is the whole table now, asking for
+        ' its cells (gBASIC 26d0ee26): Qt asked for some, and the cell
+        ' function answers the export's last row.
+        G.block_asks = 0
+        z = qt_redraw()
+        z = ui.capture(win, args[1] + "/asked.png", {})
+        tb = qt_table_blocks(win)[0]
+        src = G.app.inline_srcs[tb]
+        print "  under the section: " + tb + " holds " + string(src.known) + " rows; Qt asked for cells: " + string(G.block_asks > 0)
+        print "    its last row: " + qt_block_cell(src.known - 1, 0, tb) + " | " + qt_block_cell(src.known - 1, 1, tb)
+        doc = studio_docs.active_doc(G.app.dm)
+        z = ui.block_press(win, studio_shell_qt.part_editor(doc.id), tb, "corner")
+        G.block_asks = 0
+        z = ui.capture(win, args[1] + "/asked.png", {})
+        print "  the corner: " + G.last_action + "; Qt asked the tall view for cells: " + string(G.block_asks > 0) + ", its first field: " + qt_block_row_name(0, tb) + " (" + qt_block_row_align(0, tb) + ")"
+        z = ui.block_press(win, studio_shell_qt.part_editor(doc.id), tb, "corner")
 
         print "-- a section with nothing tabular has no table under it --"
         z = ui.close(G.tablewin)

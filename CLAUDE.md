@@ -2034,7 +2034,10 @@ numbers across and the field NAMES down the left as row labels
 reads the table back. **Not done: rows fetched as you scroll.** An asking
 table block's callback is told (row, column) and not WHICH block asks, so the
 editor sends the held sample (about 50 rows) and the title is the way to the
-whole table; the block id in `ask` is a queued gBASIC ask.
+whole table. **Since gBASIC 26d0ee26 (2026-12-08) a FETCHED table's block
+asks for its cells** from the export (`studio_ui.table_block_asking`,
+`app.inline_srcs`, the window's `qt_block_cell` & co.), wide or tall, so
+it shows every row as you scroll; the sample is still held.
 
 #### The data view: large data files (2026-12-01, engine first)
 

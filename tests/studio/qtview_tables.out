@@ -23,5 +23,8 @@
   first:   0 | row 0 | 0
   last:    1199 | row 1199 | 1798.5
   a whole table offers no Fetch: true
+  under the section: res-sec-1-rows holds 1200 rows; Qt asked for cells: true
+    its last row: 1199 | row 1199
+  the corner: table-tall; Qt asked the tall view for cells: true, its first field: id (right)
 -- a section with nothing tabular has no table under it --
   tables under the section: 0
