@@ -1,0 +1,12 @@
+-> select the repo_one folder: selected repo_one
+  git: repo_one · main
+-> activate repo_two's untracked.bas: open opened doc-1
+  git: repo_two · main
+  the pane: repository: <repo_two> | git: main — 2 change(s) |   modified: tracked.bas |   untracked: untracked.bas
+-> select the repo_one folder again: selected repo_one
+  git: repo_one · main
+  the pane: repository: <repo_one> | git: main — 2 change(s) |   modified: tracked.bas |   untracked: untracked.bas
+-> select src, in the folder that is no repository: selected src
+  (none: the status bar says nothing)
+-> activate untracked.bas's tab again
+  git: repo_two · main

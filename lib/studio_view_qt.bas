@@ -142,6 +142,7 @@ function render_assistant(win, app)
         state = "waiting for " + string(v.waiting) + " repl" + ("y" if v.waiting = 1 else "ies") + " -- you can go on working, and switch workspaces"
     end if
     z = ui.set(win, "asst_state", "text", state)
+    z = ui.set(win, "asst_stop", "visible", v.waiting > 0)
     head = "Nothing attached. Attach to Assistant (Assistant menu, or a file's menu in the browser) adds a file or a section's result here."
     if v.attached > 0 then
         head = "Sent with your next message, exactly as below:"

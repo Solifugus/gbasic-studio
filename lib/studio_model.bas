@@ -248,7 +248,12 @@ library studio_model
             ' The Assistant's centre tab: whether this workspace shows it, and
             ' whether it is the page in front (the active document stays the
             ' one the panes follow). Its conversation is a file of its own.
-            assistant: { open: false, front: false }
+            assistant: { open: false, front: false },
+            ' This workspace's pane sizes, in pixels: { files, side, console }
+            ' (the Files dock's width, the side panes', the console's height),
+            ' kept when it is left and put back when it is shown. Empty until
+            ' it has been left once.
+            panes: {}
         }
     end function
 

@@ -4,6 +4,8 @@ opening a repository as a second project, with Open Folder…'s chooser
   action=adopted
   pane visible: true
 what the pane says:
+  repository: <the repository>
   git: main — 2 change(s)
     modified: tracked.bas
     untracked: untracked.bas
+and the status bar: git: <its folder> · main

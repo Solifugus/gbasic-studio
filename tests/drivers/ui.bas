@@ -449,6 +449,21 @@ function scrub_sessions(app, t)
   return t
 end function
 
+' The LAST row of a kind whose label ends in `suffix` -- for a name that
+' two roots both hold, the second root's.
+function row_index_last(rows, kind, suffix)
+  found = 0 - 1
+  i = 0
+  while i < count(rows)
+    r = rows[i]
+    if r.kind = kind and ends_with(r.label, suffix) then
+      found = i
+    end if
+    i = i + 1
+  end while
+  return found
+end function
+
 ' The active workspace, its tabs and its active tab, path-free.
 function wsline(app)
   ws = app.model.workspace
@@ -3944,6 +3959,111 @@ program main(args)
     print qt_tail_lines(studio_ui.assistant_view(app).transcript, 2)
     ca = studio_assistant.conversation(app, "ws-1").conv
     print "the same Claude Code session: " + string(studio_assistant.session_of(ca, "claude-code").session = claude_a) + "; the Codex thread untouched: " + string(studio_assistant.session_of(ca, "codex").session = xa.session)
+  end if
+
+  ' ---- gitfocus: the Git label follows the focus and names the repository --
+  '
+  ' Two repositories on the same branch (main) and a folder in neither, all
+  ' roots of one workspace. The label must say WHICH repository, following
+  ' the last folder selected or file activated. args: home, the plain
+  ' folder, and the two repositories (the runner makes them with git).
+  if mode = "gitfocus" then
+    r1 = args[3]
+    r2 = args[4]
+    for each p in [r1, r2]
+      r = studio_ui.adopt_folder(app, p)
+      app = r.app
+    end for
+    sayg = "  (none: the status bar says nothing)"
+    rows = studio_ui.nav_rows(app)
+    r = studio_ui.select_row(app, rows, row_index(rows, "project", "repo_one"))
+    app = act("select the repo_one folder", r)
+    print "  " + studio_ui.git_label(app)
+    rows = studio_ui.nav_rows(app)
+    r = studio_ui.activate_row(app, rows, row_index_last(rows, "file", "untracked.bas"))
+    app = act("activate repo_two's untracked.bas", r)
+    print "  " + studio_ui.git_label(app)
+    print "  the pane: " + replace(join(studio_ui.git_lines(app).lines, " | "), r2, "<repo_two>")
+    rows = studio_ui.nav_rows(app)
+    r = studio_ui.select_row(app, rows, row_index(rows, "project", "repo_one"))
+    app = act("select the repo_one folder again", r)
+    print "  " + studio_ui.git_label(app)
+    print "  the pane: " + replace(join(studio_ui.git_lines(app).lines, " | "), r1, "<repo_one>")
+    rows = studio_ui.nav_rows(app)
+    r = studio_ui.select_row(app, rows, row_index(rows, "dir", "src"))
+    app = act("select src, in the folder that is no repository", r)
+    lab = studio_ui.git_label(app)
+    if lab = "" then
+      print sayg
+    else
+      print "  " + lab
+    end if
+    for each d in app.dm.docs
+      if d.display_name = "untracked.bas" then
+        app = studio.set_active_document(app, d.id)
+      end if
+    end for
+    print "-> activate untracked.bas's tab again"
+    print "  " + studio_ui.git_label(app)
+  end if
+
+  ' ---- aststop: Stop in one workspace leaves another's request running ------
+  if mode = "aststop" then
+    gate = env("GBASIC_STUDIO_STUB_GATE")
+    persist.ensure_dir(gate)
+    wa{file} = projdir + "/WHERE.txt"
+    write(wa, "alpha\n")
+    beta = projdir + "/../ui_aststop_beta"
+    persist.ensure_dir(beta)
+    wb{file} = beta + "/WHERE.txt"
+    write(wb, "beta\n")
+    r = studio_ui.set_assistant_backend(app, "claude-code")
+    app = r.app
+    o = studio.open_file(app, "proj-1", projdir + "/main.bas")
+    app = o.app
+    r = studio_ui.open_assistant(app)
+    app = r.app
+
+    banner("A and B both answering")
+    r = studio_ui.assistant_send(app, "a long question in A")
+    app = act("Send in A", r)
+    app = until_streamed(app, "ws-1")
+    app = studio.create_workspace(app, "B")
+    r = studio_ui.adopt_folder(app, beta)
+    app = r.app
+    r = studio_ui.open_assistant(app)
+    app = r.app
+    r = studio_ui.assistant_send(app, "a question in B")
+    app = act("Send in B", r)
+    app = until_streamed(app, "ws-2")
+
+    banner("Stop, in A")
+    app = studio.switch_workspace(app, "ws-1")
+    r = studio_ui.assistant_stop(app)
+    app = act("Stop", r)
+    print "   " + studio_ui.action_notice(r.action, r.detail)
+    deadline = monotonic() + 20
+    while count(studio_assistant.pending(app, "ws-1")) > 0 and monotonic() < deadline
+      t = studio_ui.assistant_tick(app)
+      app = t.app
+      sleep(0.05)
+    end while
+    print "A waiting: " + string(count(studio_assistant.pending(app, "ws-1"))) + ", B waiting: " + string(count(studio_assistant.pending(app, "ws-2")))
+    print qt_tail_lines(studio_ui.assistant_view(app).transcript, 2)
+    r = studio_ui.assistant_stop(app)
+    app = act("Stop again, nothing waiting", r)
+
+    banner("B answers, unaffected")
+    app = release_cli(app, gate, "ws-2")
+    show_conv(app, "ws-2")
+
+    banner("and A's next message resumes its session")
+    s1 = studio_assistant.session_of(studio_assistant.conversation(app, "ws-1").conv, "claude-code").session
+    r = studio_ui.assistant_send(app, "the question again")
+    app = act("Send in A", r)
+    app = release_cli(app, gate, "ws-1")
+    show_conv(app, "ws-1")
+    print "the same session: " + string(studio_assistant.session_of(studio_assistant.conversation(app, "ws-1").conv, "claude-code").session = s1)
   end if
 
   ' ---- nestedgrow: the folder list changes UNDER existing work -------------

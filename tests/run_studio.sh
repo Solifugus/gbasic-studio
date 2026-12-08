@@ -198,6 +198,19 @@ if command -v git >/dev/null 2>&1; then
         printf 'print "one"\nprint "two"\n' > "$d/tracked.bas"
         printf 'y\n'                        > "$d/untracked.bas"
     }
+    # The Git label follows the focus across two repositories on one branch.
+    gfh="$tmproot/ui_gitfocus"; gfp="$tmproot/ui_gitfocus_proj"
+    rm -rf "$gfh" "$gfp"; mkdir -p "$gfh"; mkproj_ui "$gfp"
+    mkgitrepo "$tmproot/gitfocus/repo_one"; mkgitrepo "$tmproot/gitfocus/repo_two"
+    : >"$stdout_file"
+    if ! timeout 60 "$GBASIC" tests/drivers/ui.bas gitfocus "$gfh" "$gfp" "$tmproot/gitfocus/repo_one" "$tmproot/gitfocus/repo_two" >"$stdout_file" 2>&1; then
+        cat "$stdout_file"; fail "ui_gitfocus (nonzero exit)"
+    fi
+    if diff -u tests/studio/ui_gitfocus.out "$stdout_file"; then
+        printf 'PASS ui_gitfocus\n'
+    else
+        fail "ui_gitfocus (output diff)"
+    fi
     for m in quiet detect status history diff commit tiers; do
         gh="$tmproot/git_$m"; gr="$tmproot/git_${m}_repo"
         rm -rf "$gh"; mkdir -p "$gh"
@@ -964,6 +977,8 @@ run_ui asttray
 export GBASIC_STUDIO_CLAUDE="$PWD/tests/drivers/stub_claude"
 export GBASIC_STUDIO_STUB_GATE="$tmproot/assistant_cli_gate"
 run_ui astcli
+export GBASIC_STUDIO_STUB_GATE="$tmproot/assistant_stop_gate"
+run_ui aststop
 export GBASIC_STUDIO_CODEX="$PWD/tests/drivers/stub_codex"
 export GBASIC_STUDIO_STUB_GATE="$tmproot/assistant_codex_gate"
 run_ui astcodex
@@ -1370,6 +1385,14 @@ fi
     GBASIC_STUDIO_ASSISTANT_CHILD="$PWD/tests/drivers/stub_assistant.bas" \
     GBASIC_STUDIO_STUB_GATE="$tmproot/qt_assistant_gate" \
     qt_mode_tier qtview_assistant assistant "$qh" "$qp" "the Assistant tab: two workspaces, a held reply, attachments, Where was I? offline, and every cue drawn"
+
+    # PANE SIZES PER WORKSPACE: A and B given different sizes, switched
+    # between, and -- the same home launched again -- each found as it was.
+    qh="$tmproot/qtview_panes"; qp="$tmproot/qtview_panes_at"
+    rm -rf "$qh" "$qp"; mkdir -p "$qh" "$qp/alpha" "$qp/beta"
+    printf 'print 1\n' > "$qp/alpha/a.bas"; printf 'print 2\n' > "$qp/beta/b.bas"
+    qt_mode_tier qtview_panes panes "$qh" "$qp/alpha" "two workspaces, two sets of pane sizes" "$qp/beta"
+    qt_mode_tier qtview_panes2 panes "$qh" "$qp/alpha" "the pane sizes after a relaunch" "$qp/beta"
 
     # THE MCP BRIDGE: a real window (mode `bridgedemo`, in its own event loop)
     # and real `./studio bridge` clients through the launcher -- two clients

@@ -1,0 +1,22 @@
+== A and B both answering ==
+-> Send in A: assistant-sent ws-1-m-1
+-> Send in B: assistant-sent ws-2-m-1
+== Stop, in A ==
+-> Stop: assistant-stopped ws
+   stopped the Assistant in ws -- other workspaces' requests go on
+A waiting: 0, B waiting: 1
+a long question in A
+*stopped -- no reply*
+-> Stop again, nothing waiting: assistant-idle ws
+== B answers, unaffected ==
+  ws-2:
+    m-1 user: a question in B   [sent from ui_aststop_beta]
+    m-2 assistant: turn 1 in beta; Studio workspace none; earlier: nothing; you said: a question in B
+== and A's next message resumes its session ==
+-> Send in A: assistant-sent ws-1-m-3
+  ws-1:
+    m-1 user: a long question in A   [sent from ui_aststop_proj]
+    m-2 stopped: stopped
+    m-3 user: the question again   [sent from ui_aststop_proj]
+    m-4 assistant: turn 1 in alpha; Studio workspace none; earlier: nothing; you said: the question again
+the same session: true

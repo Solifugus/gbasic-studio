@@ -666,6 +666,26 @@ library studio_assistant
         return msg
     end function
 
+    ' STOP: this workspace's requests, and no other's -- each child is asked
+    ' to end (SIGTERM, then SIGKILL after a second), and its conversation
+    ' says it was stopped when `tick` files it. Answers { app, stopped }.
+    function stop_requests(app, ws_id)
+        s = studio_assistant.state(app)
+        out = []
+        n = 0
+        for each r in s.requests
+            if r.ws_id = ws_id and not default(r["stopped"], false) then
+                st = process.stop(r.handle, { force_after: 1 })
+                r["stopped"] = true
+                n = n + 1
+            end if
+            out = append(out, r)
+        end for
+        s.requests = out
+        app = studio_assistant._put(app, s)
+        return { app: app, stopped: n }
+    end function
+
     ' The requests still waiting, for one workspace or ("") all.
     function pending(app, ws_id)
         out = []
@@ -720,6 +740,18 @@ library studio_assistant
             cv = studio_assistant.conversation(app, r.ws_id)
             app = cv.app
             conv = cv.conv
+            if default(r["stopped"], false) then
+                conv = studio_assistant._append(conv, { role: "stopped", text: "stopped", request: r.id, cwd: r.cwd })
+                if contains(studio_assistant.cli_backends(), default(r["kind"], "")) then
+                    cli = studio_assistant.session_of(conv, r.kind)
+                    if r.fresh and not r.init then
+                        cli.session = ""
+                    else
+                        cli.session = default(r["session"], cli.session)
+                    end if
+                    conv = studio_assistant._set_session(conv, r.kind, cli)
+                end if
+            else
             if contains(studio_assistant.cli_backends(), default(r["kind"], "")) then
                 msg = studio_assistant._claude_reply(r)
                 conv = studio_assistant._append(conv, msg)
@@ -736,6 +768,7 @@ library studio_assistant
                 reply = studio_assistant._reply_of(r)
                 conv = studio_assistant._append(conv, { role: reply.role, text: reply.text,
                                                         request: r.id, cwd: r.cwd })
+            end if
             end if
             app = studio_assistant._store(app, conv)
             done = append(done, { id: r.id, ws_id: r.ws_id })
@@ -865,8 +898,15 @@ library studio_assistant
             if m.role = "error" then
                 out = append(out, "**Studio** -- no reply: " + m.text)
             end if
+            if m.role = "stopped" then
+                out = append(out, "*stopped -- no reply*")
+            end if
         end for
         for each r in waiting
+            if default(r["stopped"], false) then
+                out = append(out, "*stopping...*")
+                continue
+            end if
             if contains(studio_assistant.cli_backends(), default(r["kind"], "")) then
                 out = append(out, "**" + studio_assistant.backend_label(r.kind) + "** *-- answering...*")
                 if trim(default(r["live"], "")) != "" then

@@ -103,7 +103,7 @@ directory with `GBASIC_PATH=lib`.
 ## Tests
 
 ```sh
-tests/run_studio.sh            # 253 cases, headless; honours GBASIC / GBASIC_STDLIB
+tests/run_studio.sh            # 257 cases, headless; honours GBASIC / GBASIC_STDLIB
 tests/run_studio_agent.sh      # 30 cases, headless AND offline (scripted transport)
 ```
 
@@ -681,6 +681,33 @@ stream-json --verbose --permission-prompts none` with the message on stdin
   `mcp__studio__workspace`, B sent while A ran; after a relaunch A's
   follow-up resumed the same session (9d81b97d…) and said what was asked
   before, still bound to A in alpha.
+
+### Pane sizes per workspace, the Git repository named, Stop (2026-12-07)
+
+- **Each workspace keeps its pane sizes** (`ws.panes { files, side,
+  console }`: the Files dock's width, the side panes', the console's
+  height), read when it is left (`qt_panes_keep`, also on close) and put
+  back when it is shown (`qt_panes_apply`), and at launch for the one in
+  front -- then once more on the poller's first tick. Its OWN record, not
+  Qt's layout blob: offscreen, `ui.restore_layout` moved nothing's size,
+  while a size forced through `min_*`/`max_*` and released takes at once
+  and stays (measured). The blob still keeps the ARRANGEMENT. A workspace
+  never left takes what is on screen. `qtview_panes` / `qtview_panes2`: two
+  sets of sizes, switched, and a relaunch (red with no apply on a switch).
+- **The Git label names the repository**: `git: <its folder> · <branch>`,
+  and the pane's first line is `repository: <path>` -- two repositories on
+  `main` in one workspace were otherwise indistinguishable. `ui_gitfocus`
+  follows it across a folder selection, a file activated, a folder in no
+  repository, and a tab.
+- **Stop in the Assistant tab** (`studio_assistant.stop_requests`): THIS
+  workspace's requests only, SIGTERM then SIGKILL after a second; the
+  conversation files "stopped" (never sent back as history) and a CLI
+  session that had started is kept for the next message. The button shows
+  only while the workspace waits. `ui_aststop`: A stopped, B unaffected and
+  answering, A's next message resuming its session. `stop` is a RESERVED
+  WORD (the function is `stop_requests`), another for the series.
+- `append(list, list)` adds the second list as ONE element: the Git pane's
+  `join` raised on it. Concatenate with a loop.
 
 ### Codex as a second CLI backend (2026-12-07)
 

@@ -72,6 +72,11 @@ program main(args)
     emit({ type: "result", subtype: "error", is_error: true, result: "Session ID " + session + " is already in use", session_id: session })
     return
   end if
+  ' The CLI makes the session when it starts, not when a turn completes: a
+  ' request stopped half way leaves one to resume.
+  if not resume then
+    write(st, json_encode(turns))
+  end if
   w{file} = "WHERE.txt"
   where = "(no WHERE.txt)"
   if exists(w) then

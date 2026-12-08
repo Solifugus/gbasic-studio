@@ -1483,6 +1483,8 @@ function _assistant_page()
                      tip: "Asked here in Studio, with read-only tools over this workspace; the answer goes into the conversation." }),
                 part("button", "asst_clear", { label: "Clear Attachments" }),
                 bare("stretch"),
+                part("button", "asst_stop", { label: "Stop",
+                     tip: "Stop this workspace's request. Other workspaces' requests go on." }),
                 part("button", "asst_send", { label: "Send" }) ]) ]) ])
 end function
 

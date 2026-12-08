@@ -1,0 +1,7 @@
+-- first launch
+  A, as set:  files 380, side 300, console 300
+  B, before:  files 380, side 300, console 300  (a workspace never left takes what is on screen)
+  B, as set:  files 200, side 440, console 180
+  A, shown:    files 380, side 300, console 300
+  B, shown:    files 200, side 440, console 180
+  A, shown:    files 380, side 300, console 300

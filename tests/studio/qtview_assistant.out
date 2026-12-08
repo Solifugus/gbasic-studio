@@ -54,6 +54,13 @@
     |**Assistant**
     |you said: what is this file? | ran in: alpha | history: 5
   the tray is empty again: true
+-- Stop: shown only while this workspace waits, and pressed --
+  shown with nothing waiting: false
+  shown while it waits: true
+  assistant-stopped -- stopped the Assistant in workspace -- other workspaces' requests go on
+  shown afterwards: false
+    |a question to stop
+    |*stopped -- no reply*
 -- every name the agent may point at resolves in THIS window --
   unresolved: 0 
   the registry and teachable() agree: true

@@ -1979,6 +1979,13 @@ function on_qt_overlay_discard()
     return qt_took(r)
 end function
 
+'' The pane sizes on screen, to the nearest 10 pixels -- the layout's own
+' margins are Qt's; what matters is which workspace's sizes are showing.
+function qt_panes_text()
+    p = qt_panes_read()
+    return "files " + string(round(p.files / 10) * 10) + ", side " + string(round(p.side / 10) * 10) + ", console " + string(round(p.console / 10) * 10)
+end function
+
 ' The last `n` non-blank lines of a text.
 function qt_tail(text, n)
     lines = []
@@ -2392,6 +2399,10 @@ function on_qt_asst_send()
         z = ui.write(G.win, "asst_input", "")
     end if
     return qt_took(r)
+end function
+
+function on_qt_asst_stop()
+    return qt_took(studio_ui.assistant_stop(G.app))
 end function
 
 function on_qt_asst_clear()
@@ -3522,6 +3533,77 @@ function on_qt_open_folder()
     return qt_took(r)
 end function
 
+' ---- a workspace's pane sizes ----------------------------------------------
+'
+' Each workspace keeps the width of the Files dock and of the side panes, and
+' the console's height, and gets them back when it is shown -- its OWN record
+' and not Qt's layout blob: restoring a blob moves the docks' arrangement but
+' (measured, offscreen) not their sizes until some later pass, while a size
+' forced through min/max and released takes at once and stays.
+
+function qt_side_dock_names()
+    out = []
+    for each p in studio_shell_qt.side_panes()
+        out = append(out, studio_shell_qt.part_side_dock(p.id))
+    end for
+    return out
+end function
+
+function qt_panes_read()
+    side = 0
+    for each d in qt_side_dock_names()
+        if ui.read(G.win, d, "visible") then
+            w = ui.read(G.win, d, "width")
+            if w > side then
+                side = w
+            end if
+        end if
+    end for
+    return { files: ui.read(G.win, studio_shell_qt.part_browser_dock(), "width"), side: side,
+             console: ui.read(G.win, studio_shell_qt.part_console_dock(), "height") }
+end function
+
+' Hold a size, then let go: the pane stays where it was put and drags freely.
+function qt_force(part, lo, hi, v)
+    z = ui.set(G.win, part, lo, v)
+    z = ui.set(G.win, part, hi, v)
+    z = ui.set(G.win, part, lo, 0)
+    z = ui.set(G.win, part, hi, 16777215)
+    return nothing
+end function
+
+function qt_panes_apply(p)
+    if is_unknown(p) or p = nothing then
+        return nothing
+    end if
+    if not ui.is_open(G.win) then
+        return nothing
+    end if
+    if default(p["files"], 0) > 0 then
+        z = qt_force(studio_shell_qt.part_browser_dock(), "min_width", "max_width", p.files)
+    end if
+    if default(p["side"], 0) > 0 then
+        for each d in qt_side_dock_names()
+            z = qt_force(d, "min_width", "max_width", p.side)
+        end for
+    end if
+    if default(p["console"], 0) > 0 then
+        z = qt_force(studio_shell_qt.part_console_dock(), "min_height", "max_height", p.console)
+    end if
+    return nothing
+end function
+
+' The workspace in front keeps the sizes on screen now.
+function qt_panes_keep()
+    ws = G.app.model.workspace
+    if ws = nothing or not ui.is_open(G.win) then
+        return nothing
+    end if
+    ws.panes = qt_panes_read()
+    G.app = studio.set_workspace(G.app, ws)
+    return nothing
+end function
+
 ' ---- workspaces ------------------------------------------------------------
 '
 ' A SWITCH IS ALSO A CARET PUSH. A file open in both workspaces keeps ONE
@@ -3533,6 +3615,7 @@ end function
 function qt_ws_leave()
     G.app = qt_sync_buffer(G.app)
     G.app = qt_sync_caret(G.app)
+    z = qt_panes_keep()
     ' The composer is ONE widget for every workspace: what was typed in this
     ' one's is kept for it, and the next one's put back on arrival.
     if studio_ui.assistant_open(G.app) then
@@ -3543,6 +3626,9 @@ end function
 
 function qt_ws_arrive(r)
     z = qt_took(r)
+    if r.action = "workspace-switched" or r.action = "workspace-removed" then
+        z = qt_panes_apply(G.app.model.workspace.panes)
+    end if
     if studio_ui.assistant_open(G.app) then
         want = studio_assistant.draft(G.app, G.app.model.workspace.id)
         if ui.read(G.win, "asst_input", "text") != want then
@@ -3851,6 +3937,8 @@ function on_qt_closed()
     end if
     ' Every AI session ends with the window, and the socket goes with it.
     z = qt_ai_stop()
+    ' The workspace in front keeps its pane sizes, as one left by a switch does.
+    z = qt_panes_keep()
     ' The grid window goes with the main one: it shows a result of THIS
     ' window's run, and left open it would keep the loop alive after the
     ' window the user closed -- with the session not yet written.
@@ -4129,6 +4217,8 @@ program main(args)
           ' AI sessions through `./studio bridge`: the listener, and each
           ' connection with the workspace it is bound to.
           ai_listener: nothing, ai_sessions: [],
+          ' The front workspace's pane sizes, applied again on the first tick.
+          panes_at_launch: nothing,
           ' A test's control folder (mode `bridgedemo`), or "".
           control: "",
           list_in: 0,
@@ -4243,7 +4333,8 @@ program main(args)
     ' The Assistant page's buttons, put into the page whenever it is built.
     G.app["qt_assistant_handlers"] = [ { target: "asst_where", event: "pressed", handler: on_qt_ask },
                                        { target: "asst_send", event: "pressed", handler: on_qt_asst_send },
-                                       { target: "asst_clear", event: "pressed", handler: on_qt_asst_clear } ]
+                                       { target: "asst_clear", event: "pressed", handler: on_qt_asst_clear },
+                                       { target: "asst_stop", event: "pressed", handler: on_qt_asst_stop } ]
     G.app["qt_editor_handlers"] = [ { event: "wheel", handler: on_qt_editor_wheel },
                                     { event: "gutter", handler: on_qt_editor_gutter },
                                     { event: "changed", handler: on_qt_editor_changed } ]
@@ -4335,6 +4426,13 @@ program main(args)
     ' the window").
     if not restored then
         z = qt_first_layout(win)
+    end if
+    ' THE WORKSPACE IN FRONT GETS ITS OWN PANE SIZES -- now, and once more on
+    ' the poller's first tick, in case Qt applies the restored arrangement's
+    ' sizes after this (it sets dock sizes on a later pass of the loop).
+    if G.app.model.workspace != nothing then
+        z = qt_panes_apply(G.app.model.workspace.panes)
+        G.panes_at_launch = G.app.model.workspace.panes
     end if
 
     bo = false
@@ -4628,6 +4726,22 @@ program main(args)
         print qt_bar(replace(qt_tail(ui.read(win, "asst_log", "text"), 5), args[2], "<proj>"))
         print "  the tray is empty again: " + string(not ui.read(win, "asst_tray", "visible"))
 
+        print "-- Stop: shown only while this workspace waits, and pressed --"
+        print "  shown with nothing waiting: " + string(ui.read(win, "asst_stop", "visible"))
+        z = ui.write(win, "asst_input", "a question to stop")
+        z = ui.invoke(win, "asst_send", "press")
+        print "  shown while it waits: " + string(ui.read(win, "asst_stop", "visible"))
+        z = ui.invoke(win, "asst_stop", "press")
+        print "  " + G.last_action + " -- " + studio_ui.action_notice(G.last_action, G.last_detail)
+        deadline = monotonic() + 20
+        while count(studio_assistant.pending(G.app, "")) > 0 and monotonic() < deadline
+            z = qt_assistant_tick()
+            sleep(0.05)
+        end while
+        z = qt_redraw()
+        print "  shown afterwards: " + string(ui.read(win, "asst_stop", "visible"))
+        print qt_bar(qt_tail(ui.read(win, "asst_log", "text"), 2))
+
         print "-- every name the agent may point at resolves in THIS window --"
         missing = []
         for each nm in studio_teaching.names()
@@ -4669,6 +4783,48 @@ program main(args)
     ' through files in <home>/control (`qt_control_tick`): switch the visible
     ' workspace through the picker, turn the setting off, close the window.
     '   app/studio.bas bridgedemo <home> <alpha> <beta>
+    if mode = "panes" then
+        ' PANE SIZES PER WORKSPACE, run TWICE over one home by the tier: the
+        ' first launch gives A and B visibly different sizes and switches
+        ' between them; the second, a relaunch, finds each where it was.
+        pick = studio_shell_qt.part_ws_pick()
+        if count(studio.workspace_list(G.app)) < 2 then
+            print "-- first launch"
+            a = studio_ui.adopt_folder(G.app, args[2])
+            G.app = a.app
+            r = studio_ui.rename_workspace(G.app, "A")
+            G.app = r.app
+            r = studio_ui.new_workspace(G.app, "B")
+            G.app = r.app
+            a = studio_ui.adopt_folder(G.app, args[3])
+            G.app = a.app
+            G.app = studio.switch_workspace(G.app, "ws-1")
+            z = qt_redraw()
+            ' Sizes set as dragging a divider would leave them.
+            z = qt_panes_apply({ files: 380, side: 300, console: 300 })
+            print "  A, as set:  " + qt_panes_text()
+            z = ui.write(win, pick, "B")
+            print "  B, before:  " + qt_panes_text() + "  (a workspace never left takes what is on screen)"
+            z = qt_panes_apply({ files: 200, side: 440, console: 180 })
+            print "  B, as set:  " + qt_panes_text()
+            for each name in ["A", "B", "A"]
+                z = ui.write(win, pick, name)
+                print "  " + name + ", shown:    " + qt_panes_text()
+            end for
+        else
+            print "-- relaunched, " + G.app.model.workspace.name + " in front"
+            print "  " + G.app.model.workspace.name + ", shown:    " + qt_panes_text()
+            for each name in ["B", "A"]
+                z = ui.write(win, pick, name)
+                print "  " + name + ", shown:    " + qt_panes_text()
+            end for
+        end if
+        z = ui.close(win)
+        ' PERSISTED, as `reopen` is: the next launch is the claim.
+        saved = studio.persist(G.app)
+        return nothing
+    end if
+
     if mode = "bridgedemo" then
         ' A relaunch over the same home finds A and B already there.
         if count(studio.workspace_list(G.app)) < 2 then
@@ -5982,7 +6138,8 @@ program main(args)
         print "  action=" + G.last_action
         print "  pane visible: " + string(ui.read(win, gd, "visible"))
         print "what the pane says:"
-        print qt_indent(ui.read(win, "git_body", "text"))
+        print qt_indent(replace(ui.read(win, "git_body", "text"), args[3], "<the repository>"))
+        print "and the status bar: " + replace(studio_ui.git_label(G.app), studio_ui._leaf(args[3]), "<its folder>")
         return nothing
     end if
 
@@ -6757,6 +6914,10 @@ program main(args)
                     if G.list_in = 0 then
                         z = on_qt_switch_workspace()
                     end if
+                end if
+                if G.panes_at_launch != nothing and G.console_capped = 0 then
+                    z = qt_panes_apply(G.panes_at_launch)
+                    G.panes_at_launch = nothing
                 end if
                 if G.console_capped > 0 then
                     G.console_capped = G.console_capped - 1

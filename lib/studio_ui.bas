@@ -1137,6 +1137,20 @@ library studio_ui
         return ws_id
     end function
 
+    ' Stop what the workspace in front is waiting for; another workspace's
+    ' request goes on.
+    function assistant_stop(app)
+        ws = app.model.workspace
+        if ws = nothing then
+            return { app: app, action: "none", detail: "" }
+        end if
+        r = studio_assistant.stop_requests(app, ws.id)
+        if r.stopped = 0 then
+            return { app: r.app, action: "assistant-idle", detail: ws.name }
+        end if
+        return { app: r.app, action: "assistant-stopped", detail: ws.name }
+    end function
+
     function assistant_tick(app)
         return studio_assistant.tick(app)
     end function
@@ -4579,6 +4593,12 @@ library studio_ui
         end if
         if action = "backend-same" then
             return ""
+        end if
+        if action = "assistant-stopped" then
+            return "stopped the Assistant in " + detail + " -- other workspaces' requests go on"
+        end if
+        if action = "assistant-idle" then
+            return detail + "'s Assistant is not answering anything"
         end if
         if action = "assistant-busy" then
             return "this workspace's Assistant is still answering -- wait for it, or ask in another workspace"
@@ -9886,7 +9906,13 @@ library studio_ui
         if g.state != "repo" then
             return { app: app, lines: [] }
         end if
-        return { app: app, lines: studio_git.summary(g.root) }
+        ' WHICH repository, first: a workspace can hold several, all on
+        ' `main`, and the branch alone would not say which one this is.
+        lines = ["repository: " + g.root]
+        for each l in studio_git.summary(g.root)
+            lines = append(lines, l)
+        end for
+        return { app: app, lines: lines }
     end function
 
     ' One line for the status bar. Quiet means QUIET: outside a repository this
@@ -9899,10 +9925,13 @@ library studio_ui
         if g.state != "repo" then
             return ""
         end if
+        ' The repository's folder name, then the branch: Git follows the last
+        ' selection or activated file, so the label must say where it is.
+        repo = studio_ui._leaf(g.root)
         if g.branch = "" then
-            return "git: no commits yet"
+            return "git: " + repo + " · no commits yet"
         end if
-        return "git: " + g.branch
+        return "git: " + repo + " · " + g.branch
     end function
 
     ' ---- STU-9: the overlay interactions ------------------------------------
