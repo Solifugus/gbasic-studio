@@ -48,7 +48,7 @@ fi
 # A fresh copy each time: files that left Studio must not linger in an install.
 rm -rf "$dest"
 mkdir -p "$dest" "$root/bin" "$root/share/applications"
-for item in app lib share viewers studio studio.cmd LICENSE NOTICE README.md CHANGELOG.md; do
+for item in app lib share viewers studio studio.cmd LICENSE NOTICE TRADEMARKS.md README.md CHANGELOG.md; do
     if [ -e "$here/$item" ]; then
         cp -R "$here/$item" "$dest/"
     fi

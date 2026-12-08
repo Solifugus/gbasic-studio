@@ -17,8 +17,14 @@ CONDITIONS OF ANY KIND, either express or implied. See the License for the
 specific language governing permissions and limitations under the License.
 
 Every source file declares its licence with an SPDX identifier. There is only
-one here: Studio is Apache-2.0 throughout, with no dual-licensed parts and no
-contributor licence agreement.
+one here: Studio's code is Apache-2.0 throughout, with no dual-licensed parts
+and no contributor licence agreement.
+
+The names gBASIC, Good BASIC, gBASIC Studio and Byte Beaver, and the Byte
+Beaver mascot, are not licensed by the Apache License (see its section 6).
+The Byte Beaver artwork under share/art/ is copyright Matthew C. Tedder, all
+rights reserved, and is NOT licensed under the Apache License 2.0. What you
+may do with the names and the mascot is set out in TRADEMARKS.md.
 
 The licence texts under share/licenses/ are NOT part of this project's own
 licensing. They are data -- the texts New Project can write into a project you

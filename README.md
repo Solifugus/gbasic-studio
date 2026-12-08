@@ -130,4 +130,5 @@ writes into a project of yours unless you ask it to.
 
 ## License
 
-Apache-2.0. See `LICENSE` and `NOTICE`.
+Apache-2.0. See `LICENSE` and `NOTICE`. The names and the Byte Beaver
+mascot are not covered by that licence: see `TRADEMARKS.md`.

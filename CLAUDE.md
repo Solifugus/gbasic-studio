@@ -4569,8 +4569,11 @@ both, every time, and name the binary by its PATH.
 
 ## Licensing
 
-Studio is **Apache-2.0 throughout** — one licence, no dual-licensed parts, no
-CLA. Every `.bas` file starts with the two-line SPDX header, which is gBASIC's
+Studio's CODE is **Apache-2.0 throughout** — one licence, no dual-licensed
+parts, no CLA. The names (gBASIC, Good BASIC, gBASIC Studio, Byte Beaver)
+and the Byte Beaver artwork in `share/art/` are NOT (Matthew, 2026-12-08):
+the art is all rights reserved, and `TRADEMARKS.md` says what others may do
+with the names and the mascot; NOTICE says both. Every `.bas` file starts with the two-line SPDX header, which is gBASIC's
 own convention (all 65 of its stdlib files carry one; its shell scripts do
 not, and neither do ours).
 

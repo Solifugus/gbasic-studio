@@ -159,3 +159,9 @@ with ChatGPT, prompted by Matthew C. Tedder, on 2026-09-27 (its README in
 gbasic-books records it), and is the same character as gBASIC's own README
 banner. A picture is shown at its pixel size (gBASIC's `picture` part), so
 these are made at the size they are drawn.
+
+**Not under the Apache License.** The artwork is copyright Matthew C.
+Tedder, all rights reserved, and the mascot and the project's names are
+covered by `TRADEMARKS.md` (see `NOTICE`). The rest of `share/` is
+Studio's, under Studio's licence, except `licenses/` (data, each text
+under its own terms).
