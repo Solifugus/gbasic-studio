@@ -1259,6 +1259,10 @@ library studio_ui
         if cli.session != "" then
             where = "in " + cli.cwd + " -- session " + mid(cli.session, 0, 8)
         end if
+        model = studio_assistant.model_of(conv, b)
+        if model != "" then
+            where = where + ", model " + model + " (from /model)"
+        end if
         tools = "Studio's tools: off (Settings > Let AI Sessions Connect)"
         if studio_ui.assistant_tools(app) then
             tools = "Studio's tools: on -- they read, and add a project or folder to this workspace once you allow it"

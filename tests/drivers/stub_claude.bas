@@ -24,10 +24,18 @@ function last_line(text)
   return out
 end function
 
+function studio_model_note(m)
+  if m = "" then
+    return ""
+  end if
+  return " (on model " + m + ")"
+end function
+
 program main(args)
   session = ""
   resume = false
   ws = "none"
+  model = ""
   i = 0
   while i < count(args)
     a = args[i]
@@ -37,6 +45,9 @@ program main(args)
     if a = "--resume" then
       session = args[i + 1]
       resume = true
+    end if
+    if a = "--model" then
+      model = args[i + 1]
     end if
     if a = "--mcp-config" then
       cfg = try_decode(args[i + 1]).value
@@ -115,6 +126,10 @@ program main(args)
       emit({ type: "result", subtype: "success", is_error: false, local_command: "compact", session_id: session, result: "" })
       return
     end if
+    if mid(p, 0, 7) = "/model " then
+      emit({ type: "result", subtype: "success", is_error: false, local_command: "model", session_id: session, result: "Set model to `" + trim(mid(p, 7, len(p) - 7)) + "` for this session only" })
+      return
+    end if
     if p = "/clear" then
       fresh = session + "-cleared"
       nf{file} = gate + "/session-" + fresh + ".json"
@@ -147,6 +162,11 @@ program main(args)
     sleep(0.05)
   end while
   delete(g)
+  if find(said, "pretend you are signed out") != nothing then
+    emit({ type: "assistant", error: "authentication_failed", message: { content: [{ type: "text", text: "Not logged in · Please run /login" }] }, session_id: session })
+    emit({ type: "result", subtype: "success", is_error: true, session_id: session, result: "Not logged in · Please run /login" })
+    return
+  end if
   earlier = "nothing"
   if count(turns) > 0 then
     earlier = turns[count(turns) - 1]
@@ -163,5 +183,5 @@ program main(args)
     end if
   end if
   emit({ type: "result", subtype: "success", is_error: false, session_id: session, permission_denials: denied,
-         result: "turn " + string(count(turns)) + " in " + where + "; Studio workspace " + ws + "; earlier: " + earlier + "; you said: " + said })
+         result: "turn " + string(count(turns)) + " in " + where + "; Studio workspace " + ws + "; earlier: " + earlier + "; you said: " + said + studio_model_note(model) })
 end program

@@ -29,7 +29,9 @@ The release is cut when that gBASIC is published.
   sessions, such as Claude Code in a terminal.
 - Claude Code's own commands work from the Assistant tab: `/compact`,
   `/clear`, `/context`, `/usage`, `/model sonnet`, and your own commands
-  are sent exactly as typed.
+  are sent exactly as typed. A model chosen with `/model` stays chosen for
+  that workspace's conversation. Signed out of Claude Code or Codex, the
+  Assistant says how to sign in again.
 - Workspace > Add Existing Project or Folder… (Ctrl+Shift+O) and Remove
   Folder from Workspace; File > Open File… (Ctrl+O). A file or folder named
   in the Assistant's transcript opens when its link is pressed.

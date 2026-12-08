@@ -3903,6 +3903,27 @@ program main(args)
     app = act("Send", r)
     app = release_cli(app, gate, "ws-1")
     print qt_tail_lines(studio_ui.assistant_view(app).transcript, 1)
+    banner("/model is kept by Studio and passed on every later message")
+    for each c in ["/model sonnet", "which model now?"]
+      r = studio_ui.assistant_send(app, c)
+      app = act("Send " + c, r)
+      app = release_cli(app, gate, "ws-1")
+      print qt_tail_lines(studio_ui.assistant_view(app).transcript, 1)
+    end for
+    print scrub_sessions(app, scrub_paths(studio_ui.assistant_view(app).agent, projdir, beta))
+    for each c in ["/model default", "and now?"]
+      r = studio_ui.assistant_send(app, c)
+      app = act("Send " + c, r)
+      app = release_cli(app, gate, "ws-1")
+      print qt_tail_lines(studio_ui.assistant_view(app).transcript, 1)
+    end for
+
+    banner("signed out: said as what to do")
+    r = studio_ui.assistant_send(app, "pretend you are signed out")
+    app = act("Send", r)
+    app = release_cli(app, gate, "ws-1")
+    print qt_tail_lines(studio_ui.assistant_view(app).transcript, 1)
+
     r = studio_ui.set_assistant_backend(app, "codex")
     app = r.app
     r = studio_ui.assistant_send(app, "/compact")

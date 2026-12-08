@@ -749,6 +749,16 @@ stream-json --verbose --permission-prompts none` with the message on stdin
   which the reply's `session_id` already carries into `conv.sessions`.
   Codex refuses by name (`assistant-codex-command`): `codex exec` has no
   commands. The stand-in reproduces the measured shapes; `ui_astcli`.
+- **`/model <name>` is KEPT BY STUDIO** (`conv.sessions[b].model`,
+  `studio_assistant.model_of`) and passed as `--model` on every later
+  message: measured, Claude Code answers "Set model to Sonnet 5.5 for this
+  session only" and the next `claude -p` ran on the old model, each message
+  being a new process. Kept only when the CLI said "Set model to";
+  `/model default` clears it. The agent line names it.
+- **Signed out** (`studio_assistant.signin_note`): measured with an empty
+  config dir -- Claude Code's result "Not logged in · Please run /login",
+  Codex's 401 after five retries. Said as what to do: sign in in a
+  terminal (`claude` then /login, or `codex login`), which only works there.
 - **The CLI's own permissions are left alone**: no `--permission-mode`; with
   nobody at a prompt, `--permission-prompts none` denies what would have
   asked, and `permission_denials` is shown under the reply.

@@ -104,7 +104,8 @@ library studio_assistant
                 x = held[b]
                 if is_record(x) then
                     if is_string(x["session"]) and is_string(x["cwd"]) then
-                        sessions[b] = { session: x.session, cwd: x.cwd, mode: default(x["mode"], "") }
+                        sessions[b] = { session: x.session, cwd: x.cwd, mode: default(x["mode"], ""),
+                                        model: studio_assistant._string_or(x["model"], "") }
                     end if
                 end if
             end for
@@ -370,6 +371,48 @@ library studio_assistant
         return default(default(conv["sessions"], {})[b], { session: "", cwd: "" })
     end function
 
+    function _string_or(v, d)
+        if is_string(v) then
+            return v
+        end if
+        return d
+    end function
+
+    ' The MODEL a workspace's Claude Code session runs on, chosen with
+    ' `/model <name>`, "" for Claude Code's own default. Studio keeps it and
+    ' passes `--model` on every later message, because each message is a new
+    ' `claude -p` process and the CLI keeps `/model` "for this session only"
+    ' -- measured 2026-12-08: the next message ran on the old model.
+    function model_of(conv, b)
+        return studio_assistant._string_or(studio_assistant.session_of(conv, b)["model"], "")
+    end function
+
+    ' What a `/model <name>` message asks for: the name, "-" for `default`
+    ' (back to Claude Code's own), or "" when it is not one that sets one.
+    function _model_wanted(text)
+        m = match(trim(text), "^/model\\s+(\\S+)\\s*$")
+        if not is_record(m) then
+            return ""
+        end if
+        if m.groups[0] = "default" then
+            return "-"
+        end if
+        return m.groups[0]
+    end function
+
+    ' SIGNED OUT, said as what to do -- `/login` works only in the CLI's own
+    ' terminal. Measured shapes: Claude Code's result "Not logged in · Please
+    ' run /login"; Codex's 401 Unauthorized after its retries.
+    function signin_note(kind, text)
+        if kind = "claude-code" and find(text, "Not logged in") != nothing then
+            return "Claude Code is signed out. Run `claude` in a terminal and sign in there with /login (it cannot be done from here); Studio uses that same sign-in. Then send your message again."
+        end if
+        if kind = "codex" and find(text, "401 Unauthorized") != nothing then
+            return "Codex is not signed in. Run `codex login` in a terminal; Studio uses that same sign-in. Then send your message again."
+        end if
+        return text
+    end function
+
     function _set_session(conv, b, x)
         ss = default(conv["sessions"], {})
         ss[b] = x
@@ -565,6 +608,9 @@ library studio_assistant
                 a = append(append(a, "--session-id"), cli.session)
             end if
             a = append(append(a, "--append-system-prompt"), studio_assistant.claude_system(ws_name))
+            if default(cli["model"], "") != "" then
+                a = append(append(a, "--model"), cli.model)
+            end if
             if tools_ok then
                 a = append(append(a, "--mcp-config"), studio_assistant.mcp_config(app.paths.home, ws_id, default(app["bridge_key"], "")))
                 a = append(append(a, "--allowedTools"), "mcp__studio")
@@ -595,7 +641,8 @@ library studio_assistant
                                           init: false, fresh: not resume, session: cli.session,
                                           tools_ok: tools_ok, studio_tools: "", last_text: "",
                                           steps: {}, log: [], now: "starting", mode: "",
-                                          began: monotonic(), heard: monotonic() })
+                                          began: monotonic(), heard: monotonic(),
+                                          model_to: studio_assistant._model_wanted(text) })
         app = studio_assistant._put(app, s)
         return { app: app, action: "assistant-sent", detail: rid }
     end function
@@ -1058,6 +1105,7 @@ library studio_assistant
         end if
         if default(r.result["is_error"], false) then
             msg.role = "error"
+            msg.text = studio_assistant.signin_note(r.kind, msg.text)
         end if
         msg.session = default(r.result["session_id"], r.session)
         for each dn in default(r.result["permission_denials"], [])
@@ -1169,6 +1217,16 @@ library studio_assistant
                 end if
                 if default(r["mode"], "") != "" then
                     cli["mode"] = r.mode
+                end if
+                ' `/model <name>` that Claude Code accepted: kept, and passed
+                ' from now on.
+                want = default(r["model_to"], "")
+                if want != "" and msg.role = "assistant" and find(msg.text, "Set model to") != nothing then
+                    if want = "-" then
+                        cli["model"] = ""
+                    else
+                        cli["model"] = want
+                    end if
                 end if
                 conv = studio_assistant._set_session(conv, r.kind, cli)
             else

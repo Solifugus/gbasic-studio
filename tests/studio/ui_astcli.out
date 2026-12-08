@@ -50,5 +50,18 @@ the attachment still waits: 1
 a new CLI session after /clear: true
 -> Send: assistant-sent ws-1-m-15
 turn 1 in alpha; Studio workspace none; earlier: nothing; you said: what did I ask you before?
+== /model is kept by Studio and passed on every later message ==
+-> Send /model sonnet: assistant-sent ws-1-m-17
+Set model to `sonnet` for this session only
+-> Send which model now?: assistant-sent ws-1-m-19
+turn 2 in alpha; Studio workspace none; earlier: what did I ask you before?; you said: which model now? (on model sonnet)
+Answering: Claude Code, for workspace ws, in <alpha> -- session <ws-1's claude-code session>, model sonnet (from /model). Studio's tools: off (Settings > Let AI Sessions Connect). Its own file and shell permissions are Claude Code's (permission mode: auto, from its settings; what would ask you is refused).
+-> Send /model default: assistant-sent ws-1-m-21
+Set model to `default` for this session only
+-> Send and now?: assistant-sent ws-1-m-23
+turn 3 in alpha; Studio workspace none; earlier: which model now?; you said: and now?
+== signed out: said as what to do ==
+-> Send: assistant-sent ws-1-m-25
+**Studio** -- no reply: Claude Code is signed out. Run `claude` in a terminal and sign in there with /login (it cannot be done from here); Studio uses that same sign-in. Then send your message again.
 -> Send /compact to Codex: assistant-codex-command compact
    Codex takes slash commands only in its own terminal, so /compact was not sent (Claude Code takes them here)
