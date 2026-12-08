@@ -304,3 +304,17 @@ on the left, because the agent wrote it to disk and the bridge can only read.
   gBASIC 1.0 only.
 - After gBASIC 1.0: the stdlib `fixedwidth` library, Studio moving to it
   once a tier shows the two agree (docs/fixedwidth_handoff.md).
+
+## After the major release
+
+### Workflows: an engine and its packs (Matthew, 2026-12-07/08)
+
+A workflow engine built into Studio, and packs that give it a domain:
+[the engine](workflow_engine.md), then
+[Application Development](workflow_pack_application.md) (first),
+[Research](workflow_pack_research.md),
+[Data and Integration](workflow_pack_data.md) and
+[AI Assembler](workflow_pack_ai_assembler.md) (the order after the first is
+proposed). Decided 2026-12-08: everything free and Apache-2.0; pack logic in
+a child process and views as `ui.` records, so nothing is asked of gBASIC to
+start; version one runs only while Studio is open.
