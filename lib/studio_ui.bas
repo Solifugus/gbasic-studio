@@ -4816,6 +4816,14 @@ library studio_ui
         if path = "" then
             return { app: app, action: "none", detail: "" }
         end if
+        ' A LINE LINK: the file shown there, its lines highlighted.
+        lt = studio_ui._line_target(path)
+        if lt != nothing then
+            pf{file} = lt.path
+            if exists(pf) then
+                return studio_ui.show_code(app, lt.path, lt.line, lt.line2)
+            end if
+        end if
         if studio_docs._is_dir(path) then
             return studio_ui.adopt_folder(app, path)
         end if
@@ -4956,6 +4964,21 @@ library studio_ui
         end if
         if action = "ai-folder-added" then
             return "an AI session added " + detail
+        end if
+        if action = "code-shown" then
+            return "showing " + detail + " -- Clear Marks (Search menu) takes the highlight off"
+        end if
+        if action = "ai-code-shown" then
+            return "an AI session is showing you " + detail
+        end if
+        if action = "ai-code-waiting" then
+            return "an AI session wants to show you " + detail + " -- switch to that workspace to see it"
+        end if
+        if action = "line-past-end" then
+            return "that line is past the end: " + detail
+        end if
+        if action = "show-too-big" then
+            return studio_ui._leaf(detail) + " is too large to open in the editor -- open it in the data view"
         end if
         if action = "ai-listen-failed" then
             return "AI sessions cannot connect: " + detail
@@ -7222,9 +7245,178 @@ library studio_ui
                  edits: [], highlight: ranges }
     end function
 
+    ' Clear Marks: Find's marks AND a range shown to you, in the active file.
     function clear_marks(app)
+        d = studio_docs.active_doc(app.dm)
+        if d != nothing then
+            app = studio_ui.set_marks(app, d.id, [])
+            app = studio_ui._unshow(app, d.id)
+        end if
         return { app: app, action: "find-unmarked", detail: "", select: nothing,
                  edits: [], highlight: [] }
+    end function
+
+    ' ---- what an editor highlights: Find's marks and a range shown ---------
+    '
+    ' gBASIC keeps ONE highlight list per editor and replaces it whole, so the
+    ' two sources are kept here, per document, and sent together
+    ' (`highlights_for`); a shown range also wears the margin's `note` mark,
+    ' which is how it looks different from a search mark.
+
+    function set_marks(app, doc_id, ranges)
+        mk = default(app["marked"], {})
+        mk[doc_id] = ranges
+        app["marked"] = mk
+        return app
+    end function
+
+    function _unshow(app, doc_id)
+        sh = default(app["shown"], {})
+        out = {}
+        for each k in keys(sh)
+            if k != doc_id then
+                out[k] = sh[k]
+            end if
+        end for
+        app["shown"] = out
+        return app
+    end function
+
+    ' The range shown in a document, { line, line2 } 1-based, or nothing --
+    ' and nothing once those lines were edited: a highlight on text that has
+    ' changed under it would point at something else.
+    function shown_range(app, doc)
+        if doc = nothing then
+            return nothing
+        end if
+        s = default(app["shown"], {})[doc.id]
+        if is_unknown(s) then
+            return nothing
+        end if
+        lines = split(doc.content, "\n")
+        if s.line2 > count(lines) then
+            return nothing
+        end if
+        if join(slice(lines, s.line - 1, s.line2 - s.line + 1), "\n") != s.text then
+            return nothing
+        end if
+        return s
+    end function
+
+    ' Everything an editor should highlight, as `ui.highlight_text` ranges.
+    function highlights_for(app, doc)
+        if doc = nothing then
+            return []
+        end if
+        out = []
+        for each r in default(default(app["marked"], {})[doc.id], [])
+            out = append(out, r)
+        end for
+        s = studio_ui.shown_range(app, doc)
+        if s != nothing then
+            last = split(doc.content, "\n")[s.line2 - 1]
+            out = append(out, { line: s.line, column: 1, line2: s.line2, column2: len(last) + 1 })
+        end if
+        return out
+    end function
+
+    ' The margin's `note` lines for a shown range (1-based), or [].
+    function shown_lines(app, doc)
+        s = studio_ui.shown_range(app, doc)
+        if s = nothing then
+            return []
+        end if
+        out = []
+        i = s.line
+        while i <= s.line2
+            out = append(out, i)
+            i = i + 1
+        end while
+        return out
+    end function
+
+    ' SHOW CODE (Matthew, 2026-12-08: "bring up a code file in a tab, show
+    ' and highlight a line or section of code for me to see"): the file
+    ' opened in a tab of the workspace in front, the caret at `line`, lines
+    ' `line`..`line2` highlighted until the next show, an edit there, or
+    ' Clear Marks. A relative path is the working folder's. Refused: no
+    ' file, a folder, a line past the end, a file too large for the editor.
+    ' Answers { app, action, detail, doc_id }.
+    function show_code(app, raw, line, line2)
+        p = trim(default(raw, ""))
+        if p = "" then
+            return { app: app, action: "no-path", detail: "", doc_id: "" }
+        end if
+        path = studio_docs._canonical(studio_ui.expand_path(p, studio_ui.home_dir(), studio_ui.work_dir(app)))
+        if studio_docs._is_dir(path) then
+            return { app: app, action: "is-folder", detail: path, doc_id: "" }
+        end if
+        f{file} = path
+        if not exists(f) then
+            return { app: app, action: "no-file", detail: path, doc_id: "" }
+        end if
+        id = studio_docs.find_open(app.dm, path)
+        if id = "" then
+            o = studio_ui.open_file_at(app, path)
+            if o.action = "big-file" then
+                return { app: app, action: "show-too-big", detail: path, doc_id: "" }
+            end if
+            app = o.app
+            id = studio_docs.find_open(app.dm, path)
+            if id = "" then
+                return { app: app, action: o.action, detail: o.detail, doc_id: "" }
+            end if
+        else
+            app = studio.set_active_document(app, id)
+        end if
+        doc = studio_docs.doc_by_id(app.dm, id)
+        lines = split(doc.content, "\n")
+        ' A file ending in a line break has no line after it.
+        n = count(lines)
+        if n > 1 and lines[n - 1] = "" then
+            n = n - 1
+        end if
+        a = floor(default(line, 1))
+        b = floor(default(line2, a))
+        if b < a then
+            t = a
+            a = b
+            b = t
+        end if
+        if a < 1 or a > n then
+            word = " lines"
+            if n = 1 then
+                word = " line"
+            end if
+            return { app: app, action: "line-past-end", detail: studio_ui._leaf(path) + " has " + string(n) + word, doc_id: id }
+        end if
+        if b > n then
+            b = n
+        end if
+        app.dm = studio_docs.set_cursor(app.dm, id, a, 1)
+        sh = default(app["shown"], {})
+        sh[id] = { line: a, line2: b, text: join(slice(lines, a - 1, b - a + 1), "\n") }
+        app["shown"] = sh
+        where = string(a)
+        if b > a then
+            where = where + "-" + string(b)
+        end if
+        return { app: app, action: "code-shown", detail: studio_ui._leaf(path) + ":" + where, doc_id: id }
+    end function
+
+    ' `path:40` or `path:40-52` (a transcript's line link) split, or nothing.
+    function _line_target(target)
+        m = match(target, "^(.+):([0-9]+)(?:-([0-9]+))?$")
+        if is_unknown(m) then
+            return nothing
+        end if
+        g = m.groups
+        a = number(g[1])
+        b = a
+        if not is_unknown(g[2]) then
+            b = number(g[2])
+        end if
+        return { path: g[0], line: a, line2: b }
     end function
 
     ' Replace: when the selection IS a match, replace it and go on to the next;

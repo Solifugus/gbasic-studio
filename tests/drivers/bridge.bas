@@ -227,6 +227,20 @@ program main(args)
   c2 = w.c
   print "  and B, still in front, is untouched -- client 2: " + w.text
 
+  print "-- show_code: a place in a file shown to the person"
+  r = rpc(c3, 70, "tools/call", { name: "show_code", arguments: { path: alpha + "/a.bas", line: 1 } })
+  c3 = r.c
+  print "  client 3 (A, behind B): " + said(r, home)
+  r = rpc(c2, 71, "tools/call", { name: "show_code", arguments: { path: beta + "/b.bas", line: 1 } })
+  c2 = r.c
+  print "  client 2 (B, in front): " + said(r, home)
+  r = rpc(c2, 72, "tools/call", { name: "show_code", arguments: { path: beta + "/b.bas", line: 30 } })
+  c2 = r.c
+  print "  a line past the end: " + said(r, home)
+  w = where(c2, 73, home)
+  c2 = w.c
+  print "  client 2's workspace: " + w.text
+
   print "-- Let AI Sessions Connect turned off under client 1"
   print "  turned off: " + string(control(home, "ai-off", "", "ai-off-done"))
   r = rpc(c1, 91, "tools/call", { name: "workspace", arguments: {} })

@@ -421,6 +421,27 @@ function _gutter(win, app)
     z = ui.mark(win, part, "error", studio_view_qt._one_based(e.lines))
     ' A step break's `'' ---` line wears the margin's `break` glyph.
     z = ui.mark(win, part, "break", studio_view_qt._one_based(studio_ui.step_break_lines(app)))
+    ' A range shown to the person (show_code, a line link) wears `note`.
+    z = ui.mark(win, part, "note", studio_ui.shown_lines(app, doc))
+    return studio_view_qt.send_highlights(win, app)
+end function
+
+' Find's marks and a shown range, as one list -- gBASIC replaces an
+' editor's whole highlight list per call. Sent only when it differs from
+' what was last sent to that editor, since this runs on every redraw.
+function send_highlights(win, app)
+    doc = studio_docs.active_doc(app.dm)
+    if doc = nothing then
+        return app
+    end if
+    want = studio_ui.highlights_for(app, doc)
+    sig = json_encode(want)
+    sent = default(app["hl_sent"], {})
+    if default(sent[doc.id], "[]") != sig then
+        z = ui.highlight_text(win, studio_shell_qt.part_editor(doc.id), want)
+        sent[doc.id] = sig
+        app["hl_sent"] = sent
+    end if
     return app
 end function
 

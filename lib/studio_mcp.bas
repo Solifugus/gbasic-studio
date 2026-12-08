@@ -395,12 +395,24 @@ library studio_mcp
                              required: ["path"] } } ]
     end function
 
+    ' SHOWING, which changes nothing on disk -- allowed whenever the session
+    ' may connect at all. The window does not jump to another workspace.
+    function _show_tool()
+        return { name: "show_code", tier: "read",
+                 description: "Show the person a place in a file in gBASIC Studio: the file opens in a tab of THIS session's workspace, scrolled to the lines, which are highlighted. If that workspace is not the one on their screen, the window does not jump; it is waiting there and the status line says so. Use it to point at code you are talking about. You can also write file:line or file:line-line in your reply; the person can click it.",
+                 schema: { type: "object",
+                           properties: { path: { type: "string", description: "The file, absolute or relative to the workspace's working folder." },
+                                         line: { type: "integer", description: "The first line, from 1." },
+                                         line2: { type: "integer", description: "The last line to highlight; the first if left out." } },
+                           required: ["path", "line"] } }
+    end function
+
     function is_change_tool(name)
         return name = "new_project" or name = "add_folder"
     end function
 
     function bridge_tools()
-        out = [studio_mcp._workspace_tool()]
+        out = [studio_mcp._workspace_tool(), studio_mcp._show_tool()]
         for each t in studio_mcp._change_tools()
             out = append(out, t)
         end for
@@ -422,7 +434,7 @@ library studio_mcp
     end function
 
     function bridge_instructions(ws_name)
-        return "gBASIC Studio, the IDE the person has open, through its bridge. This session is bound to the workspace '" + ws_name + "' (call workspace for what is in it): every tool answers about that workspace, whichever one is on the person's screen. The tools READ files, sections, runs and their results, except two that ADD to this workspace -- new_project and add_folder -- and only while the person has Settings > Let AI Change the Workspace on. When you start a project for the person, use new_project rather than making its folder yourself, so it shows in Studio."
+        return "gBASIC Studio, the IDE the person has open, through its bridge. This session is bound to the workspace '" + ws_name + "' (call workspace for what is in it): every tool answers about that workspace, whichever one is on the person's screen. The tools READ files, sections, runs and their results, except two that ADD to this workspace -- new_project and add_folder -- and only while the person has Settings > Let AI Change the Workspace on. When you start a project for the person, use new_project rather than making its folder yourself, so it shows in Studio. To point the person at code, call show_code, or write file:line (or file:line-line) in your reply, which they can click."
     end function
 
     ' One request line from a bridged client, decided: initialize and

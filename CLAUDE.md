@@ -731,6 +731,37 @@ stream-json --verbose --permission-prompts none` with the message on stdin
   follow-up resumed the same session (9d81b97d…) and said what was asked
   before, still bound to A in alpha.
 
+### Showing code to the person (2026-12-08)
+
+Matthew: can the assistant "bring up a code file in a tab, show and
+highlight a line or section of code for me to see?" Two ways now:
+
+- **`show_code`** on the bridge (`studio_mcp._show_tool`; allowed whenever a
+  session may connect at all -- it changes nothing on disk): the file opens
+  in a tab of the SESSION's workspace, the caret on the first line, the
+  lines highlighted. In front, at once (`qt_ai_show` pushes the caret); behind,
+  the window does not jump -- the tab and highlight wait there and the
+  status line says "an AI session wants to show you ...".
+- **`file:line` and `file:line-line` in an assistant's reply are LINKS**
+  (`studio_assistant.line_links`, bare or in a code span, only where the
+  file exists relative to the request's folder, never inside fenced code or
+  an existing link); pressing one is `show_code` (`studio_ui.open_link` ->
+  `_line_target`).
+- **The highlight lives in the MODEL with Find's marks**
+  (`app.marked`, `app.shown`, per document), because gBASIC keeps ONE
+  highlight list per editor and replaces it whole: `highlights_for` is the
+  union, `send_highlights` sends it when it differs from what that editor
+  last got, and the shown lines wear the margin's `note` mark (the
+  highlight has no colour of its own). A shown range ends at the next show,
+  at an edit inside it (its text is kept and compared), or at Clear Marks.
+- **Found doing it:** Find's marks were stored into the app BEFORE
+  `qt_took` replaced the app with the press's answer, so they lived only in
+  the widget, and the first range shown erased them. They go into the
+  press's answer now; `qtview_find` asserts a shown range on top of four
+  marks leaves five (it read 1 before the fix).
+- `ui_showcode` decides it headlessly; `qtview_bridge` shows into a
+  workspace behind and one in front.
+
 ### Is it still working? (2026-12-08)
 
 Matthew: "It's hard to know ... if the assistant is still working except

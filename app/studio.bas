@@ -981,8 +981,15 @@ function qt_find_apply(r)
         if count(r.edits) > 0 then
             z = ui.replace_text(G.win, ed, r.edits)
         end if
+        ' Find's marks are kept in the model -- in the press's OWN answer,
+        ' which `qt_took` below makes the app -- with any range shown there,
+        ' and sent as one list after it (gBASIC replaces an editor's
+        ' highlights whole).
         if r.highlight != nothing then
-            z = ui.highlight_text(G.win, ed, r.highlight)
+            d = studio_docs.active_doc(r.app.dm)
+            if d != nothing then
+                r.app = studio_ui.set_marks(r.app, d.id, r.highlight)
+            end if
         end if
     end if
     if count(r.docs) > 0 then
@@ -1001,6 +1008,9 @@ function qt_find_apply(r)
         z = ui.set(G.findwin, "fw_note", "text", studio_ui.action_notice(r.action, r.detail))
     end if
     z = qt_took(r)
+    if r.highlight != nothing then
+        G.app = studio_view_qt.send_highlights(G.win, G.app)
+    end if
     if r.results then
         z = ui.invoke(G.win, studio_shell_qt.part_find_dock(), "raise")
     end if
@@ -2288,6 +2298,9 @@ function qt_ai_call(s, c)
     if studio_mcp.is_change_tool(c.name) then
         return qt_ai_change(s, c)
     end if
+    if c.name = "show_code" then
+        return qt_ai_show(s, c)
+    end if
     a = studio.switch_workspace(G.app, s.ws_id)
     if c.name = "workspace" then
         v = qt_ai_workspace_info(a, s)
@@ -2337,6 +2350,39 @@ function qt_ai_change(s, c)
         z = qt_redraw()
     end if
     return studio_mcp.call_reply(c.id, [studio_mcp.text_block(r.text)], false)
+end function
+
+' SHOW_CODE from an AI session: the file opened in ITS workspace with the
+' lines highlighted. In front, the caret is put there in the editor at once;
+' behind, the window stays where it is and the status line says what is
+' waiting -- the caret is pushed when that workspace is shown.
+function qt_ai_show(s, c)
+    a0 = default(c.args, {})
+    G.app = qt_sync_buffer(G.app)
+    G.app = qt_sync_caret(G.app)
+    front = G.app.model.workspace.id
+    a = G.app
+    if front != s.ws_id then
+        a = studio.switch_workspace(G.app, s.ws_id)
+    end if
+    r = studio_ui.show_code(a, default(a0["path"], ""), default(a0["line"], 1), default(a0["line2"], default(a0["line"], 1)))
+    if r.action != "code-shown" then
+        return studio_mcp.call_reply(c.id, [studio_mcp.text_block(studio_ui.action_notice(r.action, r.detail))], true)
+    end if
+    b = r.app
+    if front != s.ws_id then
+        G.app = studio.switch_workspace(b, front)
+        G.last_action = "ai-code-waiting"
+        G.last_detail = r.detail + " in " + s.ws_name
+        z = qt_redraw()
+        return studio_mcp.call_reply(c.id, [studio_mcp.text_block("shown in workspace " + s.ws_name + ", which is not on the person's screen: it is waiting there (" + r.detail + "), and the status line says so")], false)
+    end if
+    G.app = b
+    G.last_action = "ai-code-shown"
+    G.last_detail = r.detail
+    z = qt_redraw()
+    z = qt_shot_push_caret()
+    return studio_mcp.call_reply(c.id, [studio_mcp.text_block("shown: " + r.detail + ", highlighted, in a tab on the person's screen")], false)
 end function
 
 function on_qt_ai_change()
@@ -3896,7 +3942,14 @@ end function
 ' opened in Studio (a markdown part's link never navigates).
 function on_qt_asst_link()
     target = ui.event().target
-    return qt_opened(studio_ui.open_link(G.app, target), target)
+    r = studio_ui.open_link(G.app, target)
+    z = qt_opened(r, target)
+    ' A line link put the model's caret on the line: the editor's goes too,
+    ' or the caret poll would read the old one straight back.
+    if r.action = "code-shown" then
+        z = qt_shot_push_caret()
+    end if
+    return nothing
 end function
 
 function on_qt_project_file()
@@ -5649,6 +5702,12 @@ program main(args)
         z = ui.write(G.findwin, "op", studio_find.op_label("mark"))
         z = ui.invoke(G.findwin, "fw_down", "press")
         print "Do Mark: " + ui.read(G.findwin, "fw_note", "text") + ", " + count(ui.highlights(win, ed)) + " highlighted"
+        ' A range shown on top of the marks keeps both (one list per editor):
+        ' the marks must live in the model, not only in the widget.
+        sh = studio_ui.show_code(G.app, studio_docs.active_doc(G.app.dm).path, 2, 3)
+        G.app = sh.app
+        z = qt_redraw()
+        print "  lines 2-3 shown on top of the marks: " + count(ui.highlights(win, ed)) + " highlighted"
         z = ui.invoke(G.findwin, "fw_unmark", "press")
         print "Clear Marks: " + count(ui.highlights(win, ed)) + " highlighted"
         z = ui.set(G.findwin, "replace", "checked", true)

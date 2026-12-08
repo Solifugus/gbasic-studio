@@ -28,6 +28,7 @@ library studio_assistant
     load studio_model
     load studio_paths
     load studio_bridge
+    load studio_docs
 
     function schema_version()
         return 1
@@ -660,6 +661,64 @@ library studio_assistant
         return "[" + text + "](<" + path + ">)"
     end function
 
+    ' FILE:LINE REFERENCES AS LINKS (Matthew, 2026-12-08: "show and
+    ' highlight a line or section of code for me to see"). In an assistant's
+    ' text, `parser.bas:40` or `parser.bas:40-52` -- bare, or in a code span
+    ' -- becomes a link whose target is the file's absolute path and the
+    ' lines; pressing it opens the file there with the lines highlighted
+    ' (`studio_ui.open_link`). Only where the file EXISTS, relative to `cwd`
+    ' (the folder the request ran in), so a version number or a time is left
+    ' alone. Not inside fenced code, nor inside a link already there.
+    function line_links(text, cwd)
+        re = regex("(?<![<(\\w/])(`?)((?:~/|/|\\.\\.?/)?[A-Za-z0-9_./-]+[.][A-Za-z0-9]+):([0-9]+)(?:-([0-9]+))?\\1(?![\\w])")
+        out = []
+        fenced = false
+        for each ln in split(default(text, ""), "\n")
+            if starts_with(trim(ln), "```") then
+                fenced = not fenced
+                out = append(out, ln)
+            else if fenced then
+                out = append(out, ln)
+            else
+                out = append(out, studio_assistant._link_line(ln, re, cwd))
+            end if
+        end for
+        return join(out, "\n")
+    end function
+
+    function _link_line(ln, re, cwd)
+        ms = match_all(ln, re)
+        if count(ms) = 0 then
+            return ln
+        end if
+        res = ""
+        at = 0
+        for each m in ms
+            res = res + mid(ln, at, m.start - at)
+            p = m.groups[1]
+            if starts_with(p, "~/") then
+                p = default(env("HOME"), "") + mid(p, 1, len(p) - 1)
+            end if
+            full = studio_assistant._absolute(p, cwd)
+            f{file} = full
+            ok = false
+            if full != "" and exists(f) then
+                ok = not studio_docs._is_dir(full)
+            end if
+            if ok then
+                target = full + ":" + m.groups[2]
+                if not is_unknown(m.groups[3]) then
+                    target = target + "-" + m.groups[3]
+                end if
+                res = res + studio_assistant.link(m.text, target)
+            else
+                res = res + m.text
+            end if
+            at = m.start + m.length
+        end for
+        return res + mid(ln, at, len(ln) - at)
+    end function
+
     function _steps_md(steps)
         out = []
         for each st in steps
@@ -1146,8 +1205,14 @@ library studio_assistant
         end for
         n = count(conv.messages)
         i = 0
+        ' The folder the last message was sent from: where a reply's
+        ' `file:line` references are looked for.
+        here = ""
         for each m in conv.messages
             i = i + 1
+            if m.role = "user" and default(m["cwd"], "") != "" then
+                here = m.cwd
+            end if
             if m.role = "user" and not default(m["local"], false) then
                 answered = false
                 if i < n then
@@ -1191,7 +1256,7 @@ library studio_assistant
                         out = append(out, "*used: " + join(m.tools, ", ") + "*")
                     end if
                 end if
-                out = append(out, m.text)
+                out = append(out, studio_assistant.line_links(m.text, here))
                 if count(default(m["denied"], [])) > 0 then
                     out = append(out, "*not allowed by Claude Code's own permissions (nobody was there to approve): " + join(m.denied, ", ") + "*")
                 end if
@@ -1211,7 +1276,7 @@ library studio_assistant
             if contains(studio_assistant.cli_backends(), default(r["kind"], "")) then
                 out = append(out, "**" + studio_assistant.backend_label(r.kind) + "** *-- answering...*")
                 if trim(default(r["live"], "")) != "" then
-                    out = append(out, trim(r.live))
+                    out = append(out, studio_assistant.line_links(trim(r.live), default(r["cwd"], "")))
                 end if
             else
                 out = append(out, "*waiting for the reply to " + r.id + "...*")

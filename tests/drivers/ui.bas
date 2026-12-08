@@ -4025,6 +4025,53 @@ program main(args)
     print "  " + studio_ui.git_label(app)
   end if
 
+  ' ---- showcode: a place in a file shown to the person -----------------------
+  ' (Matthew, 2026-12-08): show_code, a line link in the transcript, the
+  ' highlight kept with Find's marks, and the transcript's file:line links.
+  if mode = "showcode" then
+    cf{file} = projdir + "/ten.bas"
+    write(cf, "print 1\nprint 2\nprint 3\nprint 4\nprint 5\nprint 6\nprint 7\nprint 8\nprint 9\nprint 10\n")
+    r = studio_ui.show_code(app, projdir + "/ten.bas", 3, 5)
+    app = act("show ten.bas 3-5", r)
+    d = studio_docs.active_doc(app.dm)
+    print "  active: " + d.display_name + ", caret line " + string(d.cursor.line) + ", note marks " + json_encode(studio_ui.shown_lines(app, d))
+    print "  highlights: " + json_encode(studio_ui.highlights_for(app, d))
+    print "  notice: " + studio_ui.action_notice(r.action, r.detail)
+    app = act("show it again, 8 to 6 (reversed)", studio_ui.show_code(app, "ten.bas", 8, 6))
+    app = act("line 40", studio_ui.show_code(app, "ten.bas", 40, 40))
+    app = act("line 9 to 40 (clamped)", studio_ui.show_code(app, "ten.bas", 9, 40))
+    app = act("a folder", studio_ui.show_code(app, projdir + "/src", 1, 1))
+    app = act("a file that is not there", studio_ui.show_code(app, "gone.bas", 1, 1))
+    app = act("no path", studio_ui.show_code(app, "", 1, 1))
+    print "-- Find's marks and the shown range, one list --"
+    app = studio_ui.show_code(app, "ten.bas", 2, 2).app
+    d = studio_docs.active_doc(app.dm)
+    app = studio_ui.set_marks(app, d.id, [{ line: 7, column: 1, line2: 7, column2: 6 }])
+    print "  " + json_encode(studio_ui.highlights_for(app, d))
+    print "-- an edit elsewhere keeps the highlight; one inside the range takes it off --"
+    app = studio.edit_document(app, d.id, replace(d.content, "print 9", "print 99"))
+    d = studio_docs.active_doc(app.dm)
+    print "  after editing line 9: " + json_encode(studio_ui.shown_lines(app, d))
+    app = studio.edit_document(app, d.id, replace(d.content, "print 2", "print 22"))
+    d = studio_docs.active_doc(app.dm)
+    print "  after editing line 2: " + json_encode(studio_ui.shown_lines(app, d)) + ", highlights " + string(count(studio_ui.highlights_for(app, d)))
+    app = studio_ui.show_code(app, "ten.bas", 4, 4).app
+    r = studio_ui.clear_marks(app)
+    app = act("Clear Marks", r)
+    d = studio_docs.active_doc(app.dm)
+    print "  highlights left: " + json_encode(studio_ui.highlights_for(app, d))
+    print "-- a link pressed in the transcript --"
+    r = studio_ui.open_link(app, projdir + "/ten.bas:6-7")
+    app = act("ten.bas:6-7", r)
+    d = studio_docs.active_doc(app.dm)
+    print "  caret line " + string(d.cursor.line) + ", note marks " + json_encode(studio_ui.shown_lines(app, d))
+    r = studio_ui.open_link(app, projdir + "/src/a.bas")
+    app = act("a link with no line", r)
+    print "-- file:line in a reply, as links --"
+    reply = "See `ten.bas:3` and src/a.bas:1-2, not gone.bas:4 nor version 1.2:3.\n```\nten.bas:5 in a fence\n```\nAlready [here](<x.bas:2>)."
+    print replace(studio_assistant.line_links(reply, projdir), projdir, "<proj>")
+  end if
+
   ' ---- astclock: the Assistant's "still working" clock ----------------------
   if mode = "astclock" then
     print "nothing out: [" + studio_ui.assistant_clock([], 50) + "]"

@@ -1,10 +1,10 @@
 -- the window is open, A in front, and taking connections: true
 -- client 1 connects while A is in front
-  initialized: gBASIC Studio, the IDE the person has open, through its bridge. This session is bound to the workspace 'A' (call workspace for what is in it): every tool answers about that workspace, whichever one is on the person's screen. The tools READ files, sections, runs and their results, except two that ADD to this workspace -- new_project and add_folder -- and only while the person has Settings > Let AI Change the Workspace on. When you start a project for the person, use new_project rather than making its folder yourself, so it shows in Studio.
-  17 tools: workspace, new_project, add_folder, current_project, open_files, active_file, list_sections, section_at_cursor, run_state, section_results, section_output, section_variables, recent_actions, where_was_i, git_status, git_history, list_widgets
+  initialized: gBASIC Studio, the IDE the person has open, through its bridge. This session is bound to the workspace 'A' (call workspace for what is in it): every tool answers about that workspace, whichever one is on the person's screen. The tools READ files, sections, runs and their results, except two that ADD to this workspace -- new_project and add_folder -- and only while the person has Settings > Let AI Change the Workspace on. When you start a project for the person, use new_project rather than making its folder yourself, so it shows in Studio. To point the person at code, call show_code, or write file:line (or file:line-line) in your reply, which they can click.
+  18 tools: workspace, show_code, new_project, add_folder, current_project, open_files, active_file, list_sections, section_at_cursor, run_state, section_results, section_output, section_variables, recent_actions, where_was_i, git_status, git_history, list_widgets
 -- the window switches to B, and client 2 connects
   switched: true
-  initialized: gBASIC Studio, the IDE the person has open, through its bridge. This session is bound to the workspace 'B' (call workspace for what is in it): every tool answers about that workspace, whichever one is on the person's screen. The tools READ files, sections, runs and their results, except two that ADD to this workspace -- new_project and add_folder -- and only while the person has Settings > Let AI Change the Workspace on. When you start a project for the person, use new_project rather than making its folder yourself, so it shows in Studio.
+  initialized: gBASIC Studio, the IDE the person has open, through its bridge. This session is bound to the workspace 'B' (call workspace for what is in it): every tool answers about that workspace, whichever one is on the person's screen. The tools READ files, sections, runs and their results, except two that ADD to this workspace -- new_project and add_folder -- and only while the person has Settings > Let AI Change the Workspace on. When you start a project for the person, use new_project rather than making its folder yourself, so it shows in Studio. To point the person at code, call show_code, or write file:line (or file:line-line) in your reply, which they can click.
 -- each answers about its own workspace, while the window switches under them
   B in front -- client 1: A (on screen: false), active file a.bas
   B in front -- client 2: B (on screen: true), active file b.bas
@@ -13,7 +13,7 @@
   B in front -- client 1: A (on screen: false), active file a.bas
   B in front -- client 2: B (on screen: true), active file b.bas
 -- a client naming its workspace: A, with B in front
-  initialized: gBASIC Studio, the IDE the person has open, through its bridge. This session is bound to the workspace 'A' (call workspace for what is in it): every tool answers about that workspace, whichever one is on the person's screen. The tools READ files, sections, runs and their results, except two that ADD to this workspace -- new_project and add_folder -- and only while the person has Settings > Let AI Change the Workspace on. When you start a project for the person, use new_project rather than making its folder yourself, so it shows in Studio.
+  initialized: gBASIC Studio, the IDE the person has open, through its bridge. This session is bound to the workspace 'A' (call workspace for what is in it): every tool answers about that workspace, whichever one is on the person's screen. The tools READ files, sections, runs and their results, except two that ADD to this workspace -- new_project and add_folder -- and only while the person has Settings > Let AI Change the Workspace on. When you start a project for the person, use new_project rather than making its folder yourself, so it shows in Studio. To point the person at code, call show_code, or write file:line (or file:line-line) in your reply, which they can click.
   A (on screen: false), active file a.bas
 -- a client naming a workspace there is not
   error: gBASIC Studio has no workspace called Nope. Start the bridge with --workspace and the name shown in Studio's workspace list, or without it for the workspace in front.
@@ -27,6 +27,11 @@
   new_project with no name: refused: give the project a name
   A now holds: alpha, beta, Gamma (on screen: false)
   and B, still in front, is untouched -- client 2: B (on screen: true), active file b.bas
+-- show_code: a place in a file shown to the person
+  client 3 (A, behind B): shown in workspace A, which is not on the person's screen: it is waiting there (a.bas:1), and the status line says so
+  client 2 (B, in front): shown: b.bas:1, highlighted, in a tab on the person's screen
+  a line past the end: refused: that line is past the end: b.bas has 1 line
+  client 2's workspace: B (on screen: true), active file b.bas
 -- Let AI Sessions Connect turned off under client 1
   turned off: true
   error: gBASIC Studio closed this connection: Studio was closed, or Let AI Sessions Connect was turned off. Reconnect this server once Studio is taking connections again (in Claude Code: /mcp).

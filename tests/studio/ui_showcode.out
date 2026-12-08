@@ -1,0 +1,27 @@
+-> show ten.bas 3-5: code-shown ten.bas:3-5
+  active: ten.bas, caret line 3, note marks [3,4,5]
+  highlights: [{"line":3,"column":1,"line2":5,"column2":8}]
+  notice: showing ten.bas:3-5 -- Clear Marks (Search menu) takes the highlight off
+-> show it again, 8 to 6 (reversed): code-shown ten.bas:6-8
+-> line 40: line-past-end ten.bas has 10 lines
+-> line 9 to 40 (clamped): code-shown ten.bas:9-10
+-> a folder: is-folder src
+-> a file that is not there: no-file gone.bas
+-> no path: no-path
+-- Find's marks and the shown range, one list --
+  [{"line":7,"column":1,"line2":7,"column2":6},{"line":2,"column":1,"line2":2,"column2":8}]
+-- an edit elsewhere keeps the highlight; one inside the range takes it off --
+  after editing line 9: [2]
+  after editing line 2: [], highlights 1
+-> Clear Marks: find-unmarked
+  highlights left: []
+-- a link pressed in the transcript --
+-> ten.bas:6-7: code-shown ten.bas:6-7
+  caret line 6, note marks [6,7]
+-> a link with no line: file-opened a.bas
+-- file:line in a reply, as links --
+See [`ten.bas:3`](<<proj>/ten.bas:3>) and [src/a.bas:1-2](<<proj>/src/a.bas:1-2>), not gone.bas:4 nor version 1.2:3.
+```
+ten.bas:5 in a fence
+```
+Already [here](<x.bas:2>).

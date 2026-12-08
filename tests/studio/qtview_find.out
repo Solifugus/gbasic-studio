@@ -10,6 +10,7 @@ Up: found at 1:1
 F3: 3:3, Shift+F3: true 1:1
 Do Count: count: 4 matches
 Do Mark: marked 4 matches, 4 highlighted
+  lines 2-3 shown on top of the marks: 5 highlighted
 Clear Marks: 0 highlighted
 Replace ticked, Down twice (find, then replace and move on): sum = 0 / for each n in [1, 2, 3] /   total = total + n / end for / print total / 
 Do All, Replace ticked: replaced 4 -- Ctrl+Z takes it back

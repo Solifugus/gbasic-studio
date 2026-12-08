@@ -15,6 +15,9 @@ The release is cut when that gBASIC is published.
   menu) makes the project folder and, usually, a workspace of its own named
   after it -- or adds it to the workspace you are in. It starts in
   `~/projects`, or wherever Settings > Default Project Folder… says.
+- The Assistant can show you code: a file opened at the lines it is talking
+  about, highlighted (Clear Marks takes it off), and `file:line` in its
+  replies is a link that does the same.
 - While the Assistant works, its tab shows a moving busy bar and a clock:
   how long it has been working, and how long since it last said anything.
 - An AI session connected through the bridge can start a project in its own
