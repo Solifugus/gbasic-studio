@@ -21,7 +21,7 @@
 -- Where was I?, with Claude Code chosen: a message to the CLI, not the provider --
   assistant-sent; waiting: 1
     |**You** -- in [qtview_assistant_proj](<<proj>>)
-    |Where was I? Tell me briefly what I was doing in this workspace and what is likely next.
+    |Where was I? Tell me briefly what I was doing in this workspace and what is likely next. Look first with the studio tools (where_was_i, open_files, section_results, recent_actions).
     |*stopped -- no reply*
 -- a message from the composer, its reply held --
   assistant-sent, the composer is now []

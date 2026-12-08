@@ -85,7 +85,7 @@ end function
 function bridge_event(e)
     if e.kind = "connected" then
         BR.state = "up"
-        n = BR.conn.write(studio_bridge.hello_line(BR.ws) + "\n")
+        n = BR.conn.write(studio_bridge.hello_line(BR.ws, default(env(studio_bridge.bridge_key_var()), "")) + "\n")
         for each q in BR.queue
             z = bridge_forward(q)
         end for

@@ -37,6 +37,15 @@ function control(home, req, body, ack)
   return ok
 end function
 
+' A client started the way the Assistant starts its own: the window's key
+' in its environment.
+function keyed_client(home, ws, key)
+  e = {}
+  e[studio_bridge.bridge_key_var()] = key
+  h = process.start({ command: "./studio", args: ["bridge", home, "--workspace", ws], stdin: "pipe", env: e })
+  return { h: h, buf: "" }
+end function
+
 function client(home, ws)
   a = ["bridge", home]
   if ws != "" then
@@ -273,13 +282,29 @@ program main(args)
   c2 = w.c
   print "  client 2's workspace: " + w.text
 
-  print "-- Let AI Sessions Connect turned off under client 1"
+  print "-- Let AI Sessions Connect turned off under client 1 and the Assistant's own bridge"
+  kf{file} = home + "/control/key"
+  c6 = keyed_client(home, "A", read(kf))
+  r = init(c6, 1)
+  c6 = r.c
+  print "  the Assistant's own, before: " + said(r, home)
   print "  turned off: " + string(control(home, "ai-off", "", "ai-off-done"))
   r = rpc(c1, 91, "tools/call", { name: "workspace", arguments: {} })
   c1 = r.c
-  print "  " + said(r, home)
+  print "  client 1: " + said(r, home)
+  w = where(c6, 92, home)
+  c6 = w.c
+  print "  the Assistant's own, still answered: " + w.text
   sf{file} = sock
-  print "  the socket is gone: " + string(not exists(sf))
+  print "  the socket stays while it is connected: " + string(exists(sf))
+  c7 = client(home, "A")
+  r = init(c7, 1)
+  c7 = r.c
+  print "  another client, while off: " + said(r, home)
+  c7 = keyed_client(home, "A", "not-the-key")
+  r = init(c7, 1)
+  c7 = r.c
+  print "  one with a wrong key: " + said(r, home)
 
   print "-- Studio closed, and a client started"
   q{file} = home + "/control/quit"
@@ -296,7 +321,7 @@ program main(args)
   st = process.wait(c5.h, 10)
   print "  and the bridge ended with its input, having started nothing: " + string(not st.running)
 
-  for each c in [c1, c2, c3, c4]
+  for each c in [c1, c2, c3, c4, c6, c7]
     x = c.h.close_stdin()
     st = process.wait(c.h, 10)
   end for

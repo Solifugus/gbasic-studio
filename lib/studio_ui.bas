@@ -1115,7 +1115,7 @@ library studio_ui
             cwd = app.paths.home
         end if
         o = { backend: studio_ui.assistant_backend(app), provider: "", ws_name: ws.name,
-              tools_ok: studio_ui.ai_connect(app) }
+              tools_ok: studio_ui.assistant_tools(app) }
         ' Claude Code keeps its conversation in the directory it started in.
         c = studio_assistant.conversation(app, ws.id)
         app = c.app
@@ -1144,7 +1144,7 @@ library studio_ui
     ' 2026-12-07).
     function where_was_i_message(app)
         m = "Where was I? Tell me briefly what I was doing in this workspace and what is likely next."
-        if studio_ui.ai_connect(app) then
+        if studio_ui.assistant_tools(app) then
             m = m + " Look first with the studio tools (where_was_i, open_files, section_results, recent_actions)."
         end if
         return m
@@ -1260,10 +1260,10 @@ library studio_ui
             where = "in " + cli.cwd + " -- session " + mid(cli.session, 0, 8)
         end if
         tools = "Studio's tools: off (Settings > Let AI Sessions Connect)"
-        if studio_ui.ai_connect(app) then
-            tools = "Studio's tools: on, read-only"
+        if studio_ui.assistant_tools(app) then
+            tools = "Studio's tools: on -- they read, and add a project or folder to this workspace once you allow it"
             if studio_ui.ai_change(app) then
-                tools = "Studio's tools: on -- they read, and may add a project or folder to this workspace"
+                tools = "Studio's tools: on -- they read, and add a project or folder to this workspace without asking"
             end if
         end if
         name = studio_assistant.backend_label(b)
@@ -3715,6 +3715,18 @@ library studio_ui
         st.assistant_backend = b
         app.model.settings = st
         return { app: app, action: "backend-set", detail: b }
+    end function
+
+    ' Whether the Assistant tab's own CLI agent gets Studio's tools. Always,
+    ' in the window: it is Studio's own, and comes in with the window's key
+    ' (`app.bridge_key`), so Let AI Sessions Connect -- which is about OTHER
+    ' AI sessions -- does not gate it (Matthew, 2026-12-08: his agent had no
+    ' tools at all with that off). With no window (no key), that setting.
+    function assistant_tools(app)
+        if default(app["bridge_key"], "") != "" then
+            return true
+        end if
+        return studio_ui.ai_connect(app)
     end function
 
     ' Whether a connected AI session may add to its own workspace. Guarded:

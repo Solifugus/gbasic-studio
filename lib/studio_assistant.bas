@@ -405,7 +405,7 @@ library studio_assistant
     ' `tool_timeout_sec`: Codex gives an MCP call 60 s by default, and
     ' new_project / add_folder may wait for the person to answer Studio's
     ' question (`qt_ai_ask`).
-    function codex_mcp_args(home, ws_id)
+    function codex_mcp_args(home, ws_id, key)
         args = ["bridge", home, "--workspace", ws_id, "--socket", studio_bridge.socket_path(home)]
         quoted = []
         for each a in args
@@ -418,6 +418,9 @@ library studio_assistant
                 e = append(e, k + "=" + studio_assistant._toml(v))
             end if
         end for
+        if key != "" then
+            e = append(e, studio_bridge.bridge_key_var() + "=" + studio_assistant._toml(key))
+        end if
         return ["-c", "mcp_servers.studio.command=" + studio_assistant._toml(studio_assistant._launcher()),
                 "-c", "mcp_servers.studio.args=[" + join(quoted, ",") + "]",
                 "-c", "mcp_servers.studio.env={" + join(e, ",") + "}",
@@ -455,7 +458,7 @@ library studio_assistant
     end function
 
     ' The bridge, bound to this workspace by its ID (a name can be changed).
-    function mcp_config(home, ws_id)
+    function mcp_config(home, ws_id, key)
         e = {}
         for each k in ["GBASIC", "GBASIC_STDLIB"]
             v = default(env(k), "")
@@ -463,6 +466,9 @@ library studio_assistant
                 e[k] = v
             end if
         end for
+        if key != "" then
+            e[studio_bridge.bridge_key_var()] = key
+        end if
         srv = { command: studio_assistant._launcher(),
                 args: ["bridge", home, "--workspace", ws_id, "--socket", studio_bridge.socket_path(home)], env: e }
         servers = {}
@@ -473,7 +479,7 @@ library studio_assistant
     end function
 
     function claude_system(ws_name)
-        return "You are the Assistant inside gBASIC Studio, an IDE for the gBASIC language, working for the Studio workspace '" + ws_name + "'. The tools of the MCP server named 'studio' read that workspace -- its folders, files, sections and runs -- and are read-only. Each message starts with what Studio knows about the workspace."
+        return "You are the Assistant inside gBASIC Studio, an IDE for the gBASIC language, working for the Studio workspace '" + ws_name + "'. The tools of the MCP server named 'studio' read that workspace -- its folders, files, sections and runs -- and two add to it: new_project and add_folder (Studio may ask the person first). Use new_project to start a project, never a folder of your own, so it shows in Studio. Each message starts with what Studio knows about the workspace."
     end function
 
     ' A message to a CLI backend (Claude Code or Codex): the workspace's own
@@ -511,7 +517,7 @@ library studio_assistant
             end if
             a = append(append(a, "--json"), "--skip-git-repo-check")
             if tools_ok then
-                for each x in studio_assistant.codex_mcp_args(app.paths.home, ws_id)
+                for each x in studio_assistant.codex_mcp_args(app.paths.home, ws_id, default(app["bridge_key"], ""))
                     a = append(a, x)
                 end for
             end if
@@ -534,7 +540,7 @@ library studio_assistant
             end if
             a = append(append(a, "--append-system-prompt"), studio_assistant.claude_system(ws_name))
             if tools_ok then
-                a = append(append(a, "--mcp-config"), studio_assistant.mcp_config(app.paths.home, ws_id))
+                a = append(append(a, "--mcp-config"), studio_assistant.mcp_config(app.paths.home, ws_id, default(app["bridge_key"], "")))
                 a = append(append(a, "--allowedTools"), "mcp__studio")
             end if
             envs = { ANTHROPIC_API_KEY: "" }

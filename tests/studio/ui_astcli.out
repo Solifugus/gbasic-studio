@@ -1,7 +1,7 @@
 -> Answer with Claude Code: backend-set claude-code
 -> Let AI Sessions Connect: ai-connect-on
 == A asks; the reply streams and is held ==
-Answering: Claude Code, for workspace ws, starts in <alpha>. Studio's tools: on, read-only. Its own file and shell permissions are Claude Code's.
+Answering: Claude Code, for workspace ws, starts in <alpha>. Studio's tools: on -- they read, and add a project or folder to this workspace once you allow it. Its own file and shell permissions are Claude Code's.
 -> Send: assistant-sent ws-1-m-1
 **Claude Code** *-- answering...*
 thinking about: report your workspace
@@ -10,7 +10,7 @@ thinking about: report your workspace
 -> Send: assistant-sent ws-2-m-1
 -> Send again while B answers: assistant-busy
    this workspace's Assistant is still answering -- wait for it, or ask in another workspace
-Answering: Claude Code, for workspace B, in <beta> -- session <ws-2's claude-code session>. Studio's tools: on, read-only. Its own file and shell permissions are Claude Code's (permission mode: auto, from its settings; what would ask you is refused).
+Answering: Claude Code, for workspace B, in <beta> -- session <ws-2's claude-code session>. Studio's tools: on -- they read, and add a project or folder to this workspace once you allow it. Its own file and shell permissions are Claude Code's (permission mode: auto, from its settings; what would ask you is refused).
 **Claude Code** *-- answering...*
 thinking about: report your workspace from B
 - `mcp__studio__workspace` -- ran
@@ -25,7 +25,7 @@ in front: B; still answering in B: 1
 two CLI conversations: true; A's in ui_astcli_proj, B's in ui_astcli_beta
 == relaunched: a follow-up in A, its active file now in beta ==
 the active file's folder: ui_astcli_beta
-Answering: Claude Code, for workspace ws, in <alpha> -- session <ws-1's claude-code session>. Studio's tools: on, read-only. Its own file and shell permissions are Claude Code's (permission mode: auto, from its settings; what would ask you is refused).
+Answering: Claude Code, for workspace ws, in <alpha> -- session <ws-1's claude-code session>. Studio's tools: on -- they read, and add a project or folder to this workspace once you allow it. Its own file and shell permissions are Claude Code's (permission mode: auto, from its settings; what would ask you is refused).
 -> Send: assistant-sent ws-1-m-3
 - `mcp__studio__workspace` -- ran
 turn 2 in alpha; Studio workspace ws-1; earlier: report your workspace; you said: what did I ask you before?

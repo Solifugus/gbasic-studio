@@ -36,10 +36,14 @@
   client 2 (B, in front): shown: b.bas:1, highlighted, in a tab on the person's screen
   a line past the end: refused: that line is past the end: b.bas has 1 line
   client 2's workspace: B (on screen: true), active file b.bas
--- Let AI Sessions Connect turned off under client 1
+-- Let AI Sessions Connect turned off under client 1 and the Assistant's own bridge
+  the Assistant's own, before: initialized: gBASIC Studio, the IDE the person has open, through its bridge. This session is bound to the workspace 'A' (call workspace for what is in it): every tool answers about that workspace, whichever one is on the person's screen. The tools READ files, sections, runs and their results, except two that ADD to this workspace -- new_project and add_folder -- and unless the person has Settings > Let AI Change the Workspace on, Studio asks them in its window first and the call waits for the answer; if they say no, do not do it another way. When you start a project for the person, use new_project rather than making its folder yourself, so it shows in Studio. To point the person at code, call show_code, or write file:line (or file:line-line) in your reply, which they can click.
   turned off: true
-  error: gBASIC Studio closed this connection: Studio was closed, or Let AI Sessions Connect was turned off. Reconnect this server once Studio is taking connections again (in Claude Code: /mcp).
-  the socket is gone: true
+  client 1: error: gBASIC Studio closed this connection: Studio was closed, or Let AI Sessions Connect was turned off. Reconnect this server once Studio is taking connections again (in Claude Code: /mcp).
+  the Assistant's own, still answered: A (on screen: false), active file a.bas
+  the socket stays while it is connected: true
+  another client, while off: error: gBASIC Studio is not taking connections from AI sessions: Settings > Let AI Sessions Connect is off. Ask the person to turn it on.
+  one with a wrong key: error: gBASIC Studio is not taking connections from AI sessions: Settings > Let AI Sessions Connect is off. Ask the person to turn it on.
 -- Studio closed, and a client started
   the window's process ended: true
   error: gBASIC Studio is not taking AI connections: nothing is listening at <socket>. Open Studio and turn on Settings > Let AI Sessions Connect, then reconnect this server (in Claude Code: /mcp).

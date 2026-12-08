@@ -48,26 +48,43 @@ library studio_bridge
         return h - floor(h / m) * m
     end function
 
-    function hello_line(workspace)
+    ' `key`: the window's own key (`bridge_key_var()`), carried by a bridge
+    ' Studio's Assistant started, so the window knows it is its own; "" for
+    ' any other client.
+    function hello_line(workspace, key)
+        b = { workspace: workspace }
+        if key != "" then
+            b["key"] = key
+        end if
         h = {}
-        h["studio_bridge"] = { workspace: workspace }
+        h["studio_bridge"] = b
         return json_encode(h)
     end function
 
-    ' { hello, workspace } -- `hello` false for a line that is not one.
+    ' The environment variable the Assistant's bridge gets the key in: in
+    ' the environment, not on a command line anybody's `ps` can read.
+    function bridge_key_var()
+        return "GBASIC_STUDIO_BRIDGE_KEY"
+    end function
+
+    ' { hello, workspace, key } -- `hello` false for a line that is not one.
     function hello_of(line)
         d = try_decode(line)
         if not d.ok then
-            return { hello: false, workspace: "" }
+            return { hello: false, workspace: "", key: "" }
         end if
         if not is_record(d.value) then
-            return { hello: false, workspace: "" }
+            return { hello: false, workspace: "", key: "" }
         end if
         h = d.value["studio_bridge"]
         if is_unknown(h) or not is_record(h) then
-            return { hello: false, workspace: "" }
+            return { hello: false, workspace: "", key: "" }
         end if
-        return { hello: true, workspace: default(h["workspace"], "") }
+        k = default(h["key"], "")
+        if not is_string(k) then
+            k = ""
+        end if
+        return { hello: true, workspace: default(h["workspace"], ""), key: k }
     end function
 
     ' A request's id, or `unknown` for a notification (which gets no reply)

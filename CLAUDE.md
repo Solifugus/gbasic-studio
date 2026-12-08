@@ -719,10 +719,23 @@ stream-json --verbose --permission-prompts none` with the message on stdin
   later. One request at a time per workspace (`assistant-busy`). A first
   request that dies before the CLI's `init` clears the session, so the next
   starts one rather than resuming nothing.
-- **Studio's tools**: only while Let AI Sessions Connect is on, as
+- **Studio's tools**: ALWAYS, in the window (2026-12-08; they were gated
+  on Let AI Sessions Connect, and Matthew's agent had none), as
   `--mcp-config` running `<root>/studio bridge <home> --workspace <ws ID>`
   (the window binds by name OR id -- the live run found it bound by name
-  only) with `--allowedTools mcp__studio`. Off, no server, and the tab says so.
+  only) with `--allowedTools mcp__studio`. The bridge carries the WINDOW'S
+  KEY (`app.bridge_key`, minted per launch, never written) in
+  `GBASIC_STUDIO_BRIDGE_KEY` -- the environment, not the command line --
+  and says it in its hello; a keyed session is the Assistant's own
+  (`s.own`) and is accepted whatever the setting, any other only while it
+  is on. Sending starts the listener (`qt_ai_own_listen`); turning the
+  setting off closes the OTHER sessions (`qt_ai_stop_others`) and the
+  listener only when none of the Assistant's own is connected. A test mode
+  that sends must `qt_ai_stop()` before it returns: a live listener keeps
+  the process waiting (found as a 90 s hang in `qtview_assistant`).
+  Headless (no key), the setting still decides (`studio_ui.assistant_tools`).
+  `qtview_bridge`: a keyed client survives the setting going off, an
+  unkeyed and a wrongly keyed one are refused while it is off.
 - **The CLI's own permissions are left alone**: no `--permission-mode`; with
   nobody at a prompt, `--permission-prompts none` denies what would have
   asked, and `permission_denials` is shown under the reply.

@@ -2032,6 +2032,7 @@ function on_qt_ask()
     ' A CLI backend is asked like any other message: not here, and not of the
     ' API provider.
     if contains(studio_assistant.cli_backends(), studio_ui.assistant_backend(G.app)) then
+        z = qt_ai_own_listen()
         return qt_took(studio_ui.assistant_send(G.app, studio_ui.where_was_i_message(G.app)))
     end if
     h = G.app["agent_handle"]
@@ -2109,6 +2110,42 @@ function qt_ai_start()
     return nothing
 end function
 
+' The Assistant's own CLI agent reaches Studio through the same socket, so
+' the window listens before one is started, whatever Let AI Sessions Connect
+' says; other sessions are still refused at their hello while it is off.
+function qt_ai_own_listen()
+    if contains(studio_assistant.cli_backends(), studio_ui.assistant_backend(G.app)) then
+        z = qt_ai_start()
+    end if
+    return nothing
+end function
+
+' Let AI Sessions Connect turned OFF: the other sessions are closed; the
+' Assistant's own stay, and so does the listener while one is connected
+' (the next Assistant message starts it again otherwise).
+function qt_ai_stop_others()
+    kept = []
+    for each s in G.ai_sessions
+        if s.own then
+            kept = append(kept, s)
+        else
+            if G.ai_ask != nothing then
+                if G.ai_ask.sid = s.id then
+                    G.ai_ask = nothing
+                    z = ui.close(G.aiaskwin)
+                end if
+            end if
+            z = s.conn.close()
+        end if
+    end for
+    G.ai_sessions = kept
+    G.app["ai_sessions"] = qt_ai_names()
+    if count(kept) = 0 then
+        return qt_ai_stop()
+    end if
+    return nothing
+end function
+
 function qt_ai_stop()
     if G.ai_ask != nothing then
         G.ai_ask = nothing
@@ -2145,7 +2182,7 @@ function on_qt_ai_connect()
             return qt_redraw()
         end if
     else
-        z = qt_ai_stop()
+        z = qt_ai_stop_others()
     end if
     return qt_took(r)
 end function
@@ -2153,7 +2190,7 @@ end function
 function qt_ai_event(e)
     if e.kind = "accepted" then
         G.ai_sessions = append(G.ai_sessions, { id: e.connection.id, conn: e.connection,
-                                                ws_id: "", ws_name: "", bound: false, refused: "" })
+                                                ws_id: "", ws_name: "", bound: false, refused: "", own: false })
         return nothing
     end if
     if e.kind = "data" then
@@ -2254,6 +2291,12 @@ function qt_ai_line(cid, line)
                 s.ws_id = w.id
                 s.ws_name = w.name
             end if
+        end if
+        ' Studio's OWN Assistant comes in with the window's key; any other
+        ' session only while Let AI Sessions Connect is on.
+        s.own = h.key != "" and h.key = G.app.bridge_key
+        if s.refused = "" and not s.own and not studio_ui.ai_connect(G.app) then
+            s.refused = "gBASIC Studio is not taking connections from AI sessions: Settings > Let AI Sessions Connect is off. Ask the person to turn it on."
         end if
         s.bound = true
         z = qt_ai_put(s)
@@ -2618,6 +2661,7 @@ end function
 ' front and in its working directory. The composer empties only when the
 ' message went.
 function on_qt_asst_send()
+    z = qt_ai_own_listen()
     text = ui.read(G.win, "asst_input", "text")
     r = studio_ui.assistant_send(G.app, text)
     if r.action = "assistant-sent" or r.action = "assistant-failed" then
@@ -4564,6 +4608,11 @@ program main(args)
     ' `studio_ui.tab_rows` before the window was built. The GTK entry has called
     ' `launch` since STU-2.
     app = studio.launch(home)
+    ' THE WINDOW'S OWN KEY, for this run only: the Assistant's CLI agent
+    ' carries it into its bridge, so its session is Studio's own and gets
+    ' Studio's tools whatever Let AI Sessions Connect says (that setting is
+    ' about OTHER AI sessions). Never written anywhere.
+    app["bridge_key"] = studio_assistant.uuid4()
 
     ' An explicit project, the way `./studio gui <home> <dir>` takes one.
     if count(args) > 2 then
@@ -5192,6 +5241,9 @@ program main(args)
         print "pointing at something that is not there"
         z = qt_point("run_panel", "highlight", "")
         print "  action=" + G.last_action + " — " + G.last_detail
+        ' The Assistant's sends started the listener; a live socket would keep
+        ' the process waiting after the mode returns.
+        z = qt_ai_stop()
         return nothing
     end if
 
@@ -5278,6 +5330,9 @@ program main(args)
         end if
         G.control = G.app.paths.home + "/control"
         persist.ensure_dir(G.control)
+        ' The window's key, so the tier can be the Assistant's own bridge.
+        ky{file} = G.control + "/key"
+        write(ky, G.app.bridge_key)
         rd{file} = G.control + "/ready"
         write(rd, G.last_action)
         G.polling = false

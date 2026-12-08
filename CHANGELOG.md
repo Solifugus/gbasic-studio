@@ -24,7 +24,9 @@ The release is cut when that gBASIC is published.
   workspace, or add a folder to it. Studio asks you first, in a small
   window: Allow, Don't Allow, or Always Allow (which turns on Settings >
   Let AI Change the Workspace, so you are not asked again). It can change
-  nothing else.
+  nothing else. The Assistant tab's own Claude Code or Codex always has
+  Studio's tools; Settings > Let AI Sessions Connect is about other AI
+  sessions, such as Claude Code in a terminal.
 - Workspace > Add Existing Project or Folder… (Ctrl+Shift+O) and Remove
   Folder from Workspace; File > Open File… (Ctrl+O). A file or folder named
   in the Assistant's transcript opens when its link is pressed.
