@@ -103,7 +103,7 @@ directory with `GBASIC_PATH=lib`.
 ## Tests
 
 ```sh
-tests/run_studio.sh            # 257 cases, headless; honours GBASIC / GBASIC_STDLIB
+tests/run_studio.sh            # 258 cases, headless; honours GBASIC / GBASIC_STDLIB
 tests/run_studio_agent.sh      # 30 cases, headless AND offline (scripted transport)
 ```
 
@@ -681,6 +681,24 @@ stream-json --verbose --permission-prompts none` with the message on stdin
   `mcp__studio__workspace`, B sent while A ran; after a relaunch A's
   follow-up resumed the same session (9d81b97d…) and said what was asked
   before, still bound to A in alpha.
+
+### What the agent is doing: its steps, and now (2026-12-07)
+
+Matthew: lines reading `*(Bash)*` -- "is it running bash commands but
+hiding them?" Studio was printing only the tool's NAME. Now each step is
+`{ id, tool, detail, status }` (`studio_assistant._add_step`/`_end_step`):
+the input that matters (`command`, `file_path`, `pattern`, `url`...), and
+running / ran (Codex: `ran, exit N`) / failed / REFUSED by the CLI's
+permissions -- Claude Code's result is matched to its `tool_use` by
+`tool_use_id` in the stream's "user" messages, a refusal recognised by its
+words and by `permission_denials`; Codex's `command_execution` and
+`mcp_tool_call` items by `id`, `declined` as refused. The live view and the
+filed message are drawn from the same steps; the tab's state line says what
+the agent is doing NOW. The agent line shows the CLI's permission mode from
+its `init` (Matthew's is `auto`, from `~/.claude/settings.json`; Studio sets
+no mode). `ui_aststeps` (both stand-ins); real output from both CLIs
+measured through `_claude_absorb`: `[Bash] ls -la -- ran`, `[shell]
+/bin/bash -lc 'ls -la' -- ran, exit 0`.
 
 ### Making a workspace, and getting a pane back (2026-12-07)
 

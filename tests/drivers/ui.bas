@@ -464,6 +464,24 @@ function row_index_last(rows, kind, suffix)
   return found
 end function
 
+' Tick until a request in a workspace has started a step (a tool), under a
+' clock: the stand-ins start one before they wait to be released.
+function until_steps(app, ws_id)
+  deadline = monotonic() + 30
+  while monotonic() < deadline
+    t = studio_ui.assistant_tick(app)
+    app = t.app
+    for each r in studio_assistant.pending(app, ws_id)
+      if find(default(r["now"], ""), "running") != nothing then
+        return app
+      end if
+    end for
+    sleep(0.05)
+  end while
+  print "TIMED OUT waiting for " + ws_id + " to start a step"
+  return app
+end function
+
 ' The active workspace, its tabs and its active tab, path-free.
 function wsline(app)
   ws = app.model.workspace
@@ -4064,6 +4082,47 @@ program main(args)
     app = release_cli(app, gate, "ws-1")
     show_conv(app, "ws-1")
     print "the same session: " + string(studio_assistant.session_of(studio_assistant.conversation(app, "ws-1").conv, "claude-code").session = s1)
+  end if
+
+  ' ---- aststeps: what the agent is doing, and what it did --------------------
+  '
+  ' Matthew (2026-12-07): a line reading *(Bash)* said nothing about WHAT
+  ' ran or WHETHER. Each step shows its command and how it ended, and the
+  ' tab says what the agent is doing now -- for both CLIs (stand-ins).
+  if mode = "aststeps" then
+    gate = env("GBASIC_STUDIO_STUB_GATE")
+    persist.ensure_dir(gate)
+    r = studio_ui.toggle_ai_connect(app)
+    app = r.app
+    o = studio.open_file(app, "proj-1", projdir + "/main.bas")
+    app = o.app
+    r = studio_ui.open_assistant(app)
+    app = r.app
+    for each b in ["claude-code", "codex"]
+      banner(studio_assistant.backend_label(b))
+      r = studio_ui.set_assistant_backend(app, b)
+      app = r.app
+      for each ask in ["please list the files", "please run a shell command", "please run a forbidden command"]
+        if b = "claude-code" and ask = "please run a forbidden command" then
+          continue
+        end if
+        if b = "codex" and ask = "please run a shell command" then
+          continue
+        end if
+        r = studio_ui.assistant_send(app, ask)
+        app = act("Send: " + ask, r)
+        app = until_steps(app, "ws-1")
+        v = studio_ui.assistant_view(app)
+        app = v.app
+        print "  while it works: " + v.now
+        print qt_tail_lines(v.transcript, 2)
+        app = release_cli(app, gate, "ws-1")
+        print "  when it is done:"
+        print qt_tail_lines(studio_ui.assistant_view(app).transcript, 4)
+      end for
+      v = studio_ui.assistant_view(app)
+      print "  " + scrub_sessions(app, scrub_paths(v.agent, projdir, projdir))
+    end for
   end if
 
   ' ---- nestedgrow: the folder list changes UNDER existing work -------------

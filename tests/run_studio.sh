@@ -982,6 +982,8 @@ run_ui aststop
 export GBASIC_STUDIO_CODEX="$PWD/tests/drivers/stub_codex"
 export GBASIC_STUDIO_STUB_GATE="$tmproot/assistant_codex_gate"
 run_ui astcodex
+export GBASIC_STUDIO_STUB_GATE="$tmproot/assistant_steps_gate"
+run_ui aststeps
 unset GBASIC_STUDIO_CLAUDE GBASIC_STUDIO_CODEX
 unset GBASIC_STUDIO_ASSISTANT_CHILD GBASIC_STUDIO_STUB_GATE
 

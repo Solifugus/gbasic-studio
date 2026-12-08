@@ -106,6 +106,9 @@ program main(args)
       tool = "refused"
     end if
   end if
+  if find(said, "list the files") != nothing or find(said, "forbidden command") != nothing then
+    emit({ type: "item.started", item: { id: "item_3", type: "command_execution", command: "ls -la src", status: "in_progress" } })
+  end if
   g{file} = gate + "/release-" + thread
   deadline = monotonic() + 60
   while not exists(g)
@@ -122,6 +125,12 @@ program main(args)
   end if
   turns = append(turns, said)
   write(st, json_encode(turns))
+  if find(said, "list the files") != nothing then
+    emit({ type: "item.completed", item: { id: "item_3", type: "command_execution", command: "ls -la src", exit_code: 0, status: "completed" } })
+  end if
+  if find(said, "forbidden command") != nothing then
+    emit({ type: "item.completed", item: { id: "item_3", type: "command_execution", command: "ls -la src", status: "declined" } })
+  end if
   emit({ type: "item.completed", item: { id: "item_2", type: "agent_message",
          text: "turn " + string(count(turns)) + " in " + where + "; Studio workspace " + tool + "; earlier: " + earlier + "; you said: " + said } })
   emit({ type: "turn.completed", usage: { input_tokens: 1, output_tokens: 1 } })

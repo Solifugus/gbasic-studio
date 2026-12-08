@@ -17,10 +17,10 @@
     |You were in main.bas; nothing has run yet.
 -- a message from the composer, its reply held --
   assistant-sent, the composer is now []
-  waiting for 1 reply -- you can go on working, and switch workspaces
+  waiting for the reply   (you can go on working, and switch workspaces)
 -- New Workspace while it waits; its own composer --
   in front: Second, its conversation: *No conversation yet. Write below and press Send.*
-  back in the first: the composer [], waiting for 1 reply -- you can go on working, and switch workspaces
+  back in the first: the composer [], waiting for the reply   (you can go on working, and switch workspaces)
   in Second again: the composer [typed in Second, not sent]
 -- the reply released, with Second in front --
   the Assistant replied in workspace

@@ -12,13 +12,13 @@ Answering: Codex, for workspace ws, starts in <alpha>. Studio's tools: on, read-
 report your workspace
 **Codex** *-- answering...*
 thinking about: report your workspace
-*(studio.workspace)*
+[studio.workspace] -- ran
 -- B in front, its tab:
 Answering: Codex, for workspace B, starts in <beta>. Studio's tools: on, read-only. Its own file and shell permissions are Codex's.
 report your workspace from B
 **Codex** *-- answering...*
 thinking about: report your workspace from B
-*(studio.workspace)*
+[studio.workspace] -- ran
   ws-1:
     m-1 user: hello claude   [sent from ui_astcodex_proj]
     m-2 assistant: turn 1 in alpha; Studio workspace ws-1; earlier: nothing; you said: hello claude
@@ -32,13 +32,13 @@ B's sessions: Claude Code false, Codex codex-thread-2 in ui_astcodex_beta
 == relaunched: Codex in A resumes its thread and still calls the Studio tool ==
 backend: codex
 -> Send: assistant-sent ws-1-m-5
-*used: studio.workspace*
+[studio.workspace] -- ran
 turn 2 in alpha; Studio workspace ws-1; earlier: report your workspace; you said: what did I ask you before?
 the same Codex thread: true
 == back to Claude Code in A: its own session, resumed ==
 -> Answer with Claude Code: backend-set claude-code
-Answering: Claude Code, for workspace ws, in <alpha> -- session <ws-1's claude-code session>. Studio's tools: on, read-only. Its own file and shell permissions are Claude Code's.
+Answering: Claude Code, for workspace ws, in <alpha> -- session <ws-1's claude-code session>. Studio's tools: on, read-only. Its own file and shell permissions are Claude Code's (permission mode: auto, from its settings; what would ask you is refused).
 -> Send: assistant-sent ws-1-m-7
-*used: mcp__studio__workspace*
+[mcp__studio__workspace] -- ran
 turn 2 in alpha; Studio workspace ws-1; earlier: hello claude; you said: and what did I say to you?
 the same Claude Code session: true; the Codex thread untouched: true

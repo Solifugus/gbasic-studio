@@ -5,15 +5,15 @@ Answering: Claude Code, for workspace ws, starts in <alpha>. Studio's tools: on,
 -> Send: assistant-sent ws-1-m-1
 **Claude Code** *-- answering...*
 thinking about: report your workspace
-*(mcp__studio__workspace)*
+[mcp__studio__workspace] -- ran
 == B, while A is still answering: B asks too ==
 -> Send: assistant-sent ws-2-m-1
 -> Send again while B answers: assistant-busy
    this workspace's Assistant is still answering -- wait for it, or ask in another workspace
-Answering: Claude Code, for workspace B, in <beta> -- session <ws-2's claude-code session>. Studio's tools: on, read-only. Its own file and shell permissions are Claude Code's.
+Answering: Claude Code, for workspace B, in <beta> -- session <ws-2's claude-code session>. Studio's tools: on, read-only. Its own file and shell permissions are Claude Code's (permission mode: auto, from its settings; what would ask you is refused).
 **Claude Code** *-- answering...*
 thinking about: report your workspace from B
-*(mcp__studio__workspace)*
+[mcp__studio__workspace] -- ran
 == A's reply released, with B in front; then B's ==
 in front: B; still answering in B: 1
   ws-1:
@@ -25,14 +25,14 @@ in front: B; still answering in B: 1
 two CLI conversations: true; A's in ui_astcli_proj, B's in ui_astcli_beta
 == relaunched: a follow-up in A, its active file now in beta ==
 the active file's folder: ui_astcli_beta
-Answering: Claude Code, for workspace ws, in <alpha> -- session <ws-1's claude-code session>. Studio's tools: on, read-only. Its own file and shell permissions are Claude Code's.
+Answering: Claude Code, for workspace ws, in <alpha> -- session <ws-1's claude-code session>. Studio's tools: on, read-only. Its own file and shell permissions are Claude Code's (permission mode: auto, from its settings; what would ask you is refused).
 -> Send: assistant-sent ws-1-m-3
-*used: mcp__studio__workspace*
+[mcp__studio__workspace] -- ran
 turn 2 in alpha; Studio workspace ws-1; earlier: report your workspace; you said: what did I ask you before?
 the same CLI conversation: true
 == Let AI Sessions Connect off: no Studio tools reach it ==
 -> Let AI Sessions Connect: ai-connect-off
-Answering: Claude Code, for workspace ws, in <alpha> -- session <ws-1's claude-code session>. Studio's tools: off (Settings > Let AI Sessions Connect). Its own file and shell permissions are Claude Code's.
+Answering: Claude Code, for workspace ws, in <alpha> -- session <ws-1's claude-code session>. Studio's tools: off (Settings > Let AI Sessions Connect). Its own file and shell permissions are Claude Code's (permission mode: auto, from its settings; what would ask you is refused).
 -> Send: assistant-sent ws-1-m-5
 turn 3 in alpha; Studio workspace none; earlier: what did I ask you before?; you said: report your workspace again
 == an operation Claude Code's own permissions deny ==

@@ -1164,7 +1164,20 @@ library studio_ui
         c = studio_assistant.conversation(app, ws.id)
         app = c.app
         w = studio_assistant.pending(app, ws.id)
-        return { app: app, transcript: studio_assistant.transcript(c.conv, w),
+        ' What the request in flight is doing NOW, in a line.
+        now = ""
+        for each r in w
+            if default(r["stopped"], false) then
+                now = "stopping..."
+            else
+                if contains(studio_assistant.cli_backends(), default(r["kind"], "")) then
+                    now = studio_assistant.backend_label(r.kind) + " is working -- now: " + default(r["now"], "starting")
+                else
+                    now = "waiting for the reply"
+                end if
+            end if
+        end for
+        return { app: app, now: now, transcript: studio_assistant.transcript(c.conv, w),
                  tray: studio_assistant.tray_text(app, ws.id), waiting: count(w),
                  attached: count(studio_assistant.tray(app, ws.id)),
                  agent: studio_ui.assistant_agent_line(app, c.conv) }
@@ -1180,6 +1193,12 @@ library studio_ui
             return "Answering: an API provider, for workspace " + ws.name
         end if
         cli = studio_assistant.session_of(conv, b)
+        mode = default(cli["mode"], "")
+        for each r in studio_assistant.pending(app, ws.id)
+            if default(r["mode"], "") != "" then
+                mode = r.mode
+            end if
+        end for
         where = "starts in " + studio_ui.work_dir(app)
         if cli.session != "" then
             where = "in " + cli.cwd + " -- session " + mid(cli.session, 0, 8)
@@ -1189,7 +1208,11 @@ library studio_ui
             tools = "Studio's tools: on, read-only"
         end if
         name = studio_assistant.backend_label(b)
-        return "Answering: " + name + ", for workspace " + ws.name + ", " + where + ". " + tools + ". Its own file and shell permissions are " + name + "'s."
+        perms = "Its own file and shell permissions are " + name + "'s"
+        if mode != "" then
+            perms = perms + " (permission mode: " + mode + ", from its settings; what would ask you is refused)"
+        end if
+        return "Answering: " + name + ", for workspace " + ws.name + ", " + where + ". " + tools + ". " + perms + "."
     end function
 
     ' ---- Attach to Assistant ------------------------------------------------

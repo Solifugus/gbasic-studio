@@ -86,10 +86,16 @@ program main(args)
   if ws != "none" then
     servers = [{ name: "studio", status: "connected" }]
   end if
-  emit({ type: "system", subtype: "init", session_id: session, cwd: where, mcp_servers: servers })
+  emit({ type: "system", subtype: "init", session_id: session, cwd: where, mcp_servers: servers, permissionMode: "auto" })
   emit({ type: "assistant", message: { content: [{ type: "text", text: "thinking about: " + said }] }, session_id: session })
   if ws != "none" then
-    emit({ type: "assistant", message: { content: [{ type: "tool_use", name: "mcp__studio__workspace", input: {} }] }, session_id: session })
+    emit({ type: "assistant", message: { content: [{ type: "tool_use", id: "tu-ws", name: "mcp__studio__workspace", input: {} }] }, session_id: session })
+    emit({ type: "user", message: { content: [{ type: "tool_result", tool_use_id: "tu-ws", is_error: false, content: "{\"workspace\":\"" + ws + "\"}" }] }, session_id: session })
+  end if
+  ' A Bash step, started before the hold so a test sees it RUNNING.
+  shell = find(said, "shell command") != nothing or find(said, "list the files") != nothing
+  if shell then
+    emit({ type: "assistant", message: { content: [{ type: "tool_use", id: "tu-sh", name: "Bash", input: { command: "ls -la src", description: "List the files" } }] }, session_id: session })
   end if
   g{file} = gate + "/release-" + session
   deadline = monotonic() + 60
@@ -109,7 +115,12 @@ program main(args)
   write(st, json_encode(turns))
   denied = []
   if find(said, "shell command") != nothing then
-    denied = [{ tool_name: "Bash", tool_use_id: "t1", tool_input: {} }]
+    emit({ type: "user", message: { content: [{ type: "tool_result", tool_use_id: "tu-sh", is_error: true, content: "Claude requested permissions to use Bash, but you haven't granted it yet." }] }, session_id: session })
+    denied = [{ tool_name: "Bash", tool_use_id: "tu-sh", tool_input: { command: "ls -la src" } }]
+  else
+    if find(said, "list the files") != nothing then
+      emit({ type: "user", message: { content: [{ type: "tool_result", tool_use_id: "tu-sh", is_error: false, content: "a.bas" }] }, session_id: session })
+    end if
   end if
   emit({ type: "result", subtype: "success", is_error: false, session_id: session, permission_denials: denied,
          result: "turn " + string(count(turns)) + " in " + where + "; Studio workspace " + ws + "; earlier: " + earlier + "; you said: " + said })

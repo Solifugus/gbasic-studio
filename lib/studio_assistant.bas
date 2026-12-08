@@ -103,7 +103,7 @@ library studio_assistant
                 x = held[b]
                 if is_record(x) then
                     if is_string(x["session"]) and is_string(x["cwd"]) then
-                        sessions[b] = { session: x.session, cwd: x.cwd }
+                        sessions[b] = { session: x.session, cwd: x.cwd, mode: default(x["mode"], "") }
                     end if
                 end if
             end for
@@ -555,13 +555,138 @@ library studio_assistant
         s.requests = append(s.requests, { id: rid, ws_id: ws_id, cwd: cwd, handle: h, out: "", err: "",
                                           kind: b, buf: "", live: "", tools: [], result: nothing,
                                           init: false, fresh: not resume, session: cli.session,
-                                          tools_ok: tools_ok, studio_tools: "", last_text: "" })
+                                          tools_ok: tools_ok, studio_tools: "", last_text: "",
+                                          steps: {}, log: [], now: "starting", mode: "" })
         app = studio_assistant._put(app, s)
         return { app: app, action: "assistant-sent", detail: rid }
     end function
 
     ' Complete stream-json lines out of a Claude Code request's output, into
     ' what it has said so far (`live`), the tools it used, and its result.
+    ' ---- what the agent is doing: its STEPS ---------------------------------
+    '
+    ' Matthew (2026-12-07): "many lines that show *(Bash)* -- does that mean
+    ' it's running bash commands but is hiding them?" It was Studio showing
+    ' only the tool's name. A step is now { id, tool, detail, status }: the
+    ' command, file or pattern it was given, and whether it is running, ran,
+    ' failed, or was REFUSED by the CLI's own permissions -- matched to its
+    ' result by id as the stream arrives, so a refusal shows when it happens.
+
+    ' The part of a tool's input a person wants to see.
+    function _detail_of(input)
+        if not is_record(input) then
+            return ""
+        end if
+        for each k in ["command", "file_path", "notebook_path", "path", "pattern", "url", "query", "prompt"]
+            v = input[k]
+            if is_string(v) then
+                return studio_assistant._one_line(v)
+            end if
+        end for
+        if count(keys(input)) = 0 then
+            return ""
+        end if
+        return studio_assistant._one_line(json_encode(input))
+    end function
+
+    function _one_line(t)
+        t = replace(replace(trim(t), "\r", ""), "\n", " / ")
+        if len(t) > 160 then
+            t = mid(t, 0, 157) + "..."
+        end if
+        return t
+    end function
+
+    function _step_line(st)
+        line = "[" + st.tool + "]"
+        if st.detail != "" then
+            line = line + " " + st.detail
+        end if
+        return line + " -- " + st.status
+    end function
+
+    ' What a tool result's text says about why it failed: a refusal by the
+    ' CLI's permissions reads differently from a command that failed.
+    function _refusal(text)
+        low = lower(text)
+        for each w in ["permission", "approv", "haven't granted", "not allowed", "denied"]
+            if find(low, w) != nothing then
+                return true
+            end if
+        end for
+        return false
+    end function
+
+    function _text_of(c)
+        if is_string(c) then
+            return c
+        end if
+        out = ""
+        if is_array(c) then
+            for each x in c
+                if is_record(x) then
+                    out = out + default(x["text"], "")
+                end if
+            end for
+        end if
+        return out
+    end function
+
+    function _add_step(r, id, tool, detail)
+        steps = r.steps
+        steps[id] = { id: id, tool: tool, detail: detail, status: "running..." }
+        r.steps = steps
+        r.log = append(r.log, { k: "step", id: id })
+        r.now = "running [" + tool + "]"
+        if detail != "" then
+            r.now = r.now + " " + detail
+        end if
+        return r
+    end function
+
+    function _end_step(r, id, status)
+        steps = r.steps
+        st = steps[id]
+        if is_unknown(st) then
+            return r
+        end if
+        st.status = status
+        steps[id] = st
+        r.steps = steps
+        r.now = "thinking"
+        return r
+    end function
+
+    function _add_text(r, t)
+        r.log = append(r.log, { k: "text", t: t })
+        r.now = "writing"
+        return r
+    end function
+
+    ' What has been said and done so far, as the tab shows it.
+    function _live_of(r)
+        out = []
+        for each e in r.log
+            if e.k = "text" then
+                out = append(out, trim(e.t))
+            else
+                out = append(out, studio_assistant._step_line(r.steps[e.id]))
+            end if
+        end for
+        return join(out, "\n")
+    end function
+
+    ' The steps in the order they were taken.
+    function _steps_list(r)
+        out = []
+        for each e in r.log
+            if e.k = "step" then
+                out = append(out, r.steps[e.id])
+            end if
+        end for
+        return out
+    end function
+
     function _claude_absorb(r, more)
         r.buf = r.buf + more
         changed = false
@@ -577,6 +702,9 @@ library studio_assistant
                     if t = "system" and default(v["subtype"], "") = "init" then
                         r.init = true
                         r.session = default(v["session_id"], r.session)
+                        r.mode = default(v["permissionMode"], "")
+                        r.now = "thinking"
+                        changed = true
                         for each m in default(v["mcp_servers"], [])
                             if default(m["name"], "") = "studio" then
                                 r.studio_tools = default(m["status"], "")
@@ -586,46 +714,94 @@ library studio_assistant
                     if t = "assistant" then
                         for each c in default(default(v["message"], {})["content"], [])
                             if default(c["type"], "") = "text" then
-                                r.live = r.live + c.text + "\n"
+                                r = studio_assistant._add_text(r, c.text)
                                 changed = true
                             end if
                             if default(c["type"], "") = "tool_use" then
                                 r.tools = append(r.tools, default(c["name"], "?"))
-                                r.live = r.live + "*(" + default(c["name"], "?") + ")*\n"
+                                r = studio_assistant._add_step(r, default(c["id"], "t" + string(count(r.tools))),
+                                                               default(c["name"], "?"), studio_assistant._detail_of(c["input"]))
                                 changed = true
+                            end if
+                        end for
+                    end if
+                    ' A tool's RESULT comes back in a "user" message, by id.
+                    if t = "user" then
+                        for each c in default(default(v["message"], {})["content"], [])
+                            if is_record(c) then
+                                if default(c["type"], "") = "tool_result" then
+                                    status = "ran"
+                                    if default(c["is_error"], false) then
+                                        status = "failed: " + studio_assistant._one_line(studio_assistant._text_of(c["content"]))
+                                        if studio_assistant._refusal(studio_assistant._text_of(c["content"])) then
+                                            status = "REFUSED by " + studio_assistant.backend_label(r.kind) + "'s permissions"
+                                        end if
+                                    end if
+                                    r = studio_assistant._end_step(r, default(c["tool_use_id"], ""), status)
+                                    changed = true
+                                end if
                             end if
                         end for
                     end if
                     if t = "result" then
                         r.result = v
+                        for each dn in default(v["permission_denials"], [])
+                            r = studio_assistant._end_step(r, default(dn["tool_use_id"], ""), "REFUSED by " + studio_assistant.backend_label(r.kind) + "'s permissions")
+                        end for
                     end if
                     ' Codex's events (`codex exec --json`).
                     if t = "thread.started" then
                         r.init = true
                         r.session = default(v["thread_id"], r.session)
+                        r.now = "thinking"
+                        changed = true
                     end if
                     if t = "item.started" or t = "item.completed" then
                         it = default(v["item"], {})
                         k = default(it["type"], "")
+                        id = default(it["id"], "")
                         if k = "agent_message" and t = "item.completed" then
-                            r.live = r.live + default(it["text"], "") + "\n"
+                            r = studio_assistant._add_text(r, default(it["text"], ""))
                             r.last_text = default(it["text"], "")
                             changed = true
                         end if
-                        if k = "mcp_tool_call" and t = "item.started" then
-                            nm = default(it["server"], "?") + "." + default(it["tool"], "?")
-                            r.tools = append(r.tools, nm)
-                            r.live = r.live + "*(" + nm + ")*\n"
+                        if k = "mcp_tool_call" then
+                            if t = "item.started" then
+                                nm = default(it["server"], "?") + "." + default(it["tool"], "?")
+                                r.tools = append(r.tools, nm)
+                                r = studio_assistant._add_step(r, id, nm, studio_assistant._detail_of(it["arguments"]))
+                            else
+                                status = "ran"
+                                if default(it["status"], "") = "failed" then
+                                    why = studio_assistant._one_line(default(default(it["error"], {})["message"], ""))
+                                    status = "failed: " + why
+                                    if studio_assistant._refusal(why) then
+                                        status = "REFUSED by Codex's approvals: " + why
+                                    end if
+                                end if
+                                r = studio_assistant._end_step(r, id, status)
+                            end if
                             changed = true
                         end if
-                        if k = "mcp_tool_call" and t = "item.completed" and default(it["status"], "") = "failed" then
-                            r.live = r.live + "*(" + default(it["tool"], "?") + " failed: " + default(default(it["error"], {})["message"], "") + ")*\n"
-                            changed = true
-                        end if
-                        if k = "command_execution" and t = "item.started" then
-                            nm = "shell: " + default(it["command"], "?")
-                            r.tools = append(r.tools, nm)
-                            r.live = r.live + "*(" + nm + ")*\n"
+                        if k = "command_execution" then
+                            if t = "item.started" then
+                                r.tools = append(r.tools, "shell")
+                                r = studio_assistant._add_step(r, id, "shell", studio_assistant._one_line(default(it["command"], "?")))
+                            else
+                                st = default(it["status"], "")
+                                code = it["exit_code"]
+                                status = "ran"
+                                if not is_unknown(code) and code != nothing then
+                                    status = "ran, exit " + string(code)
+                                end if
+                                if st = "declined" then
+                                    status = "REFUSED by Codex's approvals"
+                                end if
+                                if st = "failed" and is_unknown(code) then
+                                    status = "failed"
+                                end if
+                                r = studio_assistant._end_step(r, id, status)
+                            end if
                             changed = true
                         end if
                     end if
@@ -639,13 +815,17 @@ library studio_assistant
                 end if
             end if
         end while
+        if changed then
+            r.live = studio_assistant._live_of(r)
+        end if
         return { r: r, changed: changed }
     end function
 
-    ' A finished Claude Code request, as the message filed for it.
+    ' A finished CLI request, as the message filed for it: the reply, and the
+    ' steps it took with how each ended.
     function _claude_reply(r)
         msg = { role: "assistant", text: "", request: r.id, cwd: r.cwd, backend: r.kind,
-                session: r.session, tools: r.tools, denied: [] }
+                session: r.session, tools: r.tools, steps: studio_assistant._steps_list(r), denied: [] }
         if r.result = nothing then
             why = trim(r.err)
             if why = "" then
@@ -762,6 +942,9 @@ library studio_assistant
                     cli.session = ""
                 else
                     cli.session = msg.session
+                end if
+                if default(r["mode"], "") != "" then
+                    cli["mode"] = r.mode
                 end if
                 conv = studio_assistant._set_session(conv, r.kind, cli)
             else
@@ -887,8 +1070,14 @@ library studio_assistant
                     head = "**" + studio_assistant.backend_label(m.backend) + "**"
                 end if
                 out = append(out, head)
-                if count(default(m["tools"], [])) > 0 then
-                    out = append(out, "*used: " + join(m.tools, ", ") + "*")
+                if is_array(m["steps"]) then
+                    for each st in m.steps
+                        out = append(out, studio_assistant._step_line(st))
+                    end for
+                else
+                    if count(default(m["tools"], [])) > 0 then
+                        out = append(out, "*used: " + join(m.tools, ", ") + "*")
+                    end if
                 end if
                 out = append(out, m.text)
                 if count(default(m["denied"], [])) > 0 then
