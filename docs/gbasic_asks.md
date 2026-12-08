@@ -73,33 +73,6 @@ The ASKING table block is built and NOT used, for the reason below.
   an export a window at a time. With the id, the editor's table can fetch as
   it scrolls, which is the last part of the user's table design.
 
-## Queued -- a window shortcut over an editor's own key (2026-12-01)
-
-- **Shift+Enter cannot be a shortcut while a `source` has focus**: Qt's text
-  editor takes Shift+Return as a line break before a QAction's shortcut is
-  looked at (measured with `ui.key`: the text gains a line, no handler
-  runs). Studio wanted it for "run this section and go to the next", the
-  notebook key the user asked for. A way for an item's `shortcut:` to win
-  over a key the editor would otherwise handle (Qt: accept the
-  ShortcutOverride for it) would let Studio bind it. *Meanwhile:*
-  Ctrl+Shift+Enter, which the editor leaves alone (Ctrl+Enter, plain Run
-  Section, works as it is).
-
-## Queued -- a radio button's ring in a theme (2026-12-07)
-
-- **In Studio's dark theme an unselected radio has no visible ring**, and the
-  selected one is a faint dot (seen in a capture of New Project's "Open in",
-  2026-12-07; the Find window's Search mode and Do are radios too). The
-  theme record styles `QCheckBox::indicator` from its `tick` icon, and has
-  no rule or field for `QRadioButton::indicator`, so the ring is left to a
-  palette it does not show against. Asked: draw radios from the theme too
-  (a ring in `faint`, the chosen one filled in `fg` or from an icon field).
-  *Meanwhile:* the labels say what each choice is; the selected dot shows.
-- **Sent 2026-12-08; built in gBASIC 205a7dd7** (unpushed then): every
-  `ui.theme` record draws a radio's ring in `faint` over `base`, `fg` on
-  hover, the chosen one filled in `fg` -- no new theme field. Studio needs
-  nothing but the install; look at New Project and Find in Dark after it.
-
 ## Queued -- which tabbed dock is in front (2026-12-01)
 
 - **`ui.dock` cannot say which of two TABBED docks is in front**: it answers
@@ -208,6 +181,21 @@ Not asks -- Studio's own follow-ups.
   docs/ai/ERRORS.md §3). Nothing in Studio needs one today.
 
 ## Done -- removed from the asks
+
+### Adopted 2026-12-08 (installed 0.12.0+638f4fcc), asked 2026-12-01 -- a window shortcut over an editor's own key
+
+gBASIC 28d47cdb: a window's item shortcut wins over a focused editor's own
+use of the key. Shift+Enter is Run Section and Go to the Next now
+(Ctrl+Shift+Enter kept); in the boxes for writing -- the Assistant's
+composer, a workflow's reason, the overlay editor -- Studio types the line
+break itself (`studio_ui.line_break_parts`, `qt_line_break`). `qtview_live`
+presses it in the editor, `qtview_assistant` in the composer.
+
+### Seen 2026-12-08 (installed 0.12.0+638f4fcc), asked 2026-12-07 -- a radio's ring in a theme
+
+gBASIC 205a7dd7 draws a radio's ring from every theme record. New Project's
+"Open in" checked in a Dark capture: both rings visible, the chosen one
+filled. Studio changed nothing.
 
 ### Adopted 2026-12-02 (installed 0.12.0+036fb19b), asked 2026-12-01 -- a table's current cell (queued)
 

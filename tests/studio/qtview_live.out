@@ -1,7 +1,7 @@
 a gBASIC file offers Live: true, ticked: false, Restart shown: false
 Ctrl+Enter in the editor: took=true, ran -> <setup ran>, the text unchanged: true
 Ctrl+Shift+Enter: took=true, ran, the caret moved to line 4, the text unchanged: true
-Shift+Enter is the editor's own: the text gained a line: true, no run: (nothing)
+Shift+Enter: took=true, ran, the caret moved to line 4, the text unchanged: true
 Ctrl+Enter on the keypad: took=true, ran
 Esc with nothing running: took=true, action (nothing)
 Esc in the editor while it runs: took=true, stopping, state stopping

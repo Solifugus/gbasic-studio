@@ -4278,6 +4278,24 @@ library studio_ui
     ' shell builds exactly what this names; an item nothing connects is a menu
     ' entry that reads as broken, and an action with no item is a verb with no
     ' way in.
+    ' THE PARTS WHERE SHIFT+ENTER IS A LINE BREAK, of those the window holds
+    ' now: boxes for writing, where a chat's or an editor's habit is a new
+    ' line. Everywhere else in the window it is Run Section and Go to the
+    ' Next. The key is the window's shortcut (it wins over an editor's own
+    ' use), so the handler asks which of these has the keyboard and types
+    ' the line break itself. A press of the menu item while one has focus
+    ' reads the same way -- the cost of one shortcut for two meanings.
+    function line_break_parts(app)
+        out = ["ov_editor"]
+        if studio_ui.assistant_open(app) then
+            out = append(out, "asst_input")
+        end if
+        if studio_ui.workflow_open(app) then
+            out = append(out, "wf_comment")
+        end if
+        return out
+    end function
+
     function menus()
         out = []
         ' ONE UNIT IN THE WINDOW: the workspace (Matthew, 2026-12-07: a

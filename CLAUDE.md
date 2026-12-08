@@ -2159,9 +2159,15 @@ All, Stop, Force Stop, Live (checkable, set from the model on the redraw like
 the Settings marks) and Restart Session -- the strip's buttons, given keys
 and words. A QAction carries a shortcut; a button does not.
 
-- **SHIFT+ENTER IS THE EDITOR'S.** The user asked for the notebook pair,
-  Ctrl+Enter and Shift+Enter; Qt's text editor takes Shift+Return as a line
-  break before any shortcut sees it. Measured with `ui.key` inside the
+- **SHIFT+ENTER IS RUN AND GO TO THE NEXT (2026-12-08, gBASIC 28d47cdb:
+  a window's shortcut wins over an editor's key).** In the boxes for
+  writing -- the Assistant's composer, a workflow's reason, the overlay
+  editor -- it stays a line break: the handler asks which of
+  `studio_ui.line_break_parts` has the keyboard and types it
+  (`qt_line_break`, one undoable edit). Ctrl+Shift+Enter is kept. The
+  history: the user asked for the notebook pair,
+  Ctrl+Enter and Shift+Enter; Qt's text editor took Shift+Return as a line
+  break before any shortcut saw it. Measured with `ui.key` inside the
   editor: the text gains a line and no handler runs. The first tier missed it
   -- it compared the text AFTER a redraw, which writes the model's text back
   over the editor and hid the inserted line; `qtview_live` now reads right

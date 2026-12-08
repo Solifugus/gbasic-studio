@@ -3772,9 +3772,31 @@ function on_qt_live()
     return qt_took(studio_ui.toggle_live(G.app))
 end function
 
+' Shift+Enter in a box for writing: the line break the box would have typed,
+' as one undoable edit over the selection (empty: at the caret), the caret
+' then at the start of the new line.
+function qt_line_break(part)
+    sel = ui.read(G.win, part, "selection")
+    c = ui.read(G.win, part, "caret")
+    e = { line: c.line, column: c.column, line2: c.line, column2: c.column, text: chr(10) }
+    if is_record(sel) then
+        if has(sel, "line2") then
+            e = { line: sel.line, column: sel.column, line2: sel.line2, column2: sel.column2, text: chr(10) }
+        end if
+    end if
+    z = ui.replace_text(G.win, part, e)
+    z = ui.set(G.win, part, "caret", { line: e.line + 1, column: 1 })
+    return nothing
+end function
+
 ' Run Section and Go to the Next (Shift+Enter): the run, then the caret put
 ' where `run_and_advance` says, in the editor and the model both.
 function on_qt_run_advance()
+    for each lb in studio_ui.line_break_parts(G.app)
+        if ui.read(G.win, lb, "focused") = true then
+            return qt_line_break(lb)
+        end if
+    end for
     at = qt_caret_now()
     if at = nothing then
         return qt_took(studio_ui.run_section(G.app, 0, 0))
@@ -5246,6 +5268,15 @@ program main(args)
         print qt_bar(qt_tail(replace(ui.read(win, "asst_log", "text"), args[2], "<proj>"), 3))
         z = ui.invoke(win, qt_item("backend-provider"), "press")
 
+        ' SHIFT+ENTER IN THE COMPOSER is a line break, as in a chat, though
+        ' it is Run Section and Go to the Next everywhere else in the window.
+        print "-- Shift+Enter in the composer --"
+        z = ui.write(win, "asst_input", "first line")
+        z = ui.set(win, "asst_input", "caret", { line: 1, column: 11 })
+        G.last_action = "(nothing)"
+        took = ui.key(win, "asst_input", "Shift+Return")
+        z = ui.key(win, "asst_input", "x")
+        print "  took=" + string(took) + ", the composer [" + replace(ui.read(win, "asst_input", "text"), chr(10), "\\n") + "], nothing run: " + G.last_action
         print "-- a message from the composer, its reply held --"
         z = ui.write(win, "asst_input", "hello from the window")
         z = ui.invoke(win, "asst_send", "press")
@@ -6372,13 +6403,17 @@ program main(args)
         c = ui.read(win, ed, "caret")
         went = qt_tables_wait()
         print "Ctrl+Shift+Enter: took=" + string(took) + ", " + went + ", the caret moved to line " + string(c.line) + ", the text unchanged: " + string(same)
-        ' SHIFT+ENTER, the notebook key, is the EDITOR's: Qt's text editor
-        ' takes it (a line break) before any shortcut sees it, measured --
-        ' so it is not bound, and asked of gBASIC (docs/gbasic_asks.md).
+        ' SHIFT+ENTER, the notebook key, since gBASIC 28d47cdb: the window's
+        ' shortcut wins over the editor's line break. Red before it: the text
+        ' gained a line and nothing ran.
         z = ui.set(win, ed, "caret", { line: 1, column: 1 })
+        G.app = qt_sync_caret(G.app)
         G.last_action = "(nothing)"
         took = ui.key(win, ed, "Shift+Return")
-        print "Shift+Enter is the editor's own: the text gained a line: " + string(ui.read(win, ed, "text") != before_text) + ", no run: " + G.last_action
+        same = ui.read(win, ed, "text") = before_text
+        c = ui.read(win, ed, "caret")
+        went = qt_tables_wait()
+        print "Shift+Enter: took=" + string(took) + ", " + went + ", the caret moved to line " + string(c.line) + ", the text unchanged: " + string(same)
         z = ui.write(win, ed, before_text)
         G.app = qt_sync_buffer(G.app)
         took = ui.key(win, ed, "Ctrl+Enter")

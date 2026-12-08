@@ -23,6 +23,8 @@
     |**You** -- in [qtview_assistant_proj](<<proj>>)
     |Where was I? Tell me briefly what I was doing in this workspace and what is likely next. Look first with the studio tools (where_was_i, open_files, section_results, recent_actions).
     |*stopped -- no reply*
+-- Shift+Enter in the composer --
+  took=true, the composer [first line\nx], nothing run: (nothing)
 -- a message from the composer, its reply held --
   assistant-sent, the composer is now []
   waiting for the reply   (you can go on working, and switch workspaces)

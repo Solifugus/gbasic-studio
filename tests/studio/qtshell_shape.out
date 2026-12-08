@@ -244,7 +244,7 @@ window studio
   /studio/mi_find_prev                                label=Find Previous shortcut=Shift+F3 tip=Find the previous match of the last search, without the window.
   /studio/mi_clear_marks                              label=Clear Marks tip=Take away the highlights Mark All put on the editor.
   /studio/mi_run_section                              label=Run Section shortcut=["Ctrl+Return","Ctrl+Enter"] tip=Run the section the caret is in -- by replay, everything above it first, or alone when the file is Live.
-  /studio/mi_run_advance                              label=Run Section and Go to the Next shortcut=["Ctrl+Shift+Return","Ctrl+Shift+Enter"] tip=Run the section the caret is in, and put the caret at the start of the next one, as a notebook's Shift+Enter does.
+  /studio/mi_run_advance                              label=Run Section and Go to the Next shortcut=["Shift+Return","Shift+Enter","Ctrl+Shift+Return","Ctrl+Shift+Enter"] tip=Run the section the caret is in, and put the caret at the start of the next one, as a notebook's Shift+Enter does.
   /studio/mi_run_all                                  label=Run All tip=Run every statement of a .sql file, in order, on one connection.
   /studio/mi_stop                                     label=Stop shortcut=Esc tip=Ask the running section to stop (Esc); Esc again while it is stopping forces it. A live session keeps its variables until it is forced.
   /studio/mi_force_stop                               label=Force Stop tip=Stop it without asking. A live session ends, and its variables with it.

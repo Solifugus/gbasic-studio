@@ -1163,17 +1163,18 @@ function shortcut_for(action)
     if action = "close-tab" then
         return "Ctrl+W"
     end if
-    ' A notebook's keys: Ctrl+Enter runs the cell. Its Shift+Enter (run and
-    ' move on) is NOT available: Qt's text editor takes Shift+Return for a
-    ' line break before any shortcut sees it (measured in `qtview_live`), so
-    ' run-and-advance is Ctrl+Shift+Enter until gBASIC lets a window shortcut
-    ' win over an editor's key (asked). Return is the main key, Enter the
-    ' keypad's.
+    ' A notebook's keys: Ctrl+Enter runs the cell, Shift+Enter runs it and
+    ' moves on. Shift+Enter is bindable since gBASIC 28d47cdb (a window's
+    ' shortcut wins over an editor's own use of a key); until then Qt's
+    ' editor took it for a line break, so Ctrl+Shift+Enter stood in, and is
+    ' kept. In a box for writing (the Assistant's, a workflow's reason, the
+    ' overlay editor) it is still a line break: `studio_ui.line_break_parts`.
+    ' Return is the main key, Enter the keypad's.
     if action = "run-section" then
         return ["Ctrl+Return", "Ctrl+Enter"]
     end if
     if action = "run-advance" then
-        return ["Ctrl+Shift+Return", "Ctrl+Shift+Enter"]
+        return ["Shift+Return", "Shift+Enter", "Ctrl+Shift+Return", "Ctrl+Shift+Enter"]
     end if
     ' Esc stops a run, and a second Esc forces it: the terminal notebook's
     ' key too (Matthew, 2026-12-01), so stopping is one key in both.
