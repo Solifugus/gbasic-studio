@@ -3130,12 +3130,12 @@ function qt_table_blocks(win)
 end function
 
 ' Open Table on the first table block whose id ends in `name` ("" for the
-' first of all), as a person's press on its bar.
+' first of all), as a person's press on its header's Open Table button.
 function qt_open_table_block(win, name)
     doc = studio_docs.active_doc(G.app.dm)
     for each id in qt_table_blocks(win)
         if name = "" or ends_with(id, "-" + name) then
-            z = ui.block_press(win, studio_shell_qt.part_editor(doc.id), id, "title")
+            z = ui.block_press(win, studio_shell_qt.part_editor(doc.id), id, "act", "open-table")
             return id
         end if
     end for
@@ -6731,7 +6731,7 @@ program main(args)
     if mode = "opentable" then
         ' OPEN TABLE opens THAT block's result, wherever the caret is. Two
         ' sections each make a table; the caret goes to a third section, and
-        ' each table's title is pressed in turn -- the grid window must show
+        ' each table's Open Table button is pressed in turn -- the grid window must show
         ' the table under the block pressed (its caption and its first and
         ' last rows, read back off the grid), never the caret's section's.
         rows = studio_ui.nav_rows(G.app)
@@ -6764,7 +6764,7 @@ program main(args)
                 end if
             end for
             print "Open Table on the " + name + " block"
-            z = ui.block_press(win, ed, tb, "title")
+            z = ui.block_press(win, ed, tb, "act", "open-table")
             print "  " + G.last_action + ", the grid window open: " + string(qt_np_open(G.tablewin))
             if qt_np_open(G.tablewin) then
                 g = studio_shell_qt.part_grid()

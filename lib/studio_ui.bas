@@ -9293,6 +9293,12 @@ library studio_ui
         if ev.action = "title" then
             return { app: app, action: "block-open-table", detail: ev.id }
         end if
+        ' A header button: Open Table on a table block.
+        if ev.action = "act" then
+            if default(ev["target"], "") = "open-table" then
+                return { app: app, action: "block-open-table", detail: ev.id }
+            end if
+        end if
         if ev.action = "resize" then
             return { app: app, action: "block-resized", detail: ev.id }
         end if
@@ -9709,10 +9715,12 @@ library studio_ui
                             origin[tid] = { name: tv.name, result_id: r.result_id, sid: e.sid }
                             app["inline_tables"] = origin
                             item = { id: tid, line: e.line, kind: "table", tone: "output",
-                                     ' The bar is the Open Table action (its `title`
-                                     ' press), and SAYS so: a block can hold no
-                                     ' button (asked of gBASIC, docs/gbasic_asks.md).
-                                     title: "Table -- " + studio_table.caption(tv.name, src) + studio_results._standing_note(e.standing) + " -- Open Table",
+                                     ' Open Table is a BUTTON on the header (gBASIC
+                                     ' 9ca13063, Studio's ask); the title bar still
+                                     ' opens it too, as it did when it was the only
+                                     ' place to press.
+                                     title: "Table -- " + studio_table.caption(tv.name, src) + studio_results._standing_note(e.standing),
+                                     actions: [ { id: "open-table", label: "Open Table" } ],
                                      content: studio_ui.table_block_content(src, contains(default(plan["tall"], []), tid)),
                                      resizable: true,
                                      collapsed: contains(plan.folded, tid) }

@@ -1052,8 +1052,9 @@ share, and loads nothing.
 ### Open Table, and no Tables pane (2026-12-06)
 
 - **The Tables dock is GONE.** A table a section made is shown under it
-  (the inline block); its title bar is the Open Table action and says so
-  ("... -- Open Table": a block can hold no button, asked of gBASIC). It
+  (the inline block), with an **Open Table** button on its header (gBASIC
+  9ca13063, `actions:`; 2026-12-08) -- until then the title bar was the
+  action and said "... -- Open Table". The title still opens it. It
   opens the grid window on THAT block's result (`open_block_table`: block
   id -> result id), never the caret's -- `qtview_opentable` presses each
   table's bar with the caret in the OTHER table's section, red when the

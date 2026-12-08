@@ -3,7 +3,7 @@ table block: []
 -> Run
    exec: run: finished [sec-1] — exit 0
 == the table under the section ==
-  res-sec-1-rows  [Table -- rows: 50 of 1200 rows (sampled — the run that made them has ended) -- Open Table]
+  res-sec-1-rows  [Table -- rows: 50 of 1200 rows (sampled — the run that made them has ended)]
 == Open Table WITHOUT fetching shows the capture sample, and says so ==
 caption: rows: 50 of 1200 rows (sampled — the run that made them has ended)
 source: preview

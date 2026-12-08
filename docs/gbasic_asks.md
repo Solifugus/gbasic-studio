@@ -93,18 +93,6 @@ The ASKING table block is built and NOT used, for the reason below.
   the only place a value is shown. Once hover works, Matthew will judge how
   much the pane is still needed (docs/ROADMAP.md, "The right pane").
 
-## Queued -- an action on a block's header (2026-12-06)
-
-- **A `ui.blocks` block can carry no button.** Its pressable surfaces are
-  the body, the collapse control, the title bar, a table's corner, the grip
-  and a markdown link. Matthew wants a visible **Open Table** on a table
-  under its section. A header action -- say `actions: [{ id, label }]` on an
-  item, drawn as a small button at the right of its header, raising the
-  `block` event with `action: "act"` and `target` the action's id, pressable
-  with `ui.block_press` -- would give it one. *Meanwhile:* the whole title
-  bar is the action, and its text ends "-- Open Table" so it says so
-  (`studio_ui.inline_items`; `qtview_opentable` presses it).
-
 ## Queued -- the provider's reason in an llm failure (2026-12-07)
 
 - **`llm` raises "request failed (HTTP 400)" and drops the body**, which
@@ -181,6 +169,13 @@ Not asks -- Studio's own follow-ups.
   docs/ai/ERRORS.md §3). Nothing in Studio needs one today.
 
 ## Done -- removed from the asks
+
+### Adopted 2026-12-08 (installed 0.12.0+638f4fcc), asked 2026-12-06 -- an action on a block's header
+
+gBASIC 9ca13063: `actions: [{ id, label }]` on a `ui.blocks` item. A table
+under its section carries an **Open Table** button; its title no longer
+ends "-- Open Table" (the title bar still opens it). `qtview_opentable`
+presses the button; `qtview_inline` still presses the title.
 
 ### Adopted 2026-12-08 (installed 0.12.0+638f4fcc), asked 2026-12-01 -- a window shortcut over an editor's own key
 
