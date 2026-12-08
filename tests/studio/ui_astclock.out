@@ -1,0 +1,10 @@
+nothing out: []
+at +0 s: working for 0:00
+at +1.4 s: working for 0:01
+at +4.9 s: working for 0:04
+at +5 s: working for 0:05 -- nothing new for 0:05
+at +59 s: working for 0:59 -- nothing new for 0:59
+at +3600 s: working for 1:00:00 -- nothing new for 1:00:00
+output at +58 s, asked at +61 s: working for 1:01
+asked at +70 s: working for 1:10 -- nothing new for 0:12
+a request with no times yet: working for 0:00

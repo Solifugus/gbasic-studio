@@ -2536,6 +2536,11 @@ function qt_assistant_tick()
     if t.streamed and ui.is_open(G.win) then
         G.app = studio_view_qt.render_assistant(G.win, G.app)
     end if
+    ' THE CLOCK MOVES WHILE NOTHING ELSE DOES, which is how a long think is
+    ' told from a reply that ended.
+    if ui.is_open(G.win) then
+        z = studio_view_qt.render_assistant_clock(G.win, G.app)
+    end if
     return nothing
 end function
 
@@ -4887,6 +4892,7 @@ program main(args)
         sent = G.last_detail
         print "  " + G.last_action + ", the composer is now [" + ui.read(win, "asst_input", "text") + "]"
         print "  " + ui.read(win, "asst_state", "text")
+        print "  working: the busy bar shown " + string(ui.read(win, "asst_busy", "visible")) + ", the clock [" + replace(replace(ui.read(win, "asst_clock", "text"), "0:00", "m:ss"), "0:01", "m:ss") + "]"
         print "-- New Workspace while it waits; its own composer --"
         answering = timer.every(0.05)
         watch(timer.ticks)

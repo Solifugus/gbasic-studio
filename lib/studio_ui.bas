@@ -1200,10 +1200,43 @@ library studio_ui
                 end if
             end if
         end for
-        return { app: app, now: now, transcript: studio_assistant.transcript(c.conv, w),
+        return { app: app, now: now, requests: w, transcript: studio_assistant.transcript(c.conv, w),
                  tray: studio_assistant.tray_text(app, ws.id), waiting: count(w),
                  attached: count(studio_assistant.tray(app, ws.id)),
                  agent: studio_ui.assistant_agent_line(app, c.conv) }
+    end function
+
+    ' IS IT STILL WORKING? (Matthew, 2026-12-08: "It's hard to know ... except
+    ' when I see next text appear.") The clock beside the busy bar: how long
+    ' this workspace's request has been out, and -- after five quiet seconds
+    ' -- how long since it last said anything, so a long think and a stall
+    ' read differently. `t` is the monotonic time now; "" with nothing out.
+    function assistant_clock(requests, t)
+        if count(requests) = 0 then
+            return ""
+        end if
+        r = requests[0]
+        began = default(r["began"], t)
+        heard = default(r["heard"], began)
+        line = "working for " + studio_ui.clock_text(t - began)
+        quiet = floor(t - heard)
+        if quiet >= 5 then
+            line = line + " -- nothing new for " + studio_ui.clock_text(quiet)
+        end if
+        return line
+    end function
+
+    ' Seconds as m:ss, or h:mm:ss past the hour.
+    function clock_text(secs)
+        n = floor(max([secs, 0]))
+        h = floor(n / 3600)
+        m = floor((n - h * 3600) / 60)
+        sx = n - h * 3600 - m * 60
+        ss = right("0" + string(sx), 2)
+        if h > 0 then
+            return string(h) + ":" + right("0" + string(m), 2) + ":" + ss
+        end if
+        return string(m) + ":" + ss
     end function
 
     ' Who is answering, and where: for Claude Code the workspace it is bound
@@ -1229,6 +1262,9 @@ library studio_ui
         tools = "Studio's tools: off (Settings > Let AI Sessions Connect)"
         if studio_ui.ai_connect(app) then
             tools = "Studio's tools: on, read-only"
+            if studio_ui.ai_change(app) then
+                tools = "Studio's tools: on -- they read, and may add a project or folder to this workspace"
+            end if
         end if
         name = studio_assistant.backend_label(b)
         perms = "Its own file and shell permissions are " + name + "'s"

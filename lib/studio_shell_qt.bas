@@ -1515,6 +1515,13 @@ function _assistant_page()
         box("column", { margin: u, spacing: u }, [
             part("text", "asst_agent", { label: "", wrap: true }),
             part("markdown", "asst_log", {}),
+            ' WORKING: a busy bar that moves by itself, the state line, and
+            ' the clock (`studio_ui.assistant_clock`) -- shown only while
+            ' this workspace has a request out.
+            box("row", { margin: 0, spacing: u }, [
+                part("progress", "asst_busy", { max_width: 120 }),
+                part("text", "asst_clock", { label: "", wrap: false }),
+                bare("stretch") ]),
             part("text", "asst_state", { label: "" }),
             part("text", "asst_tray_head", { label: "", bold: true }),
             part("memo", "asst_tray", { read_only: true, max_height: 160 }),

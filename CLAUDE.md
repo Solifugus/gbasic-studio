@@ -731,6 +731,19 @@ stream-json --verbose --permission-prompts none` with the message on stdin
   follow-up resumed the same session (9d81b97d…) and said what was asked
   before, still bound to A in alpha.
 
+### Is it still working? (2026-12-08)
+
+Matthew: "It's hard to know ... if the assistant is still working except
+when I see next text appear." While a workspace has a request out, its tab
+shows a BUSY BAR (gBASIC's `progress` with no maximum, which Qt animates by
+itself) and a clock, `studio_ui.assistant_clock`: "working for 1:23", and
+after five quiet seconds "-- nothing new for 0:12", so a long think reads
+differently from a stall. A request records `began` and `heard` (its last
+output) on `monotonic()`; the poller rewrites only the clock's label, once
+its text changes. `ui_astclock` holds the line's thresholds headlessly;
+`qtview_assistant` asserts the bar is shown while a reply is held. Whether
+the bar visibly MOVES is Qt's, and was seen only in a still capture.
+
 ### "Where was I?" closed Studio (2026-12-07)
 
 It asked the API provider WHATEVER backend was chosen; with Matthew's

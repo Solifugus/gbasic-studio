@@ -4025,6 +4025,19 @@ program main(args)
     print "  " + studio_ui.git_label(app)
   end if
 
+  ' ---- astclock: the Assistant's "still working" clock ----------------------
+  if mode = "astclock" then
+    print "nothing out: [" + studio_ui.assistant_clock([], 50) + "]"
+    rq = [{ began: 100, heard: 100 }]
+    for each t in [100, 101.4, 104.9, 105, 159, 3700]
+      print "at +" + string(t - 100) + " s: " + studio_ui.assistant_clock(rq, t)
+    end for
+    rq = [{ began: 100, heard: 158 }]
+    print "output at +58 s, asked at +61 s: " + studio_ui.assistant_clock(rq, 161)
+    print "asked at +70 s: " + studio_ui.assistant_clock(rq, 170)
+    print "a request with no times yet: " + studio_ui.assistant_clock([{}], 10)
+  end if
+
   ' ---- newprojws: where New Project puts a project, on disk and in Studio ----
   ' (Matthew, 2026-12-07): ~/projects unless the setting says otherwise, its
   ' own workspace by default, this one when asked or when this one is empty.

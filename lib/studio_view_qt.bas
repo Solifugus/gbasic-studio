@@ -38,6 +38,7 @@ load studio_docs
 load studio_style
 load studio_shell_qt
 load studio_teaching
+load studio_assistant
 
 library studio_view_qt
 
@@ -156,6 +157,8 @@ function render_assistant(win, app)
         state = v.now + "   (you can go on working, and switch workspaces)"
     end if
     z = ui.set(win, "asst_state", "text", state)
+    z = ui.set(win, "asst_busy", "visible", v.waiting > 0)
+    z = render_assistant_clock(win, app)
     z = ui.set(win, "asst_stop", "visible", v.waiting > 0)
     head = "Nothing attached. Attach to Assistant (Assistant menu, or a file's menu in the browser) adds a file or a section's result here."
     if v.attached > 0 then
@@ -168,6 +171,21 @@ function render_assistant(win, app)
     z = ui.set(win, "asst_tray", "visible", v.attached > 0)
     z = ui.set(win, "asst_clear", "visible", v.attached > 0)
     return app
+end function
+
+' The clock beside the busy bar, written only when its text changes --
+' the poller asks every tick while a request is out, and the text moves
+' once a second.
+function render_assistant_clock(win, app)
+    ws = app.model.workspace
+    if ws = nothing or not studio_ui.assistant_open(app) then
+        return nothing
+    end if
+    t = studio_ui.assistant_clock(studio_assistant.pending(app, ws.id), monotonic())
+    if ui.read(win, "asst_clock", "text") != t then
+        z = ui.set(win, "asst_clock", "text", t)
+    end if
+    return nothing
 end function
 
 ' WHETHER THE TRANSCRIPT FOLLOWS ITS END, kept as a decision rather than

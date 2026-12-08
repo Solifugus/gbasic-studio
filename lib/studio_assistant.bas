@@ -322,8 +322,9 @@ library studio_assistant
         on error stop
         app = studio_assistant._store(app, conv)
         s = studio_assistant.state(app)
+        t0 = monotonic()
         s.requests = append(s.requests, { id: rid, ws_id: ws_id, cwd: cwd, handle: h,
-                                          out: "", err: "", file: rpath })
+                                          out: "", err: "", file: rpath, began: t0, heard: t0 })
         app = studio_assistant._put(app, s)
         return { app: app, action: "assistant-sent", detail: rid }
     end function
@@ -556,7 +557,8 @@ library studio_assistant
                                           kind: b, buf: "", live: "", tools: [], result: nothing,
                                           init: false, fresh: not resume, session: cli.session,
                                           tools_ok: tools_ok, studio_tools: "", last_text: "",
-                                          steps: {}, log: [], now: "starting", mode: "" })
+                                          steps: {}, log: [], now: "starting", mode: "",
+                                          began: monotonic(), heard: monotonic() })
         app = studio_assistant._put(app, s)
         return { app: app, action: "assistant-sent", detail: rid }
     end function
@@ -995,6 +997,10 @@ library studio_assistant
             c = process.read(r.handle)
             r.out = r.out + c.stdout
             r.err = r.err + c.stderr
+            ' When it last SAID anything: the clock line's "nothing new for".
+            if c.stdout != "" or c.stderr != "" then
+                r.heard = monotonic()
+            end if
             if contains(studio_assistant.cli_backends(), default(r["kind"], "")) then
                 ab = studio_assistant._claude_absorb(r, c.stdout)
                 r = ab.r
