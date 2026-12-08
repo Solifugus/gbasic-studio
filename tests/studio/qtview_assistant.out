@@ -17,7 +17,7 @@
     |You were in main.bas; nothing has run yet.
 -- Where was I?, against a provider that refuses the request (HTTP 400): Studio stays open --
   the window is still open: true
-    |**Studio** -- no reply: the API provider did not answer: llm: request failed (HTTP 400) after 0 retries: Your credit balance is too low. The provider refused the request -- usually the API key Studio found (its secret store, or ANTHROPIC_API_KEY / OPENAI_API_KEY in the environment) has no credit or is not valid. Assistant > Answer with Claude Code or Codex uses your own sign-in instead.
+    |**Studio** -- no reply: the API provider did not answer: llm: request failed (HTTP 400) after 0 retries: Your credit balance is too low. The key it refused came from Studio's secret store or ANTHROPIC_API_KEY / OPENAI_API_KEY in the environment. Assistant > Answer with Claude Code or Codex uses your own sign-in instead.
 -- Where was I?, with Claude Code chosen: a message to the CLI, not the provider --
   assistant-sent; waiting: 1
     |**You** -- in [qtview_assistant_proj](<<proj>>)

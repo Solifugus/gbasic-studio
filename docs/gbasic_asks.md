@@ -63,15 +63,6 @@ and a table block's column `align:`, row labels (`row_names`, `row_align`),
 the corner, the title-bar press and `resizable` (the table-block commit).
 The ASKING table block is built and NOT used, for the reason below.
 
-## Queued -- the provider's reason in an llm failure (2026-12-07)
-
-- **`llm` raises "request failed (HTTP 400)" and drops the body**, which
-  held the provider's own reason ("Your credit balance is too low"). Asked:
-  the status and the provider's message in the error (`error.details`).
-  *Meanwhile:* Studio catches the raise in "Where was I?" and names the
-  likeliest cause of a 400/401 itself (`studio_ui.provider_failure`).
-  DOGFOOD 2026-12-07.
-
 ## Queued -- a markdown part that keeps its view when written (2026-12-07)
 
 - **`ui.write` to a `markdown` part puts the view back at the top**, and a
@@ -155,6 +146,12 @@ Not asks -- Studio's own follow-ups.
   docs/ai/ERRORS.md §3). Nothing in Studio needs one today.
 
 ## Done -- removed from the asks
+
+### Adopted 2026-12-08 (installed 0.12.0+638f4fcc), asked 2026-12-07 -- the provider's reason in an llm failure
+
+gBASIC fc379afd: the raise carries what the provider said ("Your credit
+balance is too low"). `studio_ui.provider_failure` no longer guesses a
+cause; it says where the key came from and the way around it.
 
 ### Adopted 2026-12-08 (installed 0.12.0+638f4fcc), asked 2026-11-26 -- the block id in an asking table block's `ask`
 

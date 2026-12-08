@@ -1490,12 +1490,14 @@ library studio_ui
         return m
     end function
 
-    ' What a failed provider request says to the person: the failure, and the
-    ' most likely reason for the commonest one.
+    ' What a failed provider request says to the person. The provider's own
+    ' reason is in `why` since gBASIC fc379afd (llm says what the provider
+    ' said); Studio adds only what it knows -- where the key came from, and
+    ' the way around it -- and no longer guesses.
     function provider_failure(why)
         t = "the API provider did not answer: " + why
         if find(why, "HTTP 400") != nothing or find(why, "HTTP 401") != nothing then
-            t = t + ". The provider refused the request -- usually the API key Studio found (its secret store, or ANTHROPIC_API_KEY / OPENAI_API_KEY in the environment) has no credit or is not valid. Assistant > Answer with Claude Code or Codex uses your own sign-in instead."
+            t = t + ". The key it refused came from Studio's secret store or ANTHROPIC_API_KEY / OPENAI_API_KEY in the environment. Assistant > Answer with Claude Code or Codex uses your own sign-in instead."
         end if
         return t
     end function
