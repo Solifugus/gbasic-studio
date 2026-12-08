@@ -925,16 +925,22 @@ link does not navigate). A step is a list item with the tool and its input
 as code (`- \`Bash\` \`ls -la\` -- ran`; `_code` takes a span's backticks),
 and steps taken in a row are ONE list (`_steps_md`), in the live view too.
 
-- **The reader's place is kept**, which the memo never did: a write puts
-  the view at the top, and a reply streams many writes a second. Qt lays a
-  long document out a piece at a time, ESTIMATING the rest, so the scroll
-  range moves by itself after a write and clamps the view (measured: 332
-  of 391 on the tick after one), and "scroll to the end" right after a
-  write stops short. So following is a DECISION on the app (`asst_follow`,
-  with `asst_pos`/`asst_max`), re-applied on every poller tick by
-  `studio_view_qt.follow_assistant`; a view that moved while the range
-  stayed put was moved by the person, and following is then whether they
-  left it at the end. Another workspace's conversation opens at its end.
+- **The reader's place is kept** (gBASIC ba005bc0, adopted 2026-12-08).
+  A write puts the view at the top, and Qt lays a long document out a
+  piece at a time, ESTIMATING the rest, so the range moves by itself after
+  a write (measured: 332 of 391 on the tick after one). So the transcript
+  is APPENDED when it only grew (nearly always: a reply streaming, a
+  message filed), and gBASIC keeps the view -- one at the end FOLLOWS it
+  through Qt's later layout, one moved up stays. When text above the end
+  changed (a step's status, another workspace's conversation) it is
+  written whole: when the view was at the end, EMPTIED AND APPENDED, else
+  written and put back where it was. A write followed by a scroll to the
+  end does NOT follow: a write ends following, and the scroll lands on
+  the range estimated so far (349 of a final 1706, measured) -- the
+  failure that kept the first attempt out. Studio's own follow decision
+  (`follow_assistant`, `asst_follow`/`asst_pos`/`asst_max`, re-applied
+  every poller tick) is gone. Another workspace's conversation opens at
+  its end.
 - `qtview_assistant` asserts it rendered (`shown_text` has no `**`), a
   long conversation at its end, a view scrolled to the top staying there
   when a message arrives, and one at the end following it. Reading the

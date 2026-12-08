@@ -51,34 +51,6 @@ and a table block's column `align:`, row labels (`row_names`, `row_align`),
 the corner, the title-bar press and `resizable` (the table-block commit).
 The ASKING table block is built and NOT used, for the reason below.
 
-## Queued -- a markdown part that keeps its view when written (2026-12-07)
-
-- **`ui.write` to a `markdown` part puts the view back at the top**, and a
-  long document's scroll range moves by itself for a while after the write
-  (Qt lays it out a piece at a time, estimating the rest), so "scroll to
-  the end" straight after a write stops short. `ui.append` keeps the view,
-  for a `memo` or `source` only. Asked: a write that keeps the view as
-  `append` does (one at the end follows the end), or `append` for a
-  markdown part. *Meanwhile:* Studio's Assistant transcript keeps a
-  follow-the-end decision itself and re-applies it on every poller tick
-  (`studio_view_qt.follow_assistant`). DOGFOOD 2026-12-07.
-- **Landed as gBASIC 2eccd6c0, tried 2026-12-08 and NOT adopted.** In a
-  standalone window it holds: an append from the top follows to the end at
-  once (max 1129 read at once and 0.3 s later). In Studio's window it does
-  not: with the follow decision replaced by "append when the text only
-  grew, write otherwise, then put the view at the end if it was there",
-  `qtview_assistant` read a view put at the end at 73 as 193 of a larger
-  range on the next change, and its "a long conversation, the reader at
-  the end" went false (349 of 1706). The range still grows after an append
-  there; what differs from the standalone case (a tab not in front, the
-  window's width, the earlier writes) was not narrowed down. Studio keeps
-  `follow_assistant`. Passed to the gBASIC session, which reads it as the
-  range set once at the append while the viewport is not yet its final
-  size (a tab not shown, a width still changing), and plans "following
-  the end" as a state the part keeps until someone scrolls away (markdown,
-  memo and source). Adopt when that lands; `qtview_assistant`'s transcript
-  section is the check.
-
 ## Proposed 2026-12-01 -- fixed-width records (Matthew: "build it in Studio and send gbasic the proposal")
 
 - **Ruled (as reported by gbasic-71, 2026-12-01): option (b)**, a stdlib
@@ -157,6 +129,15 @@ Not asks -- Studio's own follow-ups.
   docs/ai/ERRORS.md §3). Nothing in Studio needs one today.
 
 ## Done -- removed from the asks
+
+### Adopted 2026-12-08 (installed 0.12.0+fcaadb00), asked 2026-12-07 -- a view that follows the end
+
+`ui.append` on a `markdown` part (2eccd6c0) and a view an append left at
+the end FOLLOWING it through later layout (ba005bc0). The Assistant's
+transcript appends what grew; a rewrite at the end is an empty write and
+an append, because a write ends following and a scroll after it lands on
+Qt's estimate (2eccd6c0 alone: 349 of 1706, why it was not adopted then).
+`follow_assistant` is gone. `qtview_assistant`'s transcript lines, 5 of 5.
 
 ### Adopted 2026-12-08 -- a header-less markdown block for prose
 

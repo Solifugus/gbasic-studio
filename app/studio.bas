@@ -3011,11 +3011,12 @@ function qt_scripted_reply(m, req)
 end function
 
 ' A provider that refuses every request, as one does whose key cannot pay.
-' The poller's part, ten times over: Qt lays a long transcript out a piece
-' at a time, and the view follows on the ticks after a write.
+' Ten looks at the transcript over a fifth of a second: Qt lays a long one
+' out a piece at a time, and gBASIC keeps a following view at its end as
+' it does (ba005bc0), as the running window would between ticks.
 function qt_log_settle(win)
     for i = 1 to 10
-        G.app = studio_view_qt.follow_assistant(win, G.app)
+        pos = ui.scrolled(win, "asst_log")
         sleep(0.02)
     end for
     return nothing
@@ -7837,9 +7838,6 @@ program main(args)
                 ' THE ASSISTANT'S REPLIES, filed where they were asked for.
                 z = qt_assistant_tick()
                 z = qt_ai_ask_tick()
-                if studio_ui.assistant_open(G.app) then
-                    G.app = studio_view_qt.follow_assistant(G.win, G.app)
-                end if
                 if G.control != "" then
                     z = qt_control_tick()
                 end if

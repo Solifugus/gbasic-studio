@@ -128,10 +128,15 @@ end function
 ' the next message, and whether a reply is coming. Written only where it
 ' differs. The composer is the person's and is never written here.
 '
-' The transcript is MARKDOWN, shown rendered (a `markdown` part), and a
-' write puts its view back at the top (measured) -- many times a second
-' while a reply streams. So the reader's place is kept: see
-' `follow_assistant`. Another workspace's conversation opens at its end.
+' The transcript is MARKDOWN, shown rendered (a `markdown` part). What
+' arrives is nearly always MORE at the end -- a reply streaming, a message
+' filed -- and that is APPENDED: gBASIC keeps the view (ba005bc0), a view
+' at the end following it through Qt's own later layout, one a person moved
+' up staying there. Only when the text changed above its end (a step's
+' "running" becoming "ran", another workspace's conversation) is it written
+' whole: emptied and appended when the view was at the end, so it follows
+' again, else written and put back where it was. Another workspace's
+' conversation opens at its end.
 function render_assistant(win, app)
     if not studio_ui.assistant_open(app) then
         return app
@@ -139,18 +144,30 @@ function render_assistant(win, app)
     v = studio_ui.assistant_view(app)
     app = v.app
     z = ui.set(win, "asst_agent", "text", v.agent)
-    if ui.read(win, "asst_log", "text") != v.transcript then
-        app = follow_assistant(win, app)
-        pos = ui.scrolled(win, "asst_log")
+    shown = ui.read(win, "asst_log", "text")
+    if shown != v.transcript then
         ws_id = app.model.workspace.id
-        if default(app["asst_shown"], "") != ws_id then
-            app["asst_follow"] = true
-            app["asst_shown"] = ws_id
+        same = default(app["asst_shown"], "") = ws_id
+        app["asst_shown"] = ws_id
+        if same and starts_with(v.transcript, shown) then
+            z = ui.append(win, "asst_log", mid(v.transcript, len(shown), len(v.transcript) - len(shown)))
+        else
+            pos = ui.scrolled(win, "asst_log")
+            z = ui.scroll_to(win, "asst_log", 1000000000)
+            ended = ui.scrolled(win, "asst_log") - pos <= 8
+            if ended or not same then
+                ' Emptied and APPENDED, not written and scrolled: a write
+                ' ends following, and a scroll to the end right after it
+                ' lands on the range Qt has estimated so far (349 of a
+                ' final 1706, measured) and stays there as it grows. An
+                ' empty view is at its end, so the append follows.
+                z = ui.write(win, "asst_log", "")
+                z = ui.append(win, "asst_log", v.transcript)
+            else
+                z = ui.write(win, "asst_log", v.transcript)
+                z = ui.scroll_to(win, "asst_log", pos)
+            end if
         end if
-        z = ui.write(win, "asst_log", v.transcript)
-        z = ui.scroll_to(win, "asst_log", pos)
-        app["asst_pos"] = ui.scrolled(win, "asst_log")
-        app = follow_assistant(win, app)
     end if
     state = ""
     if v.waiting > 0 then
@@ -225,40 +242,6 @@ function render_assistant_clock(win, app)
         z = ui.set(win, "asst_clock", "text", t)
     end if
     return nothing
-end function
-
-' WHETHER THE TRANSCRIPT FOLLOWS ITS END, kept as a decision rather than
-' read off the scroll bar. Qt lays a long document out a piece at a time
-' after a write, ESTIMATING the height of what it has not laid out yet, so
-' the scroll range moves by itself for a while and the view is clamped to
-' it (measured in the window tier: a view left at the end read 332 of 391
-' on the next tick). "Scroll to the end" straight after a write therefore
-' stops short, and a view that moved is not always a person scrolling.
-'
-' So `asst_follow` says whether to follow, and `asst_pos`/`asst_max` are
-' where this function last left the view and the range then. The view
-' moved while the range stayed put: that was the PERSON, and following is
-' whether they left it at the end. Called after every write and on every
-' poller tick, so a following view catches up as the layout settles.
-function follow_assistant(win, app)
-    far = 1000000000
-    pos = ui.scrolled(win, "asst_log")
-    if is_unknown(pos) then
-        return app
-    end if
-    z = ui.scroll_to(win, "asst_log", far)
-    max = ui.scrolled(win, "asst_log")
-    follow = default(app["asst_follow"], true)
-    if pos != default(app["asst_pos"], -1) and max = default(app["asst_max"], -1) then
-        follow = max - pos <= 8
-    end if
-    if not follow then
-        z = ui.scroll_to(win, "asst_log", pos)
-    end if
-    app["asst_follow"] = follow
-    app["asst_pos"] = ui.scrolled(win, "asst_log")
-    app["asst_max"] = max
-    return app
 end function
 
 function render(win, app, notice)
