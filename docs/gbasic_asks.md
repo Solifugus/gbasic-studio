@@ -73,14 +73,6 @@ The ASKING table block is built and NOT used, for the reason below.
   an export a window at a time. With the id, the editor's table can fetch as
   it scrolls, which is the last part of the user's table design.
 
-## Queued -- which tabbed dock is in front (2026-12-01)
-
-- **`ui.dock` cannot say which of two TABBED docks is in front**: it answers
-  `visible: true` for both (measured on the console and Search results).
-  Studio raises Search results after a Find All and the console on Run, and
-  no tier can assert either. A `current` (or a `visible` that is false for a
-  tab behind another) would let it.
-
 ## Queued -- the provider's reason in an llm failure (2026-12-07)
 
 - **`llm` raises "request failed (HTTP 400)" and drops the body**, which
@@ -111,7 +103,12 @@ The ASKING table block is built and NOT used, for the reason below.
   the end" went false (349 of 1706). The range still grows after an append
   there; what differs from the standalone case (a tab not in front, the
   window's width, the earlier writes) was not narrowed down. Studio keeps
-  `follow_assistant`. Passed to the gBASIC session.
+  `follow_assistant`. Passed to the gBASIC session, which reads it as the
+  range set once at the append while the viewport is not yet its final
+  size (a tab not shown, a width still changing), and plans "following
+  the end" as a state the part keeps until someone scrolls away (markdown,
+  memo and source). Adopt when that lands; `qtview_assistant`'s transcript
+  section is the check.
 
 ## Proposed 2026-12-01 -- fixed-width records (Matthew: "build it in Studio and send gbasic the proposal")
 
@@ -168,6 +165,12 @@ Not asks -- Studio's own follow-ups.
   docs/ai/ERRORS.md §3). Nothing in Studio needs one today.
 
 ## Done -- removed from the asks
+
+### Adopted 2026-12-08 (installed 0.12.0+638f4fcc), asked 2026-12-01 -- which tabbed dock is in front
+
+gBASIC 2b826a49: `ui.dock(...).front`. `qtview_find` asserts Find All puts
+Search results in front of the console and a run the console in front of
+it.
 
 ### Adopted 2026-12-08 (installed 0.12.0+638f4fcc), asked 2026-12-06 -- hovering in an editor
 

@@ -24,6 +24,8 @@ Do All in a folder: 5 in Search results -- Search "total" (5 hits in 2 files)
     calc.bas:3:11  total = total + n
     calc.bas:5:7  print total
     src/util.bas:1:10  function total_of(a)
+  in front: Search results true, the console false
+Run Section: ran; in front: the console true, Search results false
 Do Count in a folder: count: 5 matches, the pane kept: true
 Do Mark in a folder: Mark marks the current file -- choose Current file in Apply to
 a row clicked: util.bas is active, selected [total] at line 1

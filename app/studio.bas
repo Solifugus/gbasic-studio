@@ -6115,9 +6115,11 @@ program main(args)
         z = qt_redraw()
         doc = studio_docs.active_doc(G.app.dm)
         ed = studio_shell_qt.part_editor(doc.id)
-        ' WHICH of two tabbed docks is in front cannot be read back: `ui.dock`
-        ' answers `visible: true` for both (measured). So the raises that bring
-        ' the pane and the console forward are made and not asserted here.
+        ' WHICH of two tabbed docks is in front is `ui.dock(...).front`
+        ' (gBASIC 2b826a49; `visible` is true for both). The raises are
+        ' asserted below: Find All brings Search results forward, a run the
+        ' console.
+        z = qt_console_forward()
         print "Search results share the console's dock area: " + ui.dock(win, studio_shell_qt.part_find_dock()).area + ", tabbed with " + ui.dock(win, studio_shell_qt.part_find_dock()).tabbed_with
         z = ui.set(win, ed, "selection", { line: 1, column: 1, line2: 1, column2: 6 })
         took = ui.key(win, ed, "Ctrl+F")
@@ -6189,6 +6191,10 @@ program main(args)
             print "    " + ui.cell(win, studio_shell_qt.part_finds(), i, "label")
             i = i + 1
         end while
+        print "  in front: Search results " + string(ui.dock(win, studio_shell_qt.part_find_dock()).front) + ", the console " + string(ui.dock(win, studio_shell_qt.part_console_dock()).front)
+        z = ui.invoke(win, "run_btn", "press")
+        went = qt_tables_wait()
+        print "Run Section: " + went + "; in front: the console " + string(ui.dock(win, studio_shell_qt.part_console_dock()).front) + ", Search results " + string(ui.dock(win, studio_shell_qt.part_find_dock()).front)
         z = ui.write(G.findwin, "op", studio_find.op_label("count"))
         z = ui.invoke(G.findwin, "fw_down", "press")
         print "Do Count in a folder: " + ui.read(G.findwin, "fw_note", "text") + ", the pane kept: " + string(count(studio_shell_qt.find_subject(G.app)) = n)
