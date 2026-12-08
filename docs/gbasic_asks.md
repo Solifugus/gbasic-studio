@@ -120,6 +120,30 @@ Matthew installed it on 2026-12-08 as near 1.0. Adopted that day:
   Windows entry (`C:\...`) comes apart at its drive letter. *Meanwhile:* the
   Windows launcher passes only the relative `lib`.
 
+- **An application text size (2026-12-08, Matthew: "the other fonts in the
+  application seem a bit small").** Studio wants Settings > Bigger window
+  text: everything but the code larger, as a multiple of the desktop's size.
+  Measured in a small Qt 6 program (a main window, menu bar, menu, submenu,
+  a popup menu, a label, and a part with its own font like an editor):
+  - a WINDOW's `font_size` (`setFont`) reaches its parts only with NO
+    application stylesheet; under one -- which every gBASIC theme is -- it
+    stops at the window, and Studio's tier read 100% on the status line,
+    tree and labels after "130%". Menus never follow it (popups are windows).
+  - `QApplication::setFont` alone, under a sheet: windows and menus follow,
+    the parts inside a window do not.
+  - `QApplication::setFont` and then the sheet SET AGAIN: everything follows
+    (bar, menus, submenus, popups, labels: 9 -> 14), and a part with a font
+    of its own (an editor) keeps it (11).
+  *Asked:* a `font_size` in the theme record (points; absent = the
+  platform's), applied that way and read back with `ui.theme()`; or a
+  `ui.font_size(n)` that does the same. *Meanwhile:* nothing -- the Studio
+  half is on the local branch `window-text-size` (model, menu items, the
+  renderer, a tier), parked rather than shipped as a control that does
+  nothing.
+- **A markdown block is drawn taller than its text (2026-12-08).** Seen in
+  Studio's prose: a header-less paragraph block leaves space below its last
+  line. To measure and send with the menu ask.
+
 ## Built upstream, not yet used by Studio
 
 Not asks -- Studio's own follow-ups.
