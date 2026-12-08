@@ -736,6 +736,19 @@ stream-json --verbose --permission-prompts none` with the message on stdin
   Headless (no key), the setting still decides (`studio_ui.assistant_tools`).
   `qtview_bridge`: a keyed client survives the setting going off, an
   unkeyed and a wrongly keyed one are refused while it is off.
+- **Claude Code's own commands** (2026-12-08, measured live first):
+  a message that STARTS with `/name` (`studio_assistant.slash_command`; a
+  path like `/home/me/x.bas, ...` is not one) is sent exactly as typed --
+  no context, no attachments, the tray kept for the next message -- since
+  `claude -p` runs a command only when the prompt starts with it.
+  `/context` and `/usage` answer in `result` (their assistant message is
+  marked `local_command_run` and skipped); `/compact` emits a
+  `compact_boundary` (`pre_tokens`/`post_tokens`), an empty result, and
+  REPLAYS the previous command's message, which the skip keeps out;
+  `/clear` emits `conversation_reset` and a result under a NEW session id,
+  which the reply's `session_id` already carries into `conv.sessions`.
+  Codex refuses by name (`assistant-codex-command`): `codex exec` has no
+  commands. The stand-in reproduces the measured shapes; `ui_astcli`.
 - **The CLI's own permissions are left alone**: no `--permission-mode`; with
   nobody at a prompt, `--permission-prompts none` denies what would have
   asked, and `permission_denials` is shown under the reply.

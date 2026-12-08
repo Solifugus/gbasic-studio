@@ -5010,6 +5010,9 @@ library studio_ui
         if action = "ai-folder-added" then
             return "an AI session added " + detail
         end if
+        if action = "assistant-codex-command" then
+            return "Codex takes slash commands only in its own terminal, so " + detail + " was not sent (Claude Code takes them here)"
+        end if
         if action = "ai-asks" then
             return "an AI session in " + detail + " asks to change its workspace -- answer in the window it opened"
         end if

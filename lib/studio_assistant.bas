@@ -486,10 +486,30 @@ library studio_assistant
     ' session WITH THAT BACKEND, resumed from the folder it started in, or a
     ' new one in `cwd`. Everything after the launch -- streaming, filing the
     ' reply where it was asked -- is the same for both.
+    ' A message that IS one of the CLI's own commands -- `/compact`,
+    ' `/context`, `/usage`, `/clear`, `/model sonnet`, a custom command --
+    ' answers its name, else "". Only a name followed by a space or the end:
+    ' `/home/me/x.bas, what is this?` is a path, not a command.
+    function slash_command(text)
+        m = match(trim(text), "^/([A-Za-z][A-Za-z0-9_:-]*)(\\s|$)")
+        if not is_record(m) then
+            return ""
+        end if
+        return m.groups[0]
+    end function
+
     function _send_cli(app, conv, ws_id, text, cwd, context, tray, o)
         b = o.backend
         if count(studio_assistant.pending(app, ws_id)) > 0 then
             return { app: app, action: "assistant-busy", detail: "" }
+        end if
+        ' A SLASH COMMAND goes to Claude Code exactly as typed -- it is one
+        ' only when the prompt STARTS with it, so Studio's context and the
+        ' attachments are left off, and the tray waits for the next message
+        ' (Matthew, 2026-12-08). Codex's commands are its terminal's only.
+        command = studio_assistant.slash_command(text)
+        if command != "" and b = "codex" then
+            return { app: app, action: "assistant-codex-command", detail: "/" + command }
         end if
         cli = studio_assistant.session_of(conv, b)
         resume = cli.session != ""
@@ -504,10 +524,16 @@ library studio_assistant
         end if
         ws_name = default(o["ws_name"], ws_id)
         sent = studio_assistant.sent_text(context, tray, text)
+        if command != "" then
+            sent = trim(text)
+            tray = []
+        end if
         msg = { role: "user", text: text, attachments: tray, cwd: cwd, backend: b, sent: sent }
         conv = studio_assistant._append(conv, msg)
         rid = ws_id + "-" + conv.messages[count(conv.messages) - 1].id
-        app = studio_assistant.clear_tray(app, ws_id)
+        if command = "" then
+            app = studio_assistant.clear_tray(app, ws_id)
+        end if
         tools_ok = default(o["tools_ok"], false)
         if b = "codex" then
             cmd = studio_assistant.codex_command()
@@ -863,7 +889,12 @@ library studio_assistant
                             end if
                         end for
                     end if
-                    if t = "assistant" then
+                    ' What a command printed comes back as an assistant message
+                    ' marked `local_command_run` -- and a /compact REPLAYS the
+                    ' last one, measured: the /usage report before it. The
+                    ' result carries the command's own output, so these are
+                    ' skipped.
+                    if t = "assistant" and not has(v, "local_command_run") then
                         for each c in default(default(v["message"], {})["content"], [])
                             if default(c["type"], "") = "text" then
                                 r = studio_assistant._add_text(r, c.text)
@@ -895,6 +926,15 @@ library studio_assistant
                                 end if
                             end if
                         end for
+                    end if
+                    ' /compact says what it did here, and its result is "".
+                    if t = "system" and default(v["subtype"], "") = "compact_boundary" then
+                        cm = default(v["compact_metadata"], {})
+                        r["compacted"] = { before: default(cm["pre_tokens"], 0), after: default(cm["post_tokens"], 0) }
+                    end if
+                    ' /clear: a new conversation, whose id the result carries.
+                    if t = "conversation_reset" then
+                        r["cleared"] = true
                     end if
                     if t = "result" then
                         r.result = v
@@ -1010,6 +1050,12 @@ library studio_assistant
             return msg
         end if
         msg.text = default(r.result["result"], "")
+        if msg.text = "" and has(r, "compacted") then
+            msg.text = "*Compacted: " + string(r.compacted.before) + " tokens of conversation summarised to " + string(r.compacted.after) + ".*"
+        end if
+        if msg.text = "" and has(r, "cleared") then
+            msg.text = "*Cleared: Claude Code starts a new conversation from here. The earlier one is kept by Claude Code, and above in this tab.*"
+        end if
         if default(r.result["is_error"], false) then
             msg.role = "error"
         end if

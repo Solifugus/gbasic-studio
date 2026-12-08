@@ -87,6 +87,46 @@ program main(args)
     servers = [{ name: "studio", status: "connected" }]
   end if
   emit({ type: "system", subtype: "init", session_id: session, cwd: where, mcp_servers: servers, permissionMode: "auto" })
+  ' CLAUDE CODE'S OWN COMMANDS, shaped as the real CLI's were measured
+  ' (2026-12-08): output in an assistant message marked local_command_run
+  ' and again as the result; /compact replays the last such message, then a
+  ' compact_boundary and an empty result; /clear a conversation_reset and a
+  ' NEW session id. They are held at the gate like any turn.
+  p = trim(prompt)
+  if mid(p, 0, 1) = "/" then
+    g0{file} = gate + "/release-" + session
+    deadline = monotonic() + 60
+    while not exists(g0) and monotonic() < deadline
+      sleep(0.05)
+    end while
+    if exists(g0) then
+      delete(g0)
+    end if
+    lines = count(split(trim(prompt), "\n"))
+    if p = "/context" then
+      rep = "## Context Usage\n\n**Tokens:** 1.2k / 1m -- the prompt was " + string(lines) + " line(s): " + p
+      emit({ type: "assistant", local_command_run: { command: "context", args: "" }, message: { content: [{ type: "text", text: "<local-command-stdout>" + rep + "</local-command-stdout>" }] }, session_id: session })
+      emit({ type: "result", subtype: "success", is_error: false, local_command: "context", session_id: session, result: rep })
+      return
+    end if
+    if p = "/compact" then
+      emit({ type: "assistant", local_command_run: { command: "context", args: "" }, message: { content: [{ type: "text", text: "<local-command-stdout>a REPLAYED report</local-command-stdout>" }] }, session_id: session })
+      emit({ type: "system", subtype: "compact_boundary", session_id: session, compact_metadata: { trigger: "manual", pre_tokens: 22818, post_tokens: 6611 } })
+      emit({ type: "result", subtype: "success", is_error: false, local_command: "compact", session_id: session, result: "" })
+      return
+    end if
+    if p = "/clear" then
+      fresh = session + "-cleared"
+      nf{file} = gate + "/session-" + fresh + ".json"
+      write(nf, "[]")
+      emit({ type: "conversation_reset", new_conversation_id: fresh, trigger: "clear" })
+      emit({ type: "system", subtype: "init", session_id: fresh, cwd: where, mcp_servers: servers, permissionMode: "auto" })
+      emit({ type: "result", subtype: "success", is_error: false, local_command: "clear", session_id: fresh, result: "" })
+      return
+    end if
+    emit({ type: "result", subtype: "success", is_error: false, session_id: session, result: "Unknown command: " + p })
+    return
+  end if
   emit({ type: "assistant", message: { content: [{ type: "text", text: "thinking about: " + said }] }, session_id: session })
   if ws != "none" then
     emit({ type: "assistant", message: { content: [{ type: "tool_use", id: "tu-ws", name: "mcp__studio__workspace", input: {} }] }, session_id: session })

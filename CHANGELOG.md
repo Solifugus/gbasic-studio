@@ -27,6 +27,9 @@ The release is cut when that gBASIC is published.
   nothing else. The Assistant tab's own Claude Code or Codex always has
   Studio's tools; Settings > Let AI Sessions Connect is about other AI
   sessions, such as Claude Code in a terminal.
+- Claude Code's own commands work from the Assistant tab: `/compact`,
+  `/clear`, `/context`, `/usage`, `/model sonnet`, and your own commands
+  are sent exactly as typed.
 - Workspace > Add Existing Project or Folder… (Ctrl+Shift+O) and Remove
   Folder from Workspace; File > Open File… (Ctrl+O). A file or folder named
   in the Assistant's transcript opens when its link is pressed.

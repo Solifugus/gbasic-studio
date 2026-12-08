@@ -3881,6 +3881,33 @@ program main(args)
     app = act("Send", r)
     app = release_cli(app, gate, "ws-1")
     print qt_tail_lines(studio_ui.assistant_view(app).transcript, 2)
+
+    banner("Claude Code's own commands: sent as typed, with no context")
+    r = studio_ui.attach_file(app, beta + "/b.bas")
+    app = r.app
+    before = studio_assistant.session_of(studio_assistant.conversation(app, "ws-1").conv, "claude-code").session
+    for each c in ["/context", "/compact"]
+      r = studio_ui.assistant_send(app, c)
+      app = act("Send " + c, r)
+      app = release_cli(app, gate, "ws-1")
+      print qt_tail_lines(studio_ui.assistant_view(app).transcript, 1)
+    end for
+    print "the attachment still waits: " + string(count(studio_assistant.tray(app, "ws-1")))
+    r = studio_ui.assistant_send(app, "/clear")
+    app = act("Send /clear", r)
+    app = release_cli(app, gate, "ws-1")
+    print qt_tail_lines(studio_ui.assistant_view(app).transcript, 1)
+    now = studio_assistant.session_of(studio_assistant.conversation(app, "ws-1").conv, "claude-code").session
+    print "a new CLI session after /clear: " + string(now = before + "-cleared")
+    r = studio_ui.assistant_send(app, "what did I ask you before?")
+    app = act("Send", r)
+    app = release_cli(app, gate, "ws-1")
+    print qt_tail_lines(studio_ui.assistant_view(app).transcript, 1)
+    r = studio_ui.set_assistant_backend(app, "codex")
+    app = r.app
+    r = studio_ui.assistant_send(app, "/compact")
+    app = act("Send /compact to Codex", r)
+    print "   " + studio_ui.action_notice(r.action, r.detail)
   end if
 
   ' ---- astcodex: Codex beside Claude Code, sessions kept apart --------------

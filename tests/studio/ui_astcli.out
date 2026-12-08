@@ -39,3 +39,16 @@ turn 3 in alpha; Studio workspace none; earlier: what did I ask you before?; you
 -> Send: assistant-sent ws-1-m-7
 turn 4 in alpha; Studio workspace none; earlier: report your workspace again; you said: please run a shell command
 *not allowed by Claude Code's own permissions (nobody was there to approve): Bash*
+== Claude Code's own commands: sent as typed, with no context ==
+-> Send /context: assistant-sent ws-1-m-9
+**Tokens:** 1.2k / 1m -- the prompt was 1 line(s): /context
+-> Send /compact: assistant-sent ws-1-m-11
+*Compacted: 22818 tokens of conversation summarised to 6611.*
+the attachment still waits: 1
+-> Send /clear: assistant-sent ws-1-m-13
+*Cleared: Claude Code starts a new conversation from here. The earlier one is kept by Claude Code, and above in this tab.*
+a new CLI session after /clear: true
+-> Send: assistant-sent ws-1-m-15
+turn 1 in alpha; Studio workspace none; earlier: nothing; you said: what did I ask you before?
+-> Send /compact to Codex: assistant-codex-command compact
+   Codex takes slash commands only in its own terminal, so /compact was not sent (Claude Code takes them here)
