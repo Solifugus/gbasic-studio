@@ -16,6 +16,8 @@ share/icons/controls/close-light.svg, float-light.svg   a dock's buttons, for th
 share/fonts/                                   the fonts a `./studio shoot` figure is drawn in
 share/org.kde.syntax-highlighting/themes/studio-print.theme   the PRINT editor's syntax colours
 share/org.kde.syntax-highlighting/themes/studio-dark.theme    the DARK editor's syntax colours
+share/art/beaver-head.png, beaver-portrait.png   Byte Beaver: the header row's mark, the welcome page and About
+share/art/*-gray.png                           the same, gray, for the PRINT theme
 share/licenses/<spdx-id>.txt                   the licence texts New Project can write
 share/templates/project.templates              the boilerplate New Project renders
 share/templates/sql.templates                  the statements the SQL builders write
@@ -143,3 +145,17 @@ amber, built-ins and types teal, calls pale cyan, strings cream-gold,
 numbers copper, comments italic slate. The colours were sampled from the
 art; the art itself (made with ChatGPT, prompted by Matthew C. Tedder, per
 gbasic-books/art/README.md) is not shipped here.
+
+## Byte Beaver (`art/`)
+
+gBASIC's mascot, as Studio shows it: `beaver-head.png` (44 x 36, the
+header row beside the name) and `beaver-portrait.png` (172 x 220, the
+welcome page and Help > About), each with a `-gray` copy for the print
+theme, since a book figure is black ink. Both are cut and scaled from
+`gbasic-books/art/byte-beaver-portrait.png` (the head cropped at 430,80 to
+890,455; the portrait at its art's bounds), with PIL's Lanczos filter; the
+gray copies are the luminance with the same alpha. That source was made
+with ChatGPT, prompted by Matthew C. Tedder, on 2026-09-27 (its README in
+gbasic-books records it), and is the same character as gBASIC's own README
+banner. A picture is shown at its pixel size (gBASIC's `picture` part), so
+these are made at the size they are drawn.

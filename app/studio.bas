@@ -3002,6 +3002,38 @@ function qt_choice_items(win, part)
     return out
 end function
 
+' HELP > ABOUT: a small window saying which Studio and which gBASIC, with
+' Byte Beaver. A second press while it is open brings it forward. The
+' portrait's file is set after the open (`studio_shell_qt.about_window`).
+function on_qt_about()
+    if G.aboutwin != nothing then
+        if ui.is_open(G.aboutwin) then
+            z = ui.invoke(G.aboutwin, "about_close", "focus")
+            return nothing
+        end if
+    end if
+    G.aboutwin = qt_on(studio_shell_qt.about_window(G.app, runtime().version),
+                       "about_close", "pressed", on_qt_about_close)
+    z = ui.open(G.aboutwin)
+    if studio_ui.ui_can(G.app, "figures") then
+        f = studio_style.art_file(studio_ui.theme_of(G.app), "portrait")
+        if f != "" then
+            z = ui.set(G.aboutwin, "about_pic", "file", f)
+        end if
+    end if
+    z = ui.invoke(G.aboutwin, "about_close", "focus")
+    return nothing
+end function
+
+function on_qt_about_close()
+    if G.aboutwin != nothing then
+        if ui.is_open(G.aboutwin) then
+            z = ui.close(G.aboutwin)
+        end if
+    end if
+    return nothing
+end function
+
 ' OPEN SAMPLES: the copy, the project, and the first sample in a tab.
 function on_qt_open_samples()
     r = studio_ui.open_samples(G.app)
@@ -3279,6 +3311,9 @@ function qt_shot_window(a)
     if w = "schema" then
         z = ui.invoke(G.win, "schema_btn", "press")
     end if
+    if w = "about" then
+        z = ui.invoke(G.win, qt_item("about"), "press")
+    end if
     if is_nothing(qt_shot_win(w)) then
         return qt_failed("the " + w + " window did not open: " + G.last_action + " " + G.last_detail)
     end if
@@ -3295,6 +3330,9 @@ function qt_shot_win(w)
     end if
     if w = "newproject" then
         return qt_shot_if_open(G.npwin)
+    end if
+    if w = "about" then
+        return qt_shot_if_open(G.aboutwin)
     end if
     if w = "snippet" then
         return qt_shot_if_open(G.snipwin)
@@ -4436,6 +4474,8 @@ function on_qt_closed()
             z = ui.close(G.tablewin)
         end if
     end if
+    ' About, likewise: left open it would keep the loop alive.
+    z = on_qt_about_close()
     w = ui.read(G.win, studio_shell_qt.window_name(), "width")
     h = ui.read(G.win, studio_shell_qt.window_name(), "height")
     session = G.app.model.session
@@ -4534,6 +4574,7 @@ function qt_wire(win)
     win = qt_on(win, qt_item("kept-drafts"), "pressed", on_qt_kept_drafts)
     win = qt_on(win, studio_shell_qt.part_ws_pick(), "changed", on_qt_ws_pick)
     win = qt_on(win, qt_item("open-samples"), "pressed", on_qt_open_samples)
+    win = qt_on(win, qt_item("about"), "pressed", on_qt_about)
     win = qt_on(win, qt_item("project-file"), "pressed", on_qt_project_file)
     win = qt_on(win, qt_item("close-project"), "pressed", on_qt_close_project)
     win = qt_on(win, qt_item("new-file"), "pressed", on_qt_new_file)
@@ -4720,6 +4761,8 @@ program main(args)
           ' flag: moving the selection between two clicks re-arms on the new row
           ' instead of deleting it.
           armed_path: "", armed_doc: "", armed_save: "", armed_ws: "", ws_list_opened: false,
+          ' Help > About's window, while it is open.
+          aboutwin: nothing,
           ' AI sessions through `./studio bridge`: the listener, and each
           ' connection with the workspace it is bound to.
           ai_listener: nothing, ai_sessions: [],
@@ -4845,6 +4888,10 @@ program main(args)
                                        { target: "asst_clear", event: "pressed", handler: on_qt_asst_clear },
                                        { target: "asst_stop", event: "pressed", handler: on_qt_asst_stop },
                                        { target: "asst_log", event: "link", handler: on_qt_asst_link } ]
+    ' The welcome page's buttons press what the menu items press.
+    G.app["qt_welcome_handlers"] = [ { target: "welcome_new", event: "pressed", handler: on_qt_new_project },
+                                     { target: "welcome_add", event: "pressed", handler: on_qt_open_folder },
+                                     { target: "welcome_open", event: "pressed", handler: on_qt_add_file } ]
     ' The Workflow page's, likewise.
     G.app["qt_workflow_handlers"] = [ { target: "wf_pick", event: "changed", handler: on_qt_wf_pick },
                                       { target: "wf_continue", event: "pressed", handler: on_qt_wf_continue },
@@ -6787,8 +6834,20 @@ program main(args)
         print "-- a cold home --"
         print qt_indent(join(qt_nav_cells(win), chr(10)))
         print "  tabs: " + string(ui.tabs(win, studio_shell_qt.part_tabs()))
-        print "pressing New Project"
-        z = ui.invoke(win, qt_item("new-project"), "press")
+        ' BYTE BEAVER (2026-12-08): the header's mark and the welcome page's
+        ' portrait, read back off the pictures -- the leaf, since the path is
+        ' this checkout's.
+        print "  header picture: " + studio_ui._leaf(ui.read(win, studio_shell_qt.part_brand_pic(), "file"))
+        print "  welcome picture: " + studio_ui._leaf(ui.read(win, studio_shell_qt.part_welcome_pic(), "file"))
+        print "pressing Help > About, then its Close"
+        z = ui.invoke(win, qt_item("about"), "press")
+        print "  open=" + string(ui.is_open(G.aboutwin)) + "  picture: " + studio_ui._leaf(ui.read(G.aboutwin, "about_pic", "file"))
+        print "  " + ui.read(G.aboutwin, "about_name", "text")
+        z = ui.invoke(G.aboutwin, "about_close", "press")
+        print "  closed=" + string(not ui.is_open(G.aboutwin))
+        ' The welcome page's own button, which presses what the menu item does.
+        print "pressing New Project, on the welcome page"
+        z = ui.invoke(win, "welcome_new", "press")
         print "  its window is open=" + string(qt_np_is_open())
         print "pressing Create, with the window's defaults"
         z = ui.invoke(G.npwin, "np_create", "press")

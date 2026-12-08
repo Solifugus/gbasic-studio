@@ -29,7 +29,7 @@
   refused line 15: raise pane must be one of results, branch, git
   refused line 16: open_window: the main window is always open
   refused line 17: open_window row is the Tables row, so only a table takes one
-  refused line 18: capture window must be one of main, table, newproject, snippet, schema
+  refused line 18: capture window must be one of main, table, newproject, snippet, schema, about
   refused line 19: capture scale must be at most 8
   refused line 20: capture scale must be above 0
 -- a frame, one fault per script

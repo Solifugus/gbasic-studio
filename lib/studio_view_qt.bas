@@ -316,6 +316,7 @@ function render(win, app, notice)
     ' THE ASSISTANT TAB, when this workspace shows it.
     app = studio_view_qt.render_assistant(win, app)
     app = studio_view_qt.render_workflow(win, app)
+    app = studio_view_qt._art(win, app)
 
     ' A TEACHING CUE the agent left, drawn and consumed.
     app = studio_view_qt._cue(win, app)
@@ -653,15 +654,51 @@ end function
 ' `studio_shell_qt` callable with no Qt -- the arrangement `qt_wire` has.
 ' Pages pair with `tab_rows` by position, which is how `_editors` built them;
 ' the welcome page has no row and no editor, and is passed through.
+' BYTE BEAVER in the header row and on the welcome page: the file for the
+' theme in front (gray under print), put on the picture only when it differs,
+' so a redraw does not reload an image. Decided in `studio_style.art_file`.
+function _art(win, app)
+    if not studio_ui.ui_can(app, "figures") then
+        return app
+    end if
+    th = studio_ui.theme_of(app)
+    z = studio_view_qt._picture(win, studio_shell_qt.part_brand_pic(), studio_style.art_file(th, "head"))
+    if studio_shell_qt.welcome_shown(app) then
+        z = studio_view_qt._picture(win, studio_shell_qt.part_welcome_pic(), studio_style.art_file(th, "portrait"))
+    end if
+    return app
+end function
+
+function _picture(win, part, f)
+    if f = "" then
+        return nothing
+    end if
+    if ui.read(win, part, "file") != f then
+        z = ui.set(win, part, "file", f)
+    end if
+    return nothing
+end function
+
 function editor_handlers(app, pages)
     hs = default(app["qt_editor_handlers"], [])
     ah = default(app["qt_assistant_handlers"], [])
     wh = default(app["qt_workflow_handlers"], [])
+    welh = default(app["qt_welcome_handlers"], [])
     rows = studio_ui.tab_rows(app)
     out = []
     i = 0
     for each pg in pages
         name = default(pg["name"], "")
+        if name = "page_welcome" then
+            ' THE WELCOME PAGE's buttons, the same way: it exists only while
+            ' no tab is open.
+            its = pg.items
+            for each h in welh
+                its = append(its, { kind: "handler", target: h.target,
+                                    event: h.event, handler: h.handler })
+            end for
+            pg.items = its
+        end if
         if name = studio_shell_qt.part_workflow_page() then
             its = pg.items
             for each h in wh

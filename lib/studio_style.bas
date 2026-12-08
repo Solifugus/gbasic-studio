@@ -241,6 +241,30 @@ library studio_style
         return false
     end function
 
+    ' BYTE BEAVER'S PICTURES (2026-12-08): `kind` is "head" (the header row's
+    ' mark) or "portrait" (the welcome page, About). The print theme gets the
+    ' gray copies, because a book figure is black ink. "" when share/ has
+    ' no such file -- an installed copy without the art -- and then nothing
+    ' is shown: `ui.set` refuses a file that is not there.
+    function art_file(theme, kind)
+        v = studio_paths.from_os(env("GBASIC_STUDIO_SHARE"))
+        if not is_string(v) then
+            return ""
+        end if
+        if v = "" then
+            return ""
+        end if
+        f = v + "/art/beaver-" + kind
+        if theme = "print" then
+            f = f + "-gray"
+        end if
+        f = f + ".png"
+        if exists({file} f) then
+            return f
+        end if
+        return ""
+    end function
+
     ' The theme an editor is BUILT with. `qt_source_theme`'s dark or light,
     ' except: under the print theme when the entry point found the print theme
     ' usable (`app.qt_print_theme_ok`), and under dark when Studio's own dark

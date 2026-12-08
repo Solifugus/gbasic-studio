@@ -13,7 +13,7 @@
     1 [  README.md]
     1 [  main.bas]
 == the menus are the toolkit's own now ==
-  bar:     ["Workspace","View","File","Search","Run","Assistant","Workflow","Lesson","Settings"]
+  bar:     ["Workspace","View","File","Search","Run","Assistant","Workflow","Lesson","Settings","Help"]
   Workspace: ["New Project…","Add Existing Project or Folder…","Remove Folder from Workspace",unknown,"New Workspace…","Rename Workspace…","Switch Workspace…","Remove Workspace",unknown,"Open Samples","Show Kept Drafts"]
   View: ["Files","Console","Search Results",unknown,"Section","Branches","Git"]
   File: ["Open File…",unknown,"New File","New Folder","Open Data File…",unknown,"Rename Selected","Delete Selected",unknown,"Add .gstudio.json to Folder",unknown,"Reload Changed Files","Close Tab",unknown,"Export as Markdown","Export as Measured Program"]
@@ -23,6 +23,7 @@
   Workflow: ["New Workflow…","Show Workflow","Close Workflow Tab"]
   Lesson: ["Check Lesson","Export Student Edition"]
   Settings: ["Follow the desktop","Dark",unknown,"Bigger editor text","Smaller editor text","Reset editor text size",unknown,"Show invisible characters","Show results under sections","Show documentation comments as prose",unknown,"Let AI Sessions Connect","Let AI Change the Workspace",unknown,"Default Project Folder…","Reopen last session on start"]
+  Help: ["About gBASIC Studio"]
   a separator has no caption, where an empty label would have one
 == and a state item is CHECKABLE, not a glyph in its label ==
   mi_theme_system: checkable=true checked=true

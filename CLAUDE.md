@@ -3502,6 +3502,22 @@ since a file that cannot mention GTK cannot load it for anyone.
   copy and compared by capture before it went in; a third theme was not
   added, because Studio owns ONE dark look. Book figures keep the grey
   print theme. A result block's BODY is still gBASIC's neutral grey.
+- **Byte Beaver in the window (2026-12-08, Matthew: "an empty area above
+  the tabs").** The header row's right end is a `picture` (`brand_pic`, the
+  head) and the name, bold; the welcome page (no tab open) is the portrait,
+  the name, and buttons for New Project… / Add Existing Project or Folder… /
+  Open File… (handlers injected like the Assistant page's,
+  `app.qt_welcome_handlers`); Help > About gBASIC Studio is a small ordinary
+  window (`studio_shell_qt.about_window`, `on_qt_about`), closed with the
+  main one. The pictures carry NO file in the record -- a path on this
+  machine would land in the shape golden, the toolbar icons' rule -- and
+  the renderer's `_art` sets it (`studio_style.art_file`: gray under print,
+  "" when share/ lacks it), only where it differs; without `figures` no
+  picture is declared. A picture is drawn at its pixel size, so the art is
+  made at its drawn size (share/art, share/README). `qtview_cold` reads the
+  files back, opens and closes About, and starts from the welcome page's
+  button; `./studio shoot` can open and capture `about`. A text part in a
+  centred row WRAPS unless `wrap: false` -- the welcome sentence did.
 
 - **Studio owns ONE look — dark — and otherwise defers entirely.** Following
   the desktop left Studio no way to BE dark: Dark once produced a black editor

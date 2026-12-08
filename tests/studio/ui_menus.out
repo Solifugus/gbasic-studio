@@ -92,8 +92,10 @@ Settings (settings)
   --
   projects-dir      Default Project Folder…
   restore-session   Reopen last session on start
+Help (help)
+  about             About gBASIC Studio
 == every item has a label and a hint, and no two share a label ==
-items=65 problems=0
+items=66 problems=0
 == an item nobody declared ==
   unknown -> no-such-item
   hint    -> []

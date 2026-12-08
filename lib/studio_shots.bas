@@ -85,7 +85,7 @@ library studio_shots
 
     ' The second windows a script can open and capture, and the main one.
     function windows()
-        return ["main", "table", "newproject", "snippet", "schema"]
+        return ["main", "table", "newproject", "snippet", "schema", "about"]
     end function
 
     ' The side panes `raise` can bring to the front -- the ids

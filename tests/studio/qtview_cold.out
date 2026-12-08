@@ -3,7 +3,13 @@
   0 New Project starts a fresh one
   0 or Add Existing Project or Folder… (Workspace menu)
   tabs: ["(no document)"]
-pressing New Project
+  header picture: beaver-head.png
+  welcome picture: beaver-portrait.png
+pressing Help > About, then its Close
+  open=true  picture: beaver-portrait.png
+  gBASIC Studio
+  closed=true
+pressing New Project, on the welcome page
   its window is open=true
 pressing Create, with the window's defaults
   action=project-created, window closed=true

@@ -11,6 +11,10 @@ The release is cut when that gBASIC is published.
 
 ### The editor and the window
 
+- Byte Beaver and the name in the row above the tabs; a welcome page,
+  when no tab is open, with the beaver and buttons for New Project…, Add
+  Existing Project or Folder… and Open File…; and Help > About gBASIC
+  Studio, saying which Studio and which gBASIC.
 - Dark has Byte Beaver's colours: the navy, teal and amber of the gBASIC
   mascot art on the site and the books' covers, with cream text, and an
   editor theme of its own to match (keywords amber, built-ins teal,

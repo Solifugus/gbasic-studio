@@ -1340,13 +1340,113 @@ end function
 ' `separator` only, so a field cannot live in one.
 function _central(app)
     u = studio_style.unit()
-    return box("column", { margin: 0, spacing: 0 }, [
-        box("row", { margin: u, spacing: u }, [
-            part("field", studio_shell_qt.part_name_field(),
+    row = [ part("field", studio_shell_qt.part_name_field(),
                  { hint: "name or path",
                    tip: "A name for New File / New Folder / Rename, or a folder path for Open Folder (~ works). New Project asks for its own." }),
-            bare("stretch") ]),
+            bare("stretch") ]
+    ' THE NAME AND BYTE BEAVER, at the right of the row (Matthew, 2026-12-08:
+    ' "an empty area above the tabs"). The wordmark went once because the
+    ' title bar says it; this is the mark, not a second title. The picture's
+    ' FILE is set by the renderer (`studio_view_qt._art`): it is a path on
+    ' this machine, which the shape golden must not hold. A backend without
+    ' `figures` gets the name alone.
+    if studio_ui.ui_can(app, "figures") then
+        row = append(row, part("picture", studio_shell_qt.part_brand_pic(), {}))
+    end if
+    row = append(row, part("text", studio_shell_qt.part_brand_name(),
+                           { label: "gBASIC Studio", bold: true }))
+    return box("column", { margin: 0, spacing: 0 }, [
+        box("row", { margin: u, spacing: u }, row),
         studio_shell_qt._editors(app) ])
+end function
+
+function part_brand_pic()
+    return "brand_pic"
+end function
+
+function part_brand_name()
+    return "brand_name"
+end function
+
+function part_welcome_pic()
+    return "welcome_pic"
+end function
+
+' Whether the notebook shows the welcome page: nothing else to show. The
+' renderer asks this before it puts the portrait's file on a part that is
+' there only then.
+function welcome_shown(app)
+    if count(studio_ui.tab_rows(app)) > 0 then
+        return false
+    end if
+    if studio_ui.assistant_open(app) then
+        return false
+    end if
+    return not studio_ui.workflow_open(app)
+end function
+
+' THE WELCOME PAGE, when no tab is open: Byte Beaver, the name, and the three
+' ways in, as buttons that press what the menu items press (handlers injected
+' like the Assistant page's: `app.qt_welcome_handlers`).
+function _welcome_page(app)
+    u = studio_style.unit()
+    col = [ bare("stretch") ]
+    if studio_ui.ui_can(app, "figures") then
+        col = append(col, part("picture", studio_shell_qt.part_welcome_pic(), {}))
+    end if
+    ' Centred like the picture, each in a row with a stretch either side: a
+    ' text part is as wide as its row.
+    col = append(col, box("row", { margin: 0, spacing: 0 }, [ bare("stretch"),
+        part("text", "welcome_name", { label: "gBASIC Studio", bold: true }), bare("stretch") ]))
+    col = append(col, box("row", { margin: 0, spacing: 0 }, [ bare("stretch"),
+        part("text", "welcome", { label: "Open a file from the Files pane, or start here:", wrap: false }),
+        bare("stretch") ]))
+    col = append(col, box("row", { margin: 0, spacing: u }, [
+        bare("stretch"),
+        part("button", "welcome_new", { label: studio_ui.menu_label("new-project"),
+             tip: studio_ui.menu_hint("new-project") }),
+        part("button", "welcome_add", { label: studio_ui.menu_label("open-folder"),
+             tip: studio_ui.menu_hint("open-folder") }),
+        part("button", "welcome_open", { label: studio_ui.menu_label("add-file"),
+             tip: studio_ui.menu_hint("add-file") }),
+        bare("stretch") ]))
+    col = append(col, bare("stretch"))
+    return captioned_named("tab", "(no document)", "page_welcome", [
+        box("column", { margin: 12, spacing: 6 }, col) ])
+end function
+
+' HELP > ABOUT: a small ordinary window, like the AI's question. What it
+' says is decided here; the portrait's file is set after it opens, by the
+' entry point, for the shape golden's sake as above.
+function about_window_name()
+    return "aboutwin"
+end function
+
+function about_lines(gbasic_version)
+    return [ "Version " + studio_model.studio_version() + ", running on gBASIC " + gbasic_version + ".",
+             "An IDE for gBASIC -- Good BASIC -- written in gBASIC.",
+             "Byte Beaver is gBASIC's mascot.",
+             "Apache-2.0. See LICENSE and NOTICE." ]
+end function
+
+function about_window(app, gbasic_version)
+    u = studio_style.unit()
+    col = []
+    if studio_ui.ui_can(app, "figures") then
+        col = append(col, part("picture", "about_pic", {}))
+    end if
+    col = append(col, part("text", "about_name", { label: "gBASIC Studio", bold: true }))
+    i = 0
+    for each line in studio_shell_qt.about_lines(gbasic_version)
+        col = append(col, part("text", "about_" + string(i), { label: line, wrap: true }))
+        i = i + 1
+    end for
+    col = append(col, bare("stretch"))
+    col = append(col, box("row", { margin: 0, spacing: u }, [
+        bare("stretch"), part("button", "about_close", { label: "Close" }) ]))
+    return { kind: "window", name: studio_shell_qt.about_window_name(),
+             options: { title: "About gBASIC Studio", width: 420, height: 440 },
+             items: [ box("column", { margin: u * 2, spacing: u }, col) ] }
 end function
 
 
@@ -1527,11 +1627,7 @@ function _editors(app)
         pages = append(pages, studio_shell_qt._workflow_page())
     end if
     if count(pages) = 0 then
-        pages = append(pages, captioned_named("tab", "(no document)", "page_welcome", [
-            box("column", { margin: 12, spacing: 6 }, [
-                part("text", "welcome",
-                     { label: "Open a file from the browser, or File ▸ New File." }),
-                bare("stretch") ]) ]))
+        pages = append(pages, studio_shell_qt._welcome_page(app))
     end if
     return named("tabs", studio_shell_qt.part_tabs(), pages)
 end function

@@ -93,6 +93,8 @@ window studio
     separator
     item mi_projects_dir
     item mi_restore_session
+  menu "Help"
+    item mi_about
   popup nav_menu
     item ctx_open
     item ctx_open_data
@@ -185,10 +187,27 @@ window studio
     row
       field name_field
       stretch
+      picture brand_pic
+      text brand_name
     tabs book
       tab page_welcome "(no document)"
         column
-          text welcome
+          stretch
+          picture welcome_pic
+          row
+            stretch
+            text welcome_name
+            stretch
+          row
+            stretch
+            text welcome
+            stretch
+          row
+            stretch
+            button welcome_new
+            button welcome_add
+            button welcome_open
+            stretch
           stretch
 == and every option in it ==
   /studio                                             height=800 title=gBASIC Studio — ws width=1200
@@ -257,6 +276,7 @@ window studio
   /studio/mi_ai_change                                checkable=true checked=false label=Let AI Change the Workspace tip=Let a connected AI session add to the workspace it is bound to: a new project, or an existing folder. Nothing else, and never another workspace. Off by default.
   /studio/mi_projects_dir                             label=Default Project Folder… tip=Choose the folder New Project starts in. ~/projects until you choose another.
   /studio/mi_restore_session                          checkable=true checked=true label=Reopen last session on start tip=Whether Studio reopens the projects and files you had open. Read when Studio starts, so it takes effect on the next launch.
+  /studio/mi_about                                    label=About gBASIC Studio tip=Which Studio this is, the gBASIC it runs on, and its licence.
   /studio/nav_menu/ctx_open                           label=Open
   /studio/nav_menu/ctx_open_data                      label=Open as Data
   /studio/nav_menu/ctx_attach                         label=Attach to Assistant
@@ -319,10 +339,18 @@ window studio
   /studio                                             margin=0 spacing=0
   /studio                                             margin=6 spacing=6
   /studio/name_field                                  hint=name or path tip=A name for New File / New Folder / Rename, or a folder path for Open Folder (~ works). New Project asks for its own.
+  /studio/brand_name                                  bold=true label=gBASIC Studio
   /studio/book/page_welcome                           margin=12 spacing=6
-  /studio/book/page_welcome/welcome                   label=Open a file from the browser, or File ▸ New File.
+  /studio/book/page_welcome                           margin=0 spacing=0
+  /studio/book/page_welcome/welcome_name              bold=true label=gBASIC Studio
+  /studio/book/page_welcome                           margin=0 spacing=0
+  /studio/book/page_welcome/welcome                   label=Open a file from the Files pane, or start here: wrap=false
+  /studio/book/page_welcome                           margin=0 spacing=6
+  /studio/book/page_welcome/welcome_new               label=New Project… tip=Make a new project folder -- name it, choose where it goes on disk, pick what to create -- and open it in a workspace of its own, or in this one.
+  /studio/book/page_welcome/welcome_add               label=Add Existing Project or Folder… tip=Choose a folder to add to this workspace: a project you already have, or any folder you want beside your work. The chooser starts at a path typed in the name field, if there is one.
+  /studio/book/page_welcome/welcome_open              label=Open File… tip=Choose a file and open it in a tab. A file outside this workspace's folders is added beside them in the Files pane, so it is there to come back to.
 == every name it declares ==
-  mi_new_project mi_open_folder mi_close_project mi_new_workspace mi_rename_workspace mi_switch_workspace mi_remove_workspace mi_open_samples mi_kept_drafts mi_show_files mi_show_console mi_show_search mi_show_section mi_show_branches mi_show_git mi_add_file mi_new_file mi_new_folder mi_open_data mi_rename mi_delete mi_project_file mi_reload mi_close_tab mi_export_md mi_export_measured mi_find mi_replace mi_find_in_files mi_find_next mi_find_prev mi_clear_marks mi_run_section mi_run_advance mi_run_all mi_stop mi_force_stop mi_live mi_restart_live mi_open_assistant mi_close_assistant mi_backend_provider mi_backend_claude mi_backend_codex mi_attach_active mi_attach_result mi_attach_pick mi_clear_attachments mi_new_workflow mi_open_workflow mi_close_workflow mi_check_lesson mi_export_student mi_theme_system mi_theme_dark mi_text_bigger mi_text_smaller mi_text_reset mi_show_whitespace mi_show_inline mi_show_prose mi_ai_connect mi_ai_change mi_projects_dir mi_restore_session nav_menu ctx_open ctx_open_data ctx_attach ctx_new_file_here ctx_new_folder_here ctx_rename ctx_delete ctx_project_file ctx_close_project ctx_remove_file tab_menu tabm_tab_close tabm_tab_copy_path toolbar save tb_reload tb_open_folder tb_new_file tb_new_folder tb_whitespace dock_files ws_pick ws_new files text depth dock_console console run_strip run_btn run_all_btn stop_btn force_btn live_chk restart_btn snippet_btn schema_btn run_section run_standing run_state run_live run_branch prefix_head prefix_body target_head target_body err_head err_body dock_find find_title find_list dock_branch branch_list bind_btn ov_edit ov_save ov_compare ov_rebase ov_promote ov_discard ov_editor ov_diff dock_results results_body dock_git git_body status ai_status name_field book page_welcome welcome
+  mi_new_project mi_open_folder mi_close_project mi_new_workspace mi_rename_workspace mi_switch_workspace mi_remove_workspace mi_open_samples mi_kept_drafts mi_show_files mi_show_console mi_show_search mi_show_section mi_show_branches mi_show_git mi_add_file mi_new_file mi_new_folder mi_open_data mi_rename mi_delete mi_project_file mi_reload mi_close_tab mi_export_md mi_export_measured mi_find mi_replace mi_find_in_files mi_find_next mi_find_prev mi_clear_marks mi_run_section mi_run_advance mi_run_all mi_stop mi_force_stop mi_live mi_restart_live mi_open_assistant mi_close_assistant mi_backend_provider mi_backend_claude mi_backend_codex mi_attach_active mi_attach_result mi_attach_pick mi_clear_attachments mi_new_workflow mi_open_workflow mi_close_workflow mi_check_lesson mi_export_student mi_theme_system mi_theme_dark mi_text_bigger mi_text_smaller mi_text_reset mi_show_whitespace mi_show_inline mi_show_prose mi_ai_connect mi_ai_change mi_projects_dir mi_restore_session mi_about nav_menu ctx_open ctx_open_data ctx_attach ctx_new_file_here ctx_new_folder_here ctx_rename ctx_delete ctx_project_file ctx_close_project ctx_remove_file tab_menu tabm_tab_close tabm_tab_copy_path toolbar save tb_reload tb_open_folder tb_new_file tb_new_folder tb_whitespace dock_files ws_pick ws_new files text depth dock_console console run_strip run_btn run_all_btn stop_btn force_btn live_chk restart_btn snippet_btn schema_btn run_section run_standing run_state run_live run_branch prefix_head prefix_body target_head target_body err_head err_body dock_find find_title find_list dock_branch branch_list bind_btn ov_edit ov_save ov_compare ov_rebase ov_promote ov_discard ov_editor ov_diff dock_results results_body dock_git git_body status ai_status name_field brand_pic brand_name book page_welcome welcome_pic welcome_name welcome welcome_new welcome_add welcome_open
 == the title carries the marker too, which is conventional ==
   cold: gBASIC Studio — ws
 == and where the record puts each dock, before any window exists ==

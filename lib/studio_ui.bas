@@ -4340,6 +4340,8 @@ library studio_ui
                                     "show-whitespace", "show-inline", "show-prose", "-",
                                     "ai-connect", "ai-change", "-",
                                     "projects-dir", "restore-session"] })
+        ' HELP: for now only who this is (2026-12-08).
+        out = append(out, { id: "help", label: "Help", items: ["about"] })
         return out
     end function
 
@@ -4449,6 +4451,9 @@ library studio_ui
         end if
         if action = "open-samples" then
             return "Open Samples"
+        end if
+        if action = "about" then
+            return "About gBASIC Studio"
         end if
         if action = "project-file" then
             return "Add .gstudio.json to Folder"
@@ -4755,6 +4760,9 @@ library studio_ui
         end if
         if action = "kept-drafts" then
             return "Add the folder holding unsaved edits kept from removed workspaces to this workspace, so you can open them."
+        end if
+        if action = "about" then
+            return "Which Studio this is, the gBASIC it runs on, and its licence."
         end if
         if action = "open-samples" then
             return "Open a project of small sample programs, each saying what to try. Your own copy, made the first time, so edit them freely."
