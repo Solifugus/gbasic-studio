@@ -48,6 +48,10 @@ export GBASIC_PATH="lib:$GBASIC_STDLIB"
 # and finds that directory the way ./studio tells it to. Without this the licence
 # cases would exercise the "no text shipped" refusal instead of the licence.
 export GBASIC_STUDIO_SHARE="$PWD/share"
+# share/ on the syntax-theme path, as the launcher puts it: the dark editor's
+# theme is found there, and without it the tiers would test an editor no
+# user launching ./studio gets.
+export XDG_DATA_DIRS="$PWD/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
 # `./studio shoot` is driven through the launcher, which reads this too.
 export GBASIC_STDLIB
 # A ZONE WITH AN OFFSET, pinned. The goldens print a pinned clock as a person

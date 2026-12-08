@@ -3225,6 +3225,13 @@ program main(args)
     print "  editor built: " + studio_style.editor_theme(app) + " (probe took it)"
     app.model.settings.theme = "dark"
     print "  and under dark, probed: " + studio_style.editor_theme(app)
+    ' The dark editor's own theme only where KSyntaxHighlighting will look:
+    ' share/ on XDG_DATA_DIRS (what the launcher does), not a path without it,
+    ' and never on Windows, where Qt does not read that variable.
+    share = env("GBASIC_STUDIO_SHARE")
+    print "  dark theme found with share/ on the path: " + string(studio_style.dark_editor_theme_on(share, "linux"))
+    print "  ... with a path that lacks it: " + string(studio_style.dark_editor_theme_on("/nonexistent", "linux"))
+    print "  ... on Windows: " + string(studio_style.dark_editor_theme_on(share, "windows"))
     app.model.settings.theme = "print"
     th = studio_style.qt_theme_for("print")
     print "  theme is the print one: " + string(th.bg = studio_style.print_palette().bg) + "   not the dark one: " + string(th.bg != studio_style.dark_bg())

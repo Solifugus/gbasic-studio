@@ -15,6 +15,7 @@ share/icons/*/*-light.svg                      the same art dark-stroked, for th
 share/icons/controls/close-light.svg, float-light.svg   a dock's buttons, for the PRINT theme
 share/fonts/                                   the fonts a `./studio shoot` figure is drawn in
 share/org.kde.syntax-highlighting/themes/studio-print.theme   the PRINT editor's syntax colours
+share/org.kde.syntax-highlighting/themes/studio-dark.theme    the DARK editor's syntax colours
 share/licenses/<spdx-id>.txt                   the licence texts New Project can write
 share/templates/project.templates              the boilerplate New Project renders
 share/templates/sql.templates                  the statements the SQL builders write
@@ -128,3 +129,17 @@ theme, written for Studio, all grays: keywords bold black, strings `#454545`,
 comments italic `#6e6e6e`, numbers and operators black. KDE's own "Printing"
 theme is not gray, since its strings are red. It is found because the launcher puts
 `share/` on `XDG_DATA_DIRS`, which KSyntaxHighlighting searches.
+
+## The dark theme's colours
+
+Studio's Dark (2026-12-08) takes its colours from Byte Beaver, gBASIC's
+mascot, as drawn on gBASIC's README banner and the books' covers: navy-slate
+grounds (`#0d2334`, `#081a28`), teal-slate controls (`#143349`), a teal
+selection (`#1e6b7f`), cream text (`#e4dccb`, the art's ledger pages) and
+an amber accent (`#e0a050`, its connection dots). The palette is
+`studio_style.dark_palette()`. `org.kde.syntax-highlighting/themes/studio-dark.theme`
+is the editor's half, written for Studio in the same colours: keywords bold
+amber, built-ins and types teal, calls pale cyan, strings cream-gold,
+numbers copper, comments italic slate. The colours were sampled from the
+art; the art itself (made with ChatGPT, prompted by Matthew C. Tedder, per
+gbasic-books/art/README.md) is not shipped here.

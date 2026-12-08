@@ -41,43 +41,47 @@ library studio_style
 
     ' ---- the dark palette (STU-19) ------------------------------------------
     '
-    ' Studio OWNS one look -- dark -- and otherwise defers to the platform. The
-    ' colours were chosen by eye under GTK and carried across to Qt unchanged;
-    ' `dark_palette` gathers them into the theme record.
+    ' Studio OWNS one look -- dark -- and otherwise defers to the platform.
+    ' The colours are Byte Beaver's (2026-12-08, Matthew): taken from the
+    ' mascot art on gBASIC's site and books -- navy-slate grounds, teal
+    ' selection, an amber accent from the art's connection dots, cream text
+    ' from its ledger pages -- so Studio reads as one family with them. Until
+    ' then they were neutral greys chosen by eye under GTK. The editor has a
+    ' matching syntax theme (`dark_editor_theme`).
 
     ' The palette, named once each. Literals, unavoidably -- a dark sheet IS a
     ' set of colours, and there is no token to defer to when the whole point is
     ' that the theme has none that suit.
     function dark_bg()
-        return "#1f2022"
+        return "#0d2334"
     end function
 
     function dark_base()
-        return "#141516"
+        return "#081a28"
     end function
 
     function dark_ctl()
-        return "#2b2d31"
+        return "#143349"
     end function
 
     function dark_ctl_hi()
-        return "#363940"
+        return "#1c445c"
     end function
 
     function dark_fg()
-        return "#d6d6d6"
+        return "#e4dccb"
     end function
 
     function dark_dim()
-        return "#6f7175"
+        return "#7d969e"
     end function
 
     function dark_line()
-        return "#3a3c3f"
+        return "#1f3f53"
     end function
 
     function dark_sel()
-        return "#2f6fb5"
+        return "#1e6b7f"
     end function
 
     ' The dark palette as ONE record, which is what `sheet` renders. The
@@ -90,9 +94,9 @@ library studio_style
                  line: studio_style.dark_line(), sel: studio_style.dark_sel(),
                  on_sel: "#ffffff",
                  ' A block's tone (gBASIC 2026-11-30) bars and tints output in
-                 ' the accent and a failed run in `error`: the cue's orange and
-                 ' a muted red, both already Studio's colours.
-                 accent: "#d08770", error: "#bf616a",
+                 ' the accent and a failed run in `error`: the art's amber, and
+                 ' a red pulled toward its copper.
+                 accent: "#e0a050", error: "#d0634f",
                  arrow: studio_style.control_icon("down"),
                  tick: studio_style.control_icon("check"),
                  dock_close: "", dock_float: "" }
@@ -193,11 +197,56 @@ library studio_style
         return "gBASIC Studio Print"
     end function
 
+    ' The dark editor's syntax theme: Studio's own, in the dark palette's
+    ' colours -- share/org.kde.syntax-highlighting/themes/studio-dark.theme,
+    ' found the way the print one is. Without it a navy window held gBASIC's
+    ' stock dark editor, a grey box in a navy frame.
+    function dark_editor_theme()
+        return "gBASIC Studio Dark"
+    end function
+
+    ' Whether KSyntaxHighlighting will FIND that theme: its file in a
+    ' directory on XDG_DATA_DIRS (unset, the XDG default), which is where it
+    ' looks and where the launcher puts share/. A FILE check, like
+    ' `dark_icons_available`, not the print theme's probe window, which on a
+    ' desktop would flash at every launch. The file being in share/ is not
+    ' enough, and the suite proved it: Studio run without the launcher has
+    ' share/ on no path, and `ui.open` then REFUSES the name -- the window
+    ' would not build. Every gBASIC Studio runs on takes a theme name, so the
+    ' path is the whole question. Not on Windows, where Qt does not read
+    ' XDG_DATA_DIRS: there the editor is gBASIC's own dark.
+    function dark_editor_theme_available()
+        return studio_style.dark_editor_theme_on(env("XDG_DATA_DIRS"), studio_paths.os_name())
+    end function
+
+    ' The same answer for a given XDG_DATA_DIRS and platform, so a tier can ask
+    ' it of a path with share/ on it and of one without.
+    function dark_editor_theme_on(dirs, os)
+        if os = "windows" then
+            return false
+        end if
+        if not is_string(dirs) then
+            dirs = ""
+        end if
+        if dirs = "" then
+            dirs = "/usr/local/share:/usr/share"
+        end if
+        for each d in split(dirs, ":")
+            if d != "" then
+                if exists({file} d + "/org.kde.syntax-highlighting/themes/studio-dark.theme") then
+                    return true
+                end if
+            end if
+        end for
+        return false
+    end function
+
     ' The theme an editor is BUILT with. `qt_source_theme`'s dark or light,
-    ' except under the print theme when the entry point found the print theme
-    ' usable (`app.qt_print_theme_ok`): `theme:` takes a theme NAME only since
-    ' gBASIC ad1cb9dc, and the file has to be on the path. An
-    ' editor that cannot have it is Breeze Light, which is what it was before.
+    ' except: under the print theme when the entry point found the print theme
+    ' usable (`app.qt_print_theme_ok`), and under dark when Studio's own dark
+    ' editor theme is on disk. `theme:` takes a theme NAME since gBASIC
+    ' ad1cb9dc, and the file has to be on the path. An editor that cannot have
+    ' the print theme is Breeze Light, as it was before.
     function editor_theme(app)
         t = app.model.settings["theme"]
         if is_string(t) then
@@ -205,6 +254,11 @@ library studio_style
                 if default(app["qt_print_theme_ok"], false) = true then
                     return studio_style.print_editor_theme()
                 end if
+            end if
+        end if
+        if studio_style.qt_source_theme(t) = "dark" then
+            if studio_style.dark_editor_theme_available() then
+                return studio_style.dark_editor_theme()
             end if
         end if
         return studio_style.qt_source_theme(t)

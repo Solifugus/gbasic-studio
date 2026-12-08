@@ -40,7 +40,10 @@
   editor built: light (theme not probed)
   editor built: light (probe refused it)
   editor built: gBASIC Studio Print (probe took it)
-  and under dark, probed: dark
+  and under dark, probed: gBASIC Studio Dark
+  dark theme found with share/ on the path: true
+  ... with a path that lacks it: false
+  ... on Windows: false
   theme is the print one: true   not the dark one: true
   system sets no theme: true
   gray: bg, base, ctl, hi, fg, faint, line, sel, on_sel, accent, error

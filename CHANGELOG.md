@@ -11,6 +11,11 @@ The release is cut when that gBASIC is published.
 
 ### The editor and the window
 
+- Dark has Byte Beaver's colours: the navy, teal and amber of the gBASIC
+  mascot art on the site and the books' covers, with cream text, and an
+  editor theme of its own to match (keywords amber, built-ins teal,
+  strings cream-gold, numbers copper), so the code no longer sits in a
+  grey box inside the window.
 - Workspaces are the one unit you work in. New Project… (in the Workspace
   menu) makes the project folder and, usually, a workspace of its own named
   after it -- or adds it to the workspace you are in. It starts in

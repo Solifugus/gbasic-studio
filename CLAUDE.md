@@ -3485,6 +3485,24 @@ since a file that cannot mention GTK cannot load it for anyone.
 
 ### Studio's own dark sheet (STU-19)
 
+- **Dark is Byte Beaver's colours (2026-12-08, Matthew).** The palette was
+  sampled from gBASIC's mascot art (README banner, book covers): navy-slate
+  grounds, teal selection, amber accent, cream text -- `dark_palette()`'s
+  values changed and nothing else about it. The editor gets a theme of its
+  own, `share/org.kde.syntax-highlighting/themes/studio-dark.theme` ("gBASIC
+  Studio Dark"), chosen by `studio_style.editor_theme` when the file is ON
+  XDG_DATA_DIRS (`dark_editor_theme_on`), where KSyntaxHighlighting looks
+  and the launcher puts share/ -- a file check, not the print theme's probe
+  window, which on a desktop would flash at every launch. The file merely
+  being in share/ was the first version, and the suite refused it: run
+  without the launcher, share/ is on no path and `ui.open` REFUSES the name,
+  so six window tiers would not build. The runner now puts share/ on
+  XDG_DATA_DIRS as the launcher does; without it (or on Windows, where Qt
+  does not read that variable) the editor is gBASIC's own dark. Drafted in a scratch
+  copy and compared by capture before it went in; a third theme was not
+  added, because Studio owns ONE dark look. Book figures keep the grey
+  print theme. A result block's BODY is still gBASIC's neutral grey.
+
 - **Studio owns ONE look — dark — and otherwise defers entirely.** Following
   the desktop left Studio no way to BE dark: Dark once produced a black editor
   inside a light window, "two applications sharing a frame". Under Qt the
