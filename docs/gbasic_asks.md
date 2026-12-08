@@ -101,6 +101,17 @@ The ASKING table block is built and NOT used, for the reason below.
   markdown part. *Meanwhile:* Studio's Assistant transcript keeps a
   follow-the-end decision itself and re-applies it on every poller tick
   (`studio_view_qt.follow_assistant`). DOGFOOD 2026-12-07.
+- **Landed as gBASIC 2eccd6c0, tried 2026-12-08 and NOT adopted.** In a
+  standalone window it holds: an append from the top follows to the end at
+  once (max 1129 read at once and 0.3 s later). In Studio's window it does
+  not: with the follow decision replaced by "append when the text only
+  grew, write otherwise, then put the view at the end if it was there",
+  `qtview_assistant` read a view put at the end at 73 as 193 of a larger
+  range on the next change, and its "a long conversation, the reader at
+  the end" went false (349 of 1706). The range still grows after an append
+  there; what differs from the standalone case (a tab not in front, the
+  window's width, the earlier writes) was not narrowed down. Studio keeps
+  `follow_assistant`. Passed to the gBASIC session.
 
 ## Proposed 2026-12-01 -- fixed-width records (Matthew: "build it in Studio and send gbasic the proposal")
 
