@@ -257,6 +257,33 @@ holds the login, and Studio reads back the answer.
 - For the user's own use on their own machine. Studio does not ship or
   proxy anybody's login.
 
+### Starting a project (Matthew, 2026-12-07)
+
+Reported: Project > New Project… offered `~/.gbasic-studio/projects`, a hidden
+folder; and a project the Assistant made (under `~/development`) never showed
+on the left, because the agent wrote it to disk and the bridge can only read.
+
+- **The default location is `~/projects`, and it is a setting** (Settings >
+  Default Project Folder…, a folder chooser). Matthew sets his to
+  `~/development`. New Project's Location starts there, editable as now;
+  `~/projects` is made at Create if it is not there. Nothing defaults into
+  Studio's own home.
+- **New Project asks where it goes in Studio**: "Open in a new workspace"
+  (the DEFAULT -- "not always but usually") or "Add to this workspace". A new
+  workspace is named after the project (made unique), holds the project
+  folder as its root, and opens `main.bas` when one was made.
+- **An agent lives in ONE workspace** -- "that is the arena for one agent
+  session", which may hold more than one project. Through the bridge it
+  gets two acting tools, on ITS bound workspace only, never another:
+  `new_project` (the same plan, defaults, templates and refusals as the
+  menu; the folder lands on the left of that workspace) and `add_folder`
+  (an existing folder into that workspace). Neither deletes or overwrites.
+  The bridge's instructions tell the agent to use them; the status line says
+  what was added. Behind a setting of their own, Let AI Change the
+  Workspace, off by default, separate from Let AI Sessions Connect (reading).
+- Studio does not watch the disk for folders an agent made: guessing which
+  new folder is "the project" would sometimes add the wrong one.
+
 ### Carried from earlier work
 
 - A person's walk-through of the released Studio (Matthew).
