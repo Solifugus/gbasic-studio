@@ -599,12 +599,12 @@ intuitive in the interface". The WORKSPACE is the one thing you work in,
 switch between, and the agent's arena; "project" means only the folder New
 Project sets up (main.bas, README, git, a licence).
 
-- **There is no Project menu.** Workspace: New Project…, New Workspace…,
-  Rename / Switch / Remove, Open Samples, Show Kept Drafts. File: Open File…
-  (Ctrl+O), Add Folder… (Ctrl+Shift+O), New File / Folder, Open Data File…,
-  Rename / Delete, **Remove Folder from Workspace** and **Add .gstudio.json
-  to Folder** (both act on the folder holding the selection), Reload, Close
-  Tab, the exports. The teaching cue is `workspace_menu`.
+- **There is no Project menu.** Workspace: New Project…, Add Existing
+  Project or Folder… (Ctrl+Shift+O), Remove Folder from Workspace (the
+  folder holding the selection), New Workspace…, Rename / Switch / Remove,
+  Open Samples, Show Kept Drafts. File: Open File… (Ctrl+O), New File /
+  Folder, Open Data File…, Rename / Delete, **Add .gstudio.json to Folder**,
+  Reload, Close Tab, the exports. The teaching cue is `workspace_menu`.
 - **New Project asks "Open in": a new workspace (the DEFAULT -- "not always
   but usually") or this workspace** (`place`, radios; `studio_ui.places`).
   A new workspace is named after the project (`_free_workspace_name`: "Alpha
@@ -628,18 +628,30 @@ Project sets up (main.bas, README, git, a licence).
 - `ui_newprojws` decides it headlessly; `ui_openfile` covers Open File… and
   the links.
 - **An agent adds to ITS workspace (2026-12-08)**: the bridge lists
-  `new_project` and `add_folder` (`studio_mcp._change_tools`) and refuses
-  both, naming the setting, unless Settings > Let AI Change the Workspace
-  (`settings.ai_change_workspace`, OFF) is on -- reading and changing are two
-  permissions. `studio_ui.agent_act` decides: New Project's own plan, ALWAYS
-  "this workspace" (an agent never makes another -- Matthew: "an agent lives
-  within a given workspace"), or Add Folder…. The window (`qt_ai_change`)
-  does the act with the session's workspace in front and puts the one on
-  screen back, so the window does not jump; the status line says "an AI
-  session made/added ...". The bridge's instructions tell the agent to use
-  `new_project` rather than make a folder itself. `qtview_bridge`: refused,
-  allowed, into A while B is on screen, B untouched, a nameless project
-  refused.
+  `new_project` and `add_folder` (`studio_mcp._change_tools`). With
+  Settings > Let AI Change the Workspace (`settings.ai_change_workspace`)
+  OFF, the PERSON IS ASKED (`qt_ai_ask`, the same day: Matthew's agent made
+  a project and could only tell him to add it himself): a small ordinary
+  window (`studio_shell_qt.ai_ask_window`, the act in words from
+  `studio_ui.agent_ask_text`) with Allow, Don't Allow and Always Allow
+  (which turns the setting on, `agent_answer`); closing it is Don't Allow
+  (`qt_ai_ask_tick`). The session's reply is DEFERRED -- `qt_ai_call`
+  answers "" and `qt_ai_answer` writes it -- one question at a time, a
+  second refused while one waits, and a session that closes takes its
+  question with it. Not a modal: the request arrives in a socket watcher.
+  Codex gets `tool_timeout_sec=900` (its MCP default is 60 s). With the
+  setting ON it just acts. `studio_ui.agent_act` decides: New Project's own
+  plan, ALWAYS "this workspace" (an agent never makes another -- Matthew:
+  "an agent lives within a given workspace"), or Add Folder…. The window
+  (`qt_ai_do`) does the act with the session's workspace in front and puts
+  the one on screen back, so the window does not jump; the status line says
+  "an AI session made/added ...". The bridge's instructions tell the agent
+  to use `new_project` rather than make a folder itself, and not to go
+  around a no. `qtview_bridge`: Don't Allow, closed, Allow into A while B
+  is on screen, Always Allow, B untouched, a nameless project refused.
+- **Add Existing Project or Folder… and Remove Folder from Workspace are in
+  the Workspace menu** (2026-12-08; Matthew looked for "add project"
+  there), beside New Project….
 
 ### The Assistant: a centre tab, one conversation per workspace (2026-12-06)
 

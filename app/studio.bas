@@ -2110,6 +2110,10 @@ function qt_ai_start()
 end function
 
 function qt_ai_stop()
+    if G.ai_ask != nothing then
+        G.ai_ask = nothing
+        z = ui.close(G.aiaskwin)
+    end if
     for each s in G.ai_sessions
         z = s.conn.close()
     end for
@@ -2163,6 +2167,12 @@ function qt_ai_event(e)
     if e.kind = "closed" then
         kept = []
         gone = ""
+        if G.ai_ask != nothing then
+            if G.ai_ask.sid = e.connection.id then
+                G.ai_ask = nothing
+                z = ui.close(G.aiaskwin)
+            end if
+        end if
         for each s in G.ai_sessions
             if s.id = e.connection.id then
                 gone = s.ws_name
@@ -2271,7 +2281,11 @@ function qt_ai_line(cid, line)
         end if
         return nothing
     end if
-    n = s.conn.write(qt_ai_call(s, d.call) + chr(10))
+    ' "" is a reply DEFERRED: the person is being asked (`qt_ai_ask`).
+    reply = qt_ai_call(s, d.call)
+    if reply != "" then
+        n = s.conn.write(reply + chr(10))
+    end if
     return nothing
 end function
 
@@ -2321,8 +2335,91 @@ end function
 ' line says what an AI session did.
 function qt_ai_change(s, c)
     if not studio_ui.ai_change(G.app) then
-        return studio_mcp.call_reply(c.id, [studio_mcp.text_block(c.name + " is refused: changing the workspace is off in this Studio (Settings > Let AI Change the Workspace). Ask the person to turn it on, or to use File > Add Folder…")], true)
+        return qt_ai_ask(s, c)
     end if
+    return qt_ai_do(s, c)
+end function
+
+' THE PERSON IS ASKED (2026-12-08; it was a refusal, and Matthew's agent
+' made a project it then could not add). A small ordinary window says what
+' the session wants; the reply waits until it is answered -- "" here means
+' deferred -- and is written by `qt_ai_answer`. One question at a time: a
+' second request while one waits is refused, saying so.
+function qt_ai_ask(s, c)
+    if G.ai_ask != nothing then
+        return studio_mcp.call_reply(c.id, [studio_mcp.text_block(c.name + " is refused: another AI request is already waiting for the person's answer. Try again once they have answered it.")], true)
+    end if
+    a = G.app
+    if a.model.workspace.id != s.ws_id then
+        a = studio.switch_workspace(G.app, s.ws_id)
+    end if
+    text = studio_ui.agent_ask_text(a, c.name, default(c.args, {}), studio_ui.home_dir())
+    G.ai_ask = { sid: s.id, c: c, text: text }
+    G.aiaskwin = qt_on(qt_on(qt_on(studio_shell_qt.ai_ask_window(text),
+                 "ask_once", "pressed", on_qt_ask_once),
+                 "ask_always", "pressed", on_qt_ask_always),
+                 "ask_no", "pressed", on_qt_ask_no)
+    z = ui.open(G.aiaskwin)
+    z = ui.invoke(G.aiaskwin, "ask_once", "focus")
+    G.last_action = "ai-asks"
+    G.last_detail = s.ws_name
+    z = qt_redraw()
+    return ""
+end function
+
+function on_qt_ask_once()
+    return qt_ai_answer("once")
+end function
+
+function on_qt_ask_always()
+    return qt_ai_answer("always")
+end function
+
+function on_qt_ask_no()
+    return qt_ai_answer("no")
+end function
+
+' The answer, from a button or from the window being closed (the poller's
+' `qt_ai_ask_tick`: closing is Don't Allow). The session's reply is written
+' now; a session that went away meanwhile gets nothing, and nothing is done.
+function qt_ai_answer(answer)
+    if G.ai_ask = nothing then
+        return nothing
+    end if
+    p = G.ai_ask
+    G.ai_ask = nothing
+    if ui.is_open(G.aiaskwin) then
+        z = ui.close(G.aiaskwin)
+    end if
+    r = studio_ui.agent_answer(G.app, answer)
+    G.app = r.app
+    s = qt_ai_session(p.sid)
+    if s = nothing then
+        return qt_redraw()
+    end if
+    if r.allow then
+        reply = qt_ai_do(s, p.c)
+    else
+        reply = studio_mcp.call_reply(p.c.id, [studio_mcp.text_block(p.c.name + " was not allowed: the person was asked in Studio and said no. Do not try it another way; they can add it themselves with Workspace > Add Existing Project or Folder…")], true)
+        G.last_action = "ai-ask-declined"
+        G.last_detail = s.ws_name
+    end if
+    n = s.conn.write(reply + chr(10))
+    return qt_redraw()
+end function
+
+function qt_ai_ask_tick()
+    if G.ai_ask = nothing then
+        return nothing
+    end if
+    if not ui.is_open(G.aiaskwin) then
+        return qt_ai_answer("no")
+    end if
+    return nothing
+end function
+
+' The act itself, the session's workspace in front.
+function qt_ai_do(s, c)
     G.app = qt_sync_buffer(G.app)
     G.app = qt_sync_caret(G.app)
     front = G.app.model.workspace.id
@@ -2469,6 +2566,23 @@ function qt_control_tick()
         z = ui.invoke(G.win, qt_item("ai-change"), "press")
         ok{file} = G.control + "/ai-change-done"
         write(ok, G.last_action)
+    end if
+    ' "ai-ask": once | always | no -- the asking window's button pressed,
+    ' once that window is up (the request may still be on its way).
+    aa{file} = G.control + "/ai-ask"
+    if exists(aa) and G.ai_ask != nothing then
+        if ui.is_open(G.aiaskwin) then
+            b = trim(read(aa))
+            delete(aa)
+            text = G.ai_ask.text
+            if b = "close" then
+                z = ui.close(G.aiaskwin)
+            else
+                z = ui.invoke(G.aiaskwin, "ask_" + b, "press")
+            end if
+            ok{file} = G.control + "/ai-ask-done"
+            write(ok, text)
+        end if
     end if
     q{file} = G.control + "/quit"
     if exists(q) then
@@ -4504,6 +4618,9 @@ program main(args)
           ' A tier's answer for the next dialog (a path, or "" to cancel) and
           ' what that dialog said it was -- `qtview_open` answers the chooser.
           answer: "", dialog_seen: nothing,
+          ' An AI session's change waiting for the person's answer
+          ' ({ sid, c, text }), and the window asking it -- `qt_ai_ask`.
+          ai_ask: nothing, aiaskwin: nothing,
           ' Wheel turn not yet spent as a zoom step -- see `on_qt_editor_wheel`.
           wheel_acc: 0,
           ' Ticks left before the console's first-layout height cap comes off
@@ -7301,6 +7418,7 @@ program main(args)
                 end if
                 ' THE ASSISTANT'S REPLIES, filed where they were asked for.
                 z = qt_assistant_tick()
+                z = qt_ai_ask_tick()
                 if studio_ui.assistant_open(G.app) then
                     G.app = studio_view_qt.follow_assistant(G.win, G.app)
                 end if

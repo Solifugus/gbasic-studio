@@ -1,8 +1,10 @@
 == the header menus ==
 Workspace (workspace)
   new-project       New Project…
-  new-workspace     New Workspace…
+  open-folder       Add Existing Project or Folder…
+  close-project     Remove Folder from Workspace
   --
+  new-workspace     New Workspace…
   rename-workspace  Rename Workspace…
   switch-workspace  Switch Workspace…
   remove-workspace  Remove Workspace
@@ -19,7 +21,6 @@ View (view)
   show-git          Git
 File (file)
   add-file          Open File…
-  open-folder       Add Folder…
   --
   new-file          New File
   new-folder        New Folder
@@ -28,7 +29,6 @@ File (file)
   rename            Rename Selected
   delete            Delete Selected
   --
-  close-project     Remove Folder from Workspace
   project-file      Add .gstudio.json to Folder
   --
   reload            Reload Changed Files

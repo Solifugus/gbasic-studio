@@ -402,6 +402,9 @@ library studio_assistant
     ' given, and its tools -- read-only -- approved in advance (Codex's own
     ' `exec` would otherwise refuse them: measured, "MCP tool call requires
     ' approval, but approval policy is never").
+    ' `tool_timeout_sec`: Codex gives an MCP call 60 s by default, and
+    ' new_project / add_folder may wait for the person to answer Studio's
+    ' question (`qt_ai_ask`).
     function codex_mcp_args(home, ws_id)
         args = ["bridge", home, "--workspace", ws_id, "--socket", studio_bridge.socket_path(home)]
         quoted = []
@@ -418,7 +421,8 @@ library studio_assistant
         return ["-c", "mcp_servers.studio.command=" + studio_assistant._toml(studio_assistant._launcher()),
                 "-c", "mcp_servers.studio.args=[" + join(quoted, ",") + "]",
                 "-c", "mcp_servers.studio.env={" + join(e, ",") + "}",
-                "-c", "mcp_servers.studio.default_tools_approval_mode=\"approve\""]
+                "-c", "mcp_servers.studio.default_tools_approval_mode=\"approve\"",
+                "-c", "mcp_servers.studio.tool_timeout_sec=900"]
     end function
 
     function uuid4()

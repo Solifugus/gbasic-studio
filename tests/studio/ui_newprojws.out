@@ -19,5 +19,5 @@ the default folder, unset: ~/projects, open in: a new workspace
 -> Create, asking for a new workspace: project-created Gamma — main.bas
   workspaces: ["ws","Alpha","Alpha 2","Gamma"], in front: Gamma, its folders: 1
 -- the menus --
-  Workspace: New Project…, New Workspace…, |, Rename Workspace…, Switch Workspace…, Remove Workspace, |, Open Samples, Show Kept Drafts
-  File: Open File…, Add Folder…, |, New File, New Folder, Open Data File…, |, Rename Selected, Delete Selected, |, Remove Folder from Workspace, Add .gstudio.json to Folder, |, Reload Changed Files, Close Tab, |, Export as Markdown, Export as Measured Program
+  Workspace: New Project…, Add Existing Project or Folder…, Remove Folder from Workspace, |, New Workspace…, Rename Workspace…, Switch Workspace…, Remove Workspace, |, Open Samples, Show Kept Drafts
+  File: Open File…, |, New File, New Folder, Open Data File…, |, Rename Selected, Delete Selected, |, Add .gstudio.json to Folder, |, Reload Changed Files, Close Tab, |, Export as Markdown, Export as Measured Program

@@ -729,6 +729,34 @@ end function
 ' window whose parts change under a selection handler is a parent rebuilt out
 ' from under whatever had focus.
 
+' ---- An AI session asks to change its workspace -----------------------------
+'
+' When Let AI Change the Workspace is off, an agent's new_project or
+' add_folder is ASKED of the person here rather than refused (Matthew,
+' 2026-12-08: the agent made a project and could not add it). An ordinary
+' window, not a modal: the request waits in the bridge for the answer, and
+' the window's own loop keeps running. Closing it is "Don't allow".
+
+function ai_ask_window_name()
+    return "aiaskwin"
+end function
+
+function ai_ask_window(text)
+    u = studio_style.unit()
+    return { kind: "window", name: studio_shell_qt.ai_ask_window_name(),
+             options: { title: "gBASIC Studio — an AI session asks", width: 520, height: 180 },
+             items: [ box("column", { margin: u * 2, spacing: u }, [
+                 part("text", "ask_head", { label: "Allow this change to the workspace?", bold: true }),
+                 part("text", "ask_text", { label: text, wrap: true }),
+                 bare("stretch"),
+                 box("row", { margin: 0, spacing: u }, [
+                     part("button", "ask_always", { label: "Always Allow",
+                          tip: "Allow this, and turn on Settings > Let AI Change the Workspace so AI sessions are not asked again" }),
+                     bare("stretch"),
+                     part("button", "ask_no", { label: "Don't Allow" }),
+                     part("button", "ask_once", { label: "Allow" }) ]) ]) ] }
+end function
+
 function snippet_window_name()
     return "snipwin"
 end function
@@ -1362,7 +1390,7 @@ function _browser(app)
             part("choice", studio_shell_qt.part_ws_pick(),
                  { tip: "The workspace: the work you come back to. Switch Workspace… (Ctrl+Alt+W) opens this list.", grow: 1 }),
             part("button", studio_shell_qt.part_ws_new(),
-                 { label: "+", tip: "New workspace: you are asked for its name. Then add folders and files to it with Project > Add Folder… and Add File…." }) ]),
+                 { label: "+", tip: "New workspace: you are asked for its name. Then add to it with Workspace > Add Existing Project or Folder… and File > Open File…." }) ]),
         show_tree(studio_shell_qt.part_browser(),
                   studio_shell_qt.nav_subject(),
                   [ column_of("text", "File"),

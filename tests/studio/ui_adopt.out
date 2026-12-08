@@ -2,7 +2,7 @@
 nav rows=3
   [info] (no workspace open)
   [info] New Project starts a fresh one
-  [info] or Add Folder… adds a folder you already have
+  [info] or Add Existing Project or Folder… (Workspace menu)
 selected=
 tabs=0
 -> Open Folder: adopted proj-1 ui_adopt_proj
@@ -42,7 +42,7 @@ selected=ui_adopt_proj
 tabs=0
 == and what those two SAY, which is the whole point of them ==
 no folder: no folder at /srv/projects/ghost
-no path:   type a folder path into the name field, then press Add Folder
+no path:   type a folder path into the name field, then press Add Existing Project or Folder
 == a path as a PERSON types it ==
 ~             -> /home/u
 ~/dev/gdash   -> /home/u/dev/gdash

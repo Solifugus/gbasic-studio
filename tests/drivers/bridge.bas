@@ -47,14 +47,36 @@ function client(home, ws)
   return { h: h, buf: "" }
 end function
 
-' One request, and its reply: { c, reply } -- the reply decoded, or a
-' record saying it never came.
-function rpc(c, id, method, params)
+' One request sent, its reply not waited for (`rpc` with no method waits).
+function send_only(c, id, method, params)
   req = { jsonrpc: "2.0", id: id, method: method }
   if params != nothing then
     req["params"] = params
   end if
   n = c.h.write(json_encode(req) + "\n")
+  return c
+end function
+
+' The window's question answered (once | always | no | close), and what it
+' asked, paths reduced.
+function asked(home, answer, beta)
+  f{file} = home + "/control/ai-ask"
+  write(f, answer)
+  if not wait_file(home + "/control/ai-ask-done", 20) then
+    return ""
+  end if
+  a{file} = home + "/control/ai-ask-done"
+  t = read(a)
+  delete(a)
+  return replace(replace(t, beta, "<beta>"), home, "<home>")
+end function
+
+' One request, and its reply: { c, reply } -- the reply decoded, or a
+' record saying it never came.
+function rpc(c, id, method, params)
+  if method != "" then
+    c = send_only(c, id, method, params)
+  end if
   deadline = monotonic() + 20
   while monotonic() < deadline
     r = process.read(c.h)
@@ -200,18 +222,28 @@ program main(args)
   c1 = r.c
   print "  " + said(r, home)
 
-  print "-- a client adds to ITS workspace: off until the person allows it"
-  r = rpc(c3, 60, "tools/call", { name: "add_folder", arguments: { path: beta } })
+  print "-- a client adds to ITS workspace: the person is ASKED, unless they turned it on"
+  c3 = send_only(c3, 58, "tools/call", { name: "add_folder", arguments: { path: beta } })
+  print "  asked: " + asked(home, "no", beta)
+  r = rpc(c3, 58, "", nothing)
   c3 = r.c
-  print "  " + said(r, home)
-  print "  Let AI Change the Workspace pressed: " + string(control(home, "ai-change", "", "ai-change-done"))
-  r = rpc(c3, 61, "tools/call", { name: "add_folder", arguments: { path: beta } })
+  print "  Don't Allow: " + said(r, home)
+  c3 = send_only(c3, 59, "tools/call", { name: "add_folder", arguments: { path: beta } })
+  print "  asked again, and the window closed: " + string(asked(home, "close", beta) != "")
+  r = rpc(c3, 59, "", nothing)
   c3 = r.c
-  print "  add_folder beta into A, with B in front: " + replace(said(r, home), beta, "<beta>")
-  r = rpc(c3, 62, "tools/call", { name: "new_project", arguments: { name: "Gamma", location: home + "/made" } })
+  print "  closed: " + said(r, home)
+  c3 = send_only(c3, 61, "tools/call", { name: "add_folder", arguments: { path: beta } })
+  print "  asked: " + string(asked(home, "once", beta) != "")
+  r = rpc(c3, 61, "", nothing)
+  c3 = r.c
+  print "  Allow -- add_folder beta into A, with B in front: " + replace(said(r, home), beta, "<beta>")
+  c3 = send_only(c3, 62, "tools/call", { name: "new_project", arguments: { name: "Gamma", location: home + "/made" } })
+  print "  asked: " + asked(home, "always", beta)
+  r = rpc(c3, 62, "", nothing)
   c3 = r.c
   made = try_decode(r.reply.result.content[0].text)
-  print "  new_project Gamma: " + string(made.ok) + ", into " + made.value.workspace + ", " + made.value.files
+  print "  Always Allow -- new_project Gamma: " + string(made.ok) + ", into " + made.value.workspace + ", " + made.value.files
   r = rpc(c3, 63, "tools/call", { name: "new_project", arguments: { name: "" } })
   c3 = r.c
   print "  new_project with no name: " + said(r, home)

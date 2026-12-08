@@ -21,10 +21,13 @@ The release is cut when that gBASIC is published.
 - While the Assistant works, its tab shows a moving busy bar and a clock:
   how long it has been working, and how long since it last said anything.
 - An AI session connected through the bridge can start a project in its own
-  workspace, or add a folder to it, when Settings > Let AI Change the
-  Workspace is on (off by default); it can change nothing else.
-- File > Open File… (Ctrl+O) and Add Folder… (Ctrl+Shift+O); a file or
-  folder named in the Assistant's transcript opens when its link is pressed.
+  workspace, or add a folder to it. Studio asks you first, in a small
+  window: Allow, Don't Allow, or Always Allow (which turns on Settings >
+  Let AI Change the Workspace, so you are not asked again). It can change
+  nothing else.
+- Workspace > Add Existing Project or Folder… (Ctrl+Shift+O) and Remove
+  Folder from Workspace; File > Open File… (Ctrl+O). A file or folder named
+  in the Assistant's transcript opens when its link is pressed.
 - A Qt window on gBASIC's own GUI module: a file tree, tabbed editors with
   gBASIC highlighting and line numbers, a console, and dockable panes for
   results, tables, branches, git and the assistant -- arranged as you leave

@@ -1,7 +1,7 @@
 -- a cold home --
   0 (no workspace open)
   0 New Project starts a fresh one
-  0 or Add Folder… adds a folder you already have
+  0 or Add Existing Project or Folder… (Workspace menu)
   tabs: ["(no document)"]
 pressing New Project
   its window is open=true

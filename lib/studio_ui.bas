@@ -503,13 +503,13 @@ library studio_ui
             ' named here, because neither is guessable from a row of buttons and
             ' a field labelled "name".
             rows = append(rows, studio_ui._row("info", "New Project starts a fresh one", 0, "", "", ""))
-            rows = append(rows, studio_ui._row("info", "or Add Folder… adds a folder you already have", 0, "", "", ""))
+            rows = append(rows, studio_ui._row("info", "or Add Existing Project or Folder… (Workspace menu)", 0, "", "", ""))
             return rows
         end if
         ' No "Workspace: ..." heading: the window's workspace drop-down says
         ' which workspace this is.
         if count(ws.projects) = 0 and count(ws.files) = 0 then
-            rows = append(rows, studio_ui._row("info", "Add Folder… or Add File… puts work here", 0, "", "", ""))
+            rows = append(rows, studio_ui._row("info", "Workspace menu: New Project… or Add Existing Project or Folder…", 0, "", "", ""))
             return rows
         end if
         ' EVERY root, each expandable on its own, so several folders can be
@@ -3792,6 +3792,38 @@ library studio_ui
         return { app: app, ok: false, action: "none", detail: "", text: "no such tool: " + name }
     end function
 
+    ' WHAT THE PERSON IS ASKED when an AI session wants to change its
+    ' workspace and Let AI Change the Workspace is off: the act in their
+    ' words, from the call's own arguments. `app` has the session's
+    ' workspace in front.
+    function agent_ask_text(app, name, a, home)
+        ws_name = app.model.workspace.name
+        if name = "new_project" then
+            loc = default(a["location"], "")
+            if not is_string(loc) or trim(loc) = "" then
+                loc = studio_ui.projects_dir(app)
+            end if
+            return "An AI session in workspace \"" + ws_name + "\" wants to make a new project, \"" + trim(string(default(a["name"], ""))) + "\", in " + studio_ui.tilde_path(trim(loc), home) + ", and add it to that workspace."
+        end if
+        path = default(a["path"], "")
+        if not is_string(path) then
+            path = ""
+        end if
+        return "An AI session in workspace \"" + ws_name + "\" wants to add the folder " + studio_ui.tilde_path(trim(path), home) + " to that workspace."
+    end function
+
+    ' The person's answer: "once", "always" (Let AI Change the Workspace
+    ' turned on, and this one allowed) or "no". Answers { app, allow }.
+    function agent_answer(app, answer)
+        if answer = "always" then
+            if not studio_ui.ai_change(app) then
+                app = studio_ui.toggle_ai_change(app).app
+            end if
+            return { app: app, allow: true }
+        end if
+        return { app: app, allow: answer = "once" }
+    end function
+
     function toggle_ai_connect(app)
         st = app.model.settings
         now = not studio_ui.ai_connect(app)
@@ -3870,24 +3902,25 @@ library studio_ui
         out = []
         ' ONE UNIT IN THE WINDOW: the workspace (Matthew, 2026-12-07: a
         ' project and a workspace "should be clear and intuitive"). New
-        ' Project makes a folder AND, usually, a workspace for it; the folders
-        ' themselves are File's (Add Folder…, Remove Folder from Workspace).
+        ' Project makes a folder AND, usually, a workspace for it. What goes
+        ' INTO the workspace is here too (2026-12-08: Matthew looked for "add
+        ' project" under Workspace, and it was File's Add Folder…).
         out = append(out, { id: "workspace", label: "Workspace",
-                            items: ["new-project", "new-workspace", "-",
-                                    "rename-workspace", "switch-workspace", "remove-workspace", "-",
+                            items: ["new-project", "open-folder", "close-project", "-",
+                                    "new-workspace", "rename-workspace", "switch-workspace", "remove-workspace", "-",
                                     "open-samples", "kept-drafts"] })
         ' VIEW: every pane's × only HIDES it, and this is how it comes back
         ' (Matthew, 2026-12-07: "it just disappears the pane").
         out = append(out, { id: "view", label: "View",
                             items: ["show-files", "show-console", "show-search", "-",
                                     "show-section", "show-branches", "show-git"] })
-        ' FILE opens: Open File… and Add Folder… are where a person looks for
-        ' them (Matthew, 2026-12-07), and were under Project.
+        ' FILE opens: Open File… is where a person looks for it (Matthew,
+        ' 2026-12-07).
         out = append(out, { id: "file", label: "File",
-                            items: ["add-file", "open-folder", "-",
+                            items: ["add-file", "-",
                                     "new-file", "new-folder", "open-data", "-",
                                     "rename", "delete", "-",
-                                    "close-project", "project-file", "-",
+                                    "project-file", "-",
                                     "reload", "close-tab", "-",
                                     "export-md", "export-measured"] })
         ' Notepad++'s Search menu: Find and Replace open the one window (Ctrl+H
@@ -3956,7 +3989,7 @@ library studio_ui
             return "New Project…"
         end if
         if action = "open-folder" then
-            return "Add Folder…"
+            return "Add Existing Project or Folder…"
         end if
         if action = "add-file" then
             return "Open File…"
@@ -4271,7 +4304,7 @@ library studio_ui
             return "Make a new project folder -- name it, choose where it goes on disk, pick what to create -- and open it in a workspace of its own, or in this one."
         end if
         if action = "open-folder" then
-            return "Choose a folder to add to this workspace as a root: a project or a plain reference folder. The chooser starts at a path typed in the name field, if there is one."
+            return "Choose a folder to add to this workspace: a project you already have, or any folder you want beside your work. The chooser starts at a path typed in the name field, if there is one."
         end if
         if action = "add-file" then
             return "Choose a file and open it in a tab. A file outside this workspace's folders is added beside them in the Files pane, so it is there to come back to."
@@ -4331,7 +4364,7 @@ library studio_ui
             return "Choose the folder New Project starts in. ~/projects until you choose another."
         end if
         if action = "close-project" then
-            return "Take the folder holding the current selection out of this workspace, and close its tabs here. The folder is untouched and Add Folder puts it back."
+            return "Take the folder holding the current selection out of this workspace, and close its tabs here. The folder is untouched and Add Existing Project or Folder puts it back."
         end if
         if action = "new-file" then
             return "Create a file named by the header field — in the selected folder, the folder holding the selected file, or the project root."
@@ -4913,7 +4946,7 @@ library studio_ui
             return "no folder at " + detail
         end if
         if action = "no-path" then
-            return "type a folder path into the name field, then press Add Folder"
+            return "type a folder path into the name field, then press Add Existing Project or Folder"
         end if
         ' Named, so it reads as a statement about THIS file rather than about
         ' the button. Studio opens supporting files on purpose; it just cannot
@@ -4964,6 +4997,12 @@ library studio_ui
         end if
         if action = "ai-folder-added" then
             return "an AI session added " + detail
+        end if
+        if action = "ai-asks" then
+            return "an AI session in " + detail + " asks to change its workspace -- answer in the window it opened"
+        end if
+        if action = "ai-ask-declined" then
+            return "not allowed: the AI session in " + detail + " was told no"
         end if
         if action = "code-shown" then
             return "showing " + detail + " -- Clear Marks (Search menu) takes the highlight off"
@@ -5071,7 +5110,7 @@ library studio_ui
             return "removed " + leaf + " from the workspace — the file is untouched"
         end if
         if action = "is-folder" then
-            return detail + " is a folder — Add Folder adds one"
+            return detail + " is a folder — Add Existing Project or Folder adds one"
         end if
         if action = "no-file" then
             return "no file at " + detail

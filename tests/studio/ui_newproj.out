@@ -2,7 +2,7 @@
 nav rows=3
   [info] (no workspace open)
   [info] New Project starts a fresh one
-  [info] or Add Folder… adds a folder you already have
+  [info] or Add Existing Project or Folder… (Workspace menu)
 selected=
 tabs=0
 -> New Project: created proj-1 Project 1

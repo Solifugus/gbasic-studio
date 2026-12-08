@@ -378,18 +378,19 @@ library studio_mcp
     end function
 
     ' The two that CHANGE something, and only the session's own workspace
-    ' -- refused unless the person turned on Let AI Change the Workspace.
+    ' -- asked of the person in the window unless they turned on Let AI
+    ' Change the Workspace.
     ' Listed either way, so an agent knows what to ask for.
     function _change_tools()
         return [ { name: "new_project", tier: "local",
-                   description: "Make a new gBASIC project folder (main.bas, and a README or a git repository if asked) and add it to THIS session's workspace in gBASIC Studio, so the person sees it on the left. Use this rather than making a project folder yourself. Allowed only while the person has Settings > Let AI Change the Workspace on.",
+                   description: "Make a new gBASIC project folder (main.bas, and a README or a git repository if asked) and add it to THIS session's workspace in gBASIC Studio, so the person sees it on the left. Use this rather than making a project folder yourself. Unless the person has Settings > Let AI Change the Workspace on, Studio asks them first and this call waits for their answer.",
                    schema: { type: "object",
                              properties: { name: { type: "string", description: "The project's name; its folder is a slug of it." },
                                            location: { type: "string", description: "The folder to make it in. Default: the person's Default Project Folder." },
                                            readme: { type: "boolean" }, git: { type: "boolean" } },
                              required: ["name"] } },
                  { name: "add_folder", tier: "local",
-                   description: "Add an existing folder to THIS session's workspace in gBASIC Studio, beside its other folders. Allowed only while the person has Settings > Let AI Change the Workspace on.",
+                   description: "Add an existing folder to THIS session's workspace in gBASIC Studio, beside its other folders. Unless the person has Settings > Let AI Change the Workspace on, Studio asks them first and this call waits for their answer.",
                    schema: { type: "object",
                              properties: { path: { type: "string", description: "The folder, absolute or starting with ~/." } },
                              required: ["path"] } } ]
@@ -434,7 +435,7 @@ library studio_mcp
     end function
 
     function bridge_instructions(ws_name)
-        return "gBASIC Studio, the IDE the person has open, through its bridge. This session is bound to the workspace '" + ws_name + "' (call workspace for what is in it): every tool answers about that workspace, whichever one is on the person's screen. The tools READ files, sections, runs and their results, except two that ADD to this workspace -- new_project and add_folder -- and only while the person has Settings > Let AI Change the Workspace on. When you start a project for the person, use new_project rather than making its folder yourself, so it shows in Studio. To point the person at code, call show_code, or write file:line (or file:line-line) in your reply, which they can click."
+        return "gBASIC Studio, the IDE the person has open, through its bridge. This session is bound to the workspace '" + ws_name + "' (call workspace for what is in it): every tool answers about that workspace, whichever one is on the person's screen. The tools READ files, sections, runs and their results, except two that ADD to this workspace -- new_project and add_folder -- and unless the person has Settings > Let AI Change the Workspace on, Studio asks them in its window first and the call waits for the answer; if they say no, do not do it another way. When you start a project for the person, use new_project rather than making its folder yourself, so it shows in Studio. To point the person at code, call show_code, or write file:line (or file:line-line) in your reply, which they can click."
     end function
 
     ' One request line from a bridged client, decided: initialize and
