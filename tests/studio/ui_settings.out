@@ -11,6 +11,7 @@
   show-prose      ● Show documentation comments as prose
   --
   ai-connect      ○ Let AI Sessions Connect
+  ai-change       ○ Let AI Change the Workspace
   --
   projects-dir    Default Project Folder…
   restore-session ● Reopen last session on start

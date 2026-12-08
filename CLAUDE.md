@@ -627,9 +627,19 @@ Project sets up (main.bas, README, git, a licence).
   now carries it in its links.
 - `ui_newprojws` decides it headlessly; `ui_openfile` covers Open File… and
   the links.
-- **Not yet (docs/ROADMAP.md):** an agent's `new_project` / `add_folder`
-  through the bridge, on its own workspace, behind Let AI Change the
-  Workspace.
+- **An agent adds to ITS workspace (2026-12-08)**: the bridge lists
+  `new_project` and `add_folder` (`studio_mcp._change_tools`) and refuses
+  both, naming the setting, unless Settings > Let AI Change the Workspace
+  (`settings.ai_change_workspace`, OFF) is on -- reading and changing are two
+  permissions. `studio_ui.agent_act` decides: New Project's own plan, ALWAYS
+  "this workspace" (an agent never makes another -- Matthew: "an agent lives
+  within a given workspace"), or Add Folder…. The window (`qt_ai_change`)
+  does the act with the session's workspace in front and puts the one on
+  screen back, so the window does not jump; the status line says "an AI
+  session made/added ...". The bridge's instructions tell the agent to use
+  `new_project` rather than make a folder itself. `qtview_bridge`: refused,
+  allowed, into A while B is on screen, B untouched, a nameless project
+  refused.
 
 ### The Assistant: a centre tab, one conversation per workspace (2026-12-06)
 

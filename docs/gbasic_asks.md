@@ -95,6 +95,10 @@ The ASKING table block is built and NOT used, for the reason below.
   palette it does not show against. Asked: draw radios from the theme too
   (a ring in `faint`, the chosen one filled in `fg` or from an icon field).
   *Meanwhile:* the labels say what each choice is; the selected dot shows.
+- **Sent 2026-12-08; built in gBASIC 205a7dd7** (unpushed then): every
+  `ui.theme` record draws a radio's ring in `faint` over `base`, `fg` on
+  hover, the chosen one filled in `fg` -- no new theme field. Studio needs
+  nothing but the install; look at New Project and Find in Dark after it.
 
 ## Queued -- which tabbed dock is in front (2026-12-01)
 

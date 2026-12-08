@@ -168,6 +168,10 @@ library studio_model
             ' Whether an AI session (Claude Code, through `./studio bridge`) may
             ' connect to this window. OFF: an opt-in, made in Settings.
             ai_connect: false,
+            ' Whether such a session may ADD to the workspace it is bound to
+            ' -- a new project, an existing folder (`new_project`,
+            ' `add_folder`). OFF: reading and changing are two permissions.
+            ai_change_workspace: false,
             ' Who answers in the Assistant tab: "provider" (an API key, one
             ' request at a time) or "claude-code" (the Claude Code CLI on the
             ' person's own sign-in, a conversation it keeps per workspace).

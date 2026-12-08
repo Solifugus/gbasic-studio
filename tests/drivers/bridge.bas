@@ -200,6 +200,33 @@ program main(args)
   c1 = r.c
   print "  " + said(r, home)
 
+  print "-- a client adds to ITS workspace: off until the person allows it"
+  r = rpc(c3, 60, "tools/call", { name: "add_folder", arguments: { path: beta } })
+  c3 = r.c
+  print "  " + said(r, home)
+  print "  Let AI Change the Workspace pressed: " + string(control(home, "ai-change", "", "ai-change-done"))
+  r = rpc(c3, 61, "tools/call", { name: "add_folder", arguments: { path: beta } })
+  c3 = r.c
+  print "  add_folder beta into A, with B in front: " + replace(said(r, home), beta, "<beta>")
+  r = rpc(c3, 62, "tools/call", { name: "new_project", arguments: { name: "Gamma", location: home + "/made" } })
+  c3 = r.c
+  made = try_decode(r.reply.result.content[0].text)
+  print "  new_project Gamma: " + string(made.ok) + ", into " + made.value.workspace + ", " + made.value.files
+  r = rpc(c3, 63, "tools/call", { name: "new_project", arguments: { name: "" } })
+  c3 = r.c
+  print "  new_project with no name: " + said(r, home)
+  r = rpc(c3, 64, "tools/call", { name: "workspace", arguments: {} })
+  c3 = r.c
+  w = try_decode(r.reply.result.content[0].text).value
+  names = []
+  for each f in w.folders
+    names = append(names, f.name)
+  end for
+  print "  A now holds: " + join(names, ", ") + " (on screen: " + string(w.on_screen) + ")"
+  w = where(c2, 65, home)
+  c2 = w.c
+  print "  and B, still in front, is untouched -- client 2: " + w.text
+
   print "-- Let AI Sessions Connect turned off under client 1"
   print "  turned off: " + string(control(home, "ai-off", "", "ai-off-done"))
   r = rpc(c1, 91, "tools/call", { name: "workspace", arguments: {} })

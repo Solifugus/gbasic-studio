@@ -15,6 +15,9 @@ The release is cut when that gBASIC is published.
   menu) makes the project folder and, usually, a workspace of its own named
   after it -- or adds it to the workspace you are in. It starts in
   `~/projects`, or wherever Settings > Default Project Folder… says.
+- An AI session connected through the bridge can start a project in its own
+  workspace, or add a folder to it, when Settings > Let AI Change the
+  Workspace is on (off by default); it can change nothing else.
 - File > Open File… (Ctrl+O) and Add Folder… (Ctrl+Shift+O); a file or
   folder named in the Assistant's transcript opens when its link is pressed.
 - A Qt window on gBASIC's own GUI module: a file tree, tabbed editors with

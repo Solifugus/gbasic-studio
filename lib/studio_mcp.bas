@@ -377,8 +377,33 @@ library studio_mcp
                  schema: { type: "object", properties: {}, required: [] } }
     end function
 
+    ' The two that CHANGE something, and only the session's own workspace
+    ' -- refused unless the person turned on Let AI Change the Workspace.
+    ' Listed either way, so an agent knows what to ask for.
+    function _change_tools()
+        return [ { name: "new_project", tier: "local",
+                   description: "Make a new gBASIC project folder (main.bas, and a README or a git repository if asked) and add it to THIS session's workspace in gBASIC Studio, so the person sees it on the left. Use this rather than making a project folder yourself. Allowed only while the person has Settings > Let AI Change the Workspace on.",
+                   schema: { type: "object",
+                             properties: { name: { type: "string", description: "The project's name; its folder is a slug of it." },
+                                           location: { type: "string", description: "The folder to make it in. Default: the person's Default Project Folder." },
+                                           readme: { type: "boolean" }, git: { type: "boolean" } },
+                             required: ["name"] } },
+                 { name: "add_folder", tier: "local",
+                   description: "Add an existing folder to THIS session's workspace in gBASIC Studio, beside its other folders. Allowed only while the person has Settings > Let AI Change the Workspace on.",
+                   schema: { type: "object",
+                             properties: { path: { type: "string", description: "The folder, absolute or starting with ~/." } },
+                             required: ["path"] } } ]
+    end function
+
+    function is_change_tool(name)
+        return name = "new_project" or name = "add_folder"
+    end function
+
     function bridge_tools()
         out = [studio_mcp._workspace_tool()]
+        for each t in studio_mcp._change_tools()
+            out = append(out, t)
+        end for
         for each t in studio_tools.registry()
             if default(t["tier"], "read") = "read" then
                 out = append(out, { name: t.name, tier: "read", description: t.description, schema: t.schema })
@@ -397,7 +422,7 @@ library studio_mcp
     end function
 
     function bridge_instructions(ws_name)
-        return "gBASIC Studio, the IDE the person has open, through its bridge. This session is bound to the workspace '" + ws_name + "' (call workspace for what is in it): every tool answers about that workspace, whichever one is on the person's screen. The tools are READ-ONLY: they read files, sections, runs and their results; nothing here changes the window or the files."
+        return "gBASIC Studio, the IDE the person has open, through its bridge. This session is bound to the workspace '" + ws_name + "' (call workspace for what is in it): every tool answers about that workspace, whichever one is on the person's screen. The tools READ files, sections, runs and their results, except two that ADD to this workspace -- new_project and add_folder -- and only while the person has Settings > Let AI Change the Workspace on. When you start a project for the person, use new_project rather than making its folder yourself, so it shows in Studio."
     end function
 
     ' One request line from a bridged client, decided: initialize and

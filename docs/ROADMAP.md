@@ -259,9 +259,11 @@ holds the login, and Studio reads back the answer.
 
 ### Starting a project (Matthew, 2026-12-07)
 
-*Built 2026-12-07, except the agent's two tools:* the Default Project Folder
-setting, New Project's "Open in" (a new workspace by default), no Project
-menu (the workspace is the one unit; folders are File's). See CLAUDE.md.
+*Built 2026-12-07/08:* the Default Project Folder setting, New Project's
+"Open in" (a new workspace by default), no Project menu (the workspace is
+the one unit; folders are File's), and the agent's `new_project` /
+`add_folder` on its own workspace behind Let AI Change the Workspace. See
+CLAUDE.md.
 
 Reported: Project > New Project… offered `~/.gbasic-studio/projects`, a hidden
 folder; and a project the Assistant made (under `~/development`) never showed

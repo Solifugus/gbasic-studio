@@ -3681,6 +3681,81 @@ library studio_ui
         return { app: app, action: "backend-set", detail: b }
     end function
 
+    ' Whether a connected AI session may add to its own workspace. Guarded:
+    ' anything but `true` is off.
+    function ai_change(app)
+        v = app.model.settings["ai_change_workspace"]
+        if is_unknown(v) then
+            return false
+        end if
+        if not is_boolean(v) then
+            return false
+        end if
+        return v
+    end function
+
+    function toggle_ai_change(app)
+        st = app.model.settings
+        now = not studio_ui.ai_change(app)
+        st.ai_change_workspace = now
+        app.model.settings = st
+        if now then
+            return { app: app, action: "ai-change-on", detail: "" }
+        end if
+        return { app: app, action: "ai-change-off", detail: "" }
+    end function
+
+    ' WHAT AN AI SESSION MAY DO TO ITS WORKSPACE (Matthew, 2026-12-07: "an
+    ' agent lives within a given workspace. That is the arena for one agent
+    ' session"). `app` has the session's workspace in front; the answer's
+    ' app is that, changed. `new_project` is New Project's own plan, always
+    ' into THIS workspace -- an agent never makes another; `add_folder`
+    ' is Add Folder…. Refusals are the window's own, by name. Answers
+    ' { app, ok, action, detail, text } -- `text` the reply to the session.
+    function agent_act(app, name, a, home)
+        ws_name = app.model.workspace.name
+        if name = "new_project" then
+            o = studio_ui.default_options(app, home)
+            o.name = trim(default(a["name"], ""))
+            loc = default(a["location"], "")
+            if is_string(loc) and trim(loc) != "" then
+                o.location = trim(loc)
+            end if
+            o.readme = default(a["readme"], false) = true
+            o.git = default(a["git"], false) = true
+            o.place = studio_ui.place_this()
+            r = studio_ui.create_project(app, o)
+            if r.action != "project-created" then
+                return { app: app, ok: false, action: r.action, detail: r.detail,
+                         text: studio_ui.action_notice(r.action, r.detail) }
+            end if
+            p = studio_model.last_project(r.app.model.workspace)
+            return { app: r.app, ok: true, action: "ai-project-created",
+                     detail: r.detail + " in " + ws_name,
+                     text: json_encode({ created: p.name, path: p.path, workspace: ws_name, files: r.detail }) }
+        end if
+        if name = "add_folder" then
+            path = default(a["path"], "")
+            if not is_string(path) then
+                path = ""
+            end if
+            r = studio_ui.adopt_folder(app, path)
+            if r.action = "adopted" then
+                full = studio_docs._canonical(studio_ui.expand_path(trim(path), studio_ui.home_dir(), studio_ui.launch_dir()))
+                return { app: r.app, ok: true, action: "ai-folder-added",
+                         detail: studio_ui._leaf(full) + " to " + ws_name,
+                         text: json_encode({ added: full, workspace: ws_name }) }
+            end if
+            if r.action = "activated" then
+                return { app: app, ok: true, action: "none", detail: "",
+                         text: json_encode({ already_in: ws_name, folder: path }) }
+            end if
+            return { app: app, ok: false, action: r.action, detail: r.detail,
+                     text: studio_ui.action_notice(r.action, r.detail) }
+        end if
+        return { app: app, ok: false, action: "none", detail: "", text: "no such tool: " + name }
+    end function
+
     function toggle_ai_connect(app)
         st = app.model.settings
         now = not studio_ui.ai_connect(app)
@@ -3810,7 +3885,7 @@ library studio_ui
                             items: ["theme-system", "theme-dark", "-",
                                     "text-bigger", "text-smaller", "text-reset", "-",
                                     "show-whitespace", "show-inline", "show-prose", "-",
-                                    "ai-connect", "-",
+                                    "ai-connect", "ai-change", "-",
                                     "projects-dir", "restore-session"] })
         return out
     end function
@@ -4003,6 +4078,9 @@ library studio_ui
         if action = "ai-connect" then
             return "Let AI Sessions Connect"
         end if
+        if action = "ai-change" then
+            return "Let AI Change the Workspace"
+        end if
         if action = "export-md" then
             return "Export as Markdown"
         end if
@@ -4074,7 +4152,7 @@ library studio_ui
         if action = "live" then
             return true
         end if
-        if action = "ai-connect" then
+        if action = "ai-connect" or action = "ai-change" then
             return true
         end if
         if action = "backend-provider" or action = "backend-claude" or action = "backend-codex" then
@@ -4108,6 +4186,9 @@ library studio_ui
         end if
         if action = "ai-connect" then
             return studio_ui.ai_connect(app)
+        end if
+        if action = "ai-change" then
+            return studio_ui.ai_change(app)
         end if
         if action = "backend-provider" then
             return studio_ui.assistant_backend(app) = "provider"
@@ -4300,6 +4381,9 @@ library studio_ui
         end if
         if action = "ai-connect" then
             return "Let AI sessions on this computer (Claude Code, through ./studio bridge) connect to this window and read the workspace each one is bound to. Off by default; turning it off closes every connection."
+        end if
+        if action = "ai-change" then
+            return "Let a connected AI session add to the workspace it is bound to: a new project, or an existing folder. Nothing else, and never another workspace. Off by default."
         end if
         if action = "export-md" then
             return "Write the open file as one Markdown document beside it: the documentation comments as prose, the code as listings, and each section's last result under it. A result whose code changed since it ran is left out. The document opens in a tab."
@@ -4824,6 +4908,18 @@ library studio_ui
         end if
         if action = "ai-connect-off" then
             return "AI sessions may not connect; any that were are closed"
+        end if
+        if action = "ai-change-on" then
+            return "AI sessions may add a project or a folder to their own workspace"
+        end if
+        if action = "ai-change-off" then
+            return "AI sessions may not change any workspace"
+        end if
+        if action = "ai-project-created" then
+            return "an AI session made " + detail
+        end if
+        if action = "ai-folder-added" then
+            return "an AI session added " + detail
         end if
         if action = "ai-listen-failed" then
             return "AI sessions cannot connect: " + detail

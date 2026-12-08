@@ -2272,7 +2272,7 @@ function qt_ai_call(s, c)
     if not studio_mcp.is_bridge_tool(c.name) then
         why = "no such tool: " + c.name
         if studio_tools.is_tool(c.name) then
-            why = c.name + " is not offered: AI sessions through the bridge are read-only"
+            why = c.name + " is not offered through the bridge: it reads, and adds to its own workspace (new_project, add_folder), and nothing else"
         end if
         return studio_mcp.call_reply(c.id, [studio_mcp.text_block(why)], true)
     end if
@@ -2285,6 +2285,9 @@ function qt_ai_call(s, c)
     if not found then
         return studio_mcp.call_reply(c.id, [studio_mcp.text_block("the workspace this session is bound to (" + s.ws_name + ") was removed from Studio")], true)
     end if
+    if studio_mcp.is_change_tool(c.name) then
+        return qt_ai_change(s, c)
+    end if
     a = studio.switch_workspace(G.app, s.ws_id)
     if c.name = "workspace" then
         v = qt_ai_workspace_info(a, s)
@@ -2296,6 +2299,48 @@ function qt_ai_call(s, c)
         v = r.value
     end if
     return studio_mcp.call_reply(c.id, [studio_mcp.text_block(json_encode(v))], false)
+end function
+
+' A CHANGE TO THE SESSION'S OWN WORKSPACE (`studio_ui.agent_act`), only
+' while Let AI Change the Workspace is on. The act is done with that
+' workspace in front -- the same model switch a person's makes -- and the
+' one on screen is put back after, so the window does not jump. The status
+' line says what an AI session did.
+function qt_ai_change(s, c)
+    if not studio_ui.ai_change(G.app) then
+        return studio_mcp.call_reply(c.id, [studio_mcp.text_block(c.name + " is refused: changing the workspace is off in this Studio (Settings > Let AI Change the Workspace). Ask the person to turn it on, or to use File > Add Folder…")], true)
+    end if
+    G.app = qt_sync_buffer(G.app)
+    G.app = qt_sync_caret(G.app)
+    front = G.app.model.workspace.id
+    a = G.app
+    if front != s.ws_id then
+        a = studio.switch_workspace(G.app, s.ws_id)
+    end if
+    r = studio_ui.agent_act(a, c.name, default(c.args, {}), G.app.paths.home)
+    if not r.ok then
+        return studio_mcp.call_reply(c.id, [studio_mcp.text_block(r.text)], true)
+    end if
+    b = r.app
+    if front != s.ws_id then
+        b = studio.switch_workspace(b, front)
+    end if
+    G.app = b
+    if r.action != "none" then
+        kind = "folder_opened"
+        if c.name = "new_project" then
+            kind = "project_created"
+        end if
+        qt_note(kind, r.detail, "an AI session")
+        G.last_action = r.action
+        G.last_detail = r.detail
+        z = qt_redraw()
+    end if
+    return studio_mcp.call_reply(c.id, [studio_mcp.text_block(r.text)], false)
+end function
+
+function on_qt_ai_change()
+    return qt_took(studio_ui.toggle_ai_change(G.app))
 end function
 
 function qt_ai_workspace_info(a, s)
@@ -2370,6 +2415,14 @@ function qt_control_tick()
         z = ui.invoke(G.win, qt_item(item), "press")
         ok{file} = G.control + "/backend-done"
         write(ok, G.last_action + " " + G.last_detail)
+    end if
+    ' "ai-change": Let AI Change the Workspace pressed, as a person would.
+    ac{file} = G.control + "/ai-change"
+    if exists(ac) then
+        delete(ac)
+        z = ui.invoke(G.win, qt_item("ai-change"), "press")
+        ok{file} = G.control + "/ai-change-done"
+        write(ok, G.last_action)
     end if
     q{file} = G.control + "/quit"
     if exists(q) then
@@ -4207,6 +4260,7 @@ function qt_wire(win)
     win = qt_on(win, qt_item("restore-session"), "pressed", on_qt_restore_session)
     win = qt_on(win, qt_item("show-whitespace"), "pressed", on_qt_whitespace)
     win = qt_on(win, qt_item("ai-connect"), "pressed", on_qt_ai_connect)
+    win = qt_on(win, qt_item("ai-change"), "pressed", on_qt_ai_change)
     win = qt_on(win, qt_item("projects-dir"), "pressed", on_qt_projects_dir)
     win = qt_on(win, qt_item("show-inline"), "pressed", on_qt_inline)
     win = qt_on(win, qt_item("show-prose"), "pressed", on_qt_prose)
