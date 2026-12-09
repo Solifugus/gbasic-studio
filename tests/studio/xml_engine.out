@@ -36,6 +36,32 @@
 == a cell is the raw line; a chosen cell puts the caret on its mark ==
   [    <date>2026-12-15</date>]
   caret column 5
+== each <order> a row ==
+  repeating under the root: ["order"]
+  orders.xml -- XML -- 2000 <order> records in 26312 lines -- 10 problems; columns ["@id","customer","date","item","note"]
+  row 0 at line 6: ["","A1","José Okafor","2026-12-11","(2 item)",""]
+  row 4 at line 58: ["","A5","Wei García","2026-12-15","(2 item)",""]
+  row 19 at line 555: ["","A20","Smith & Sons for &co; © ☺","2026-12-12","(2 item)",""]
+  row 29 at line 685: ["","A30","a < b & c","2026-12-22","(2 item)",""]
+  row 39 at line 815: ["","A40","Acme","2026-12-14","(2 item)",""]
+  row 99 at line 1597: ["ampersand","","","","",""]
+  row 299 at line 4197: ["stray-close","","","","",""]
+  row 399 at line 5497: ["attributes","","","","",""]
+  row 499 at line 6797: ["stray-close","","","","",""]
+  row 599 at line 8098: ["encoding","","","","",""]
+  row 1500 at line 19811: ["","A1501","Wei Müller","2026-12-17","(2 item)",""]
+  row 1999 at line 26298: ["mismatch","","","","",""]
+  row 2000 at line 0: ["","","","","",""]
+  line 6 is row 0
+  line 18 is row 0
+  line 19 is row 1
+  line 1600 is row 99
+  line 26297 is row 1998
+  line 26310 is row 1999
+  line 26311 is row -1
+  line 3 is row -1
+  no such element: show-no-records
+  back to lines: orders.xml -- XML -- 26312 lines -- 10 problems; columns ["Line"]
 == a fault fixed in place and saved, then the file read again ==
   flag at 1598: edited
   saved: true

@@ -105,6 +105,34 @@ program main(args)
   t = studio_data.line_text(src, o5 + 1)
   print "  caret column " + studio_data.caret_of_cell(src, t.text, 1)
 
+  print "== each <order> a row =="
+  print "  repeating under the root: " + json_encode(src.xml.names)
+  r = studio_data.show_type(src, "order")
+  src = r.src
+  print "  " + studio_data.title_of(src, "orders.xml") + "; columns " + json_encode(src.cols)
+  for each row in [0, 4, 19, 29, 39, 99, 299, 399, 499, 599, 1500, 1999, 2000]
+    rl = studio_data.row_line_of(src, row)
+    src = rl.src
+    cells = []
+    c = 0
+    while c <= count(src.cols)
+      x = studio_data.cell_of(src, row, c)
+      src = x.src
+      cells = append(cells, x.text)
+      c = c + 1
+    end while
+    print "  row " + row + " at line " + rl.line + ": " + json_encode(cells)
+  end for
+  for each ln in [6, 18, 19, 1600, 26297, 26310, 26311, 3]
+    b = studio_data.row_of(src, ln)
+    src = b.src
+    print "  line " + ln + " is row " + b.row
+  end for
+  print "  no such element: " + studio_data.show_type(src, "item").why
+  r = studio_data.show_type(src, "")
+  src = r.src
+  print "  back to lines: " + studio_data.title_of(src, "orders.xml") + "; columns " + json_encode(src.cols)
+
   print "== a fault fixed in place and saved, then the file read again =="
   p100 = line_of(src, "Smith & Sons", 1)
   src = studio_data.set_line(src, p100, "    <customer>Smith &amp; Sons</customer>")

@@ -102,7 +102,10 @@ The release is cut when that gBASIC is published.
   and every place the file stops being well-formed listed, not only the
   first -- a mismatched or stray end tag, a stray `<` or `&`, malformed
   attributes, a second root, something left open at the end, bytes that
-  are not UTF-8.
+  are not UTF-8. Show "Each <order> a row" and every record of a
+  repeating element is a grid row -- its attributes and children the
+  columns, the flag column naming a record's first fault -- and a cell
+  clicked shows the line holding that child.
 
 ### Running code
 

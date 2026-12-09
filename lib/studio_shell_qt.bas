@@ -643,6 +643,13 @@ end function
 ' Which record types the grid shows: every one, or one type's lines only,
 ' under that type's own field names. A label per type, by its code.
 function data_show_labels(src)
+    if src.kind = "xml" then
+        out = [studio_shell_qt.data_lines_label()]
+        for each n in src.xml.names
+            out = append(out, studio_shell_qt.data_record_label(n))
+        end for
+        return out
+    end if
     out = ["All record types"]
     if src.kind = "fixed" and src.layout.key_width > 0 then
         for each t in src.layout.types
@@ -654,6 +661,15 @@ end function
 
 function data_show_label(key)
     return "Only type " + key
+end function
+
+' XML: the file's lines, or one repeating element a row.
+function data_lines_label()
+    return "Lines"
+end function
+
+function data_record_label(name)
+    return "Each <" + name + "> a row"
 end function
 
 function data_delimited_parts()

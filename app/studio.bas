@@ -1335,6 +1335,16 @@ function qt_data_build(src, line)
     if fixed then
         z = ui.set(G.datawin, "dw_show_box", "visible", G.data_src.layout.key_width > 0)
     end if
+    ' XML shows its lines, or each record of a repeating element a row.
+    if G.data_src.kind = "xml" then
+        z = ui.options(G.datawin, "dw_show", studio_shell_qt.data_show_labels(G.data_src))
+        shown = studio_shell_qt.data_lines_label()
+        if studio_data.shown_type(G.data_src) != "" then
+            shown = studio_shell_qt.data_record_label(studio_data.shown_type(G.data_src))
+        end if
+        z = ui.write(G.datawin, "dw_show", shown)
+        z = ui.set(G.datawin, "dw_show_box", "visible", count(G.data_src.xml.names) > 0)
+    end if
     for each pn in studio_shell_qt.data_delimited_parts()
         z = ui.set(G.datawin, pn, "visible", G.data_src.kind = "delimited")
     end for
@@ -1437,6 +1447,9 @@ function qt_data_select(line)
     if row < 0 and studio_data.shown_type(G.data_src) != "" then
         ' A line of another type (a problem, a find): every type again.
         s = studio_data.show_type(G.data_src, "")
+        if G.data_src.kind = "xml" then
+            return qt_data_rebuild_saying(s.src, line, "show-not-record", "line " + string(line) + " is in no <" + studio_data.shown_type(G.data_src) + ">")
+        end if
         return qt_data_rebuild_saying(s.src, line, "show-other", "line " + string(line) + " is not type " + studio_data.shown_type(G.data_src))
     end if
     if row < 0 then
@@ -1491,18 +1504,16 @@ function on_qt_data_cell()
     if is_unknown(c) then
         return nothing
     end if
-    rl = studio_data.row_line_of(G.data_src, c.row)
-    G.data_src = rl.src
-    line = rl.line
+    p = studio_data.cell_place(G.data_src, c.row, c.column)
+    G.data_src = p.src
+    line = p.line
     if line < 1 then
         return nothing
     end if
     if line != G.data_line then
         z = qt_data_show_line(line)
     end if
-    r = studio_data.line_text(G.data_src, line)
-    G.data_src = r.src
-    col = studio_data.caret_of_cell(G.data_src, r.text, c.column)
+    col = p.caret
     if col > 0 then
         z = ui.set(G.datawin, "dw_line", "caret", { line: 1, column: col })
     end if
@@ -1588,7 +1599,9 @@ function qt_data_row_cells(row)
         out = append(out, ui.cell(G.datawin, "dw_grid", row, "c" + string(i)))
         i = i + 1
     end while
-    out = append(out, "(more: " + ui.cell(G.datawin, "dw_grid", row, "more") + ")")
+    if G.data_src.kind != "xml" then
+        out = append(out, "(more: " + ui.cell(G.datawin, "dw_grid", row, "more") + ")")
+    end if
     return join(out, " ")
 end function
 
@@ -1746,9 +1759,25 @@ function on_qt_data_show()
             end if
         end for
     end if
+    if G.data_src.kind = "xml" then
+        for each n in G.data_src.xml.names
+            if studio_shell_qt.data_record_label(n) = label then
+                key = n
+            end if
+        end for
+    end if
     r = studio_data.show_type(G.data_src, key)
     if not r.ok then
+        if G.data_src.kind = "xml" then
+            return qt_data_note(r.why, key)
+        end if
         return qt_data_note(r.why, label)
+    end if
+    if G.data_src.kind = "xml" then
+        if key = "" then
+            return qt_data_rebuild_saying(r.src, G.data_line, "show-lines", "")
+        end if
+        return qt_data_rebuild_saying(r.src, G.data_line, "show-records", key)
     end if
     if key = "" then
         return qt_data_rebuild_saying(r.src, G.data_line, "show-all", "")
@@ -6586,6 +6615,22 @@ program main(args)
         z = qt_data_tick()
         z = qt_data_index_all()
         print "  Tab, then XML again: " + ui.read(G.datawin, "dw_title", "text")
+        print "  Show offers: " + json_encode(studio_shell_qt.data_show_labels(G.data_src)) + ", shown " + string(ui.read(G.datawin, "dw_show_box", "visible"))
+        z = ui.write(G.datawin, "dw_show", studio_shell_qt.data_record_label("order"))
+        z = qt_data_index_all()
+        print "Each <order> a row: " + ui.read(G.datawin, "dw_note", "text") + " -- " + ui.read(G.datawin, "dw_title", "text")
+        print "  columns: " + qt_data_headings()
+        print "  row 1: " + qt_data_row_cells(0)
+        print "  row 300: " + qt_data_row_cells(299)
+        z = ui.select(G.datawin, "dw_grid", 4, 3)
+        print "  the cell at row 5, column 3: " + ui.read(G.datawin, "dw_status", "text")
+        z = ui.select(G.datawin, "dw_grid", 4, 1)
+        print "  the cell at row 5, column 1: " + ui.read(G.datawin, "dw_status", "text") + "; the caret at " + string(ui.read(G.datawin, "dw_line", "caret").column)
+        z = ui.select(G.datawin, "dw_problems", 0)
+        print "  a problem in a record: grid row " + ui.selected(G.datawin, "dw_grid") + ", " + ui.read(G.datawin, "dw_status", "text")
+        z = ui.select(G.datawin, "dw_problems", 8)
+        z = qt_data_index_all()
+        print "  a problem outside every record: " + ui.read(G.datawin, "dw_note", "text") + " -- show " + ui.read(G.datawin, "dw_show", "text")
         ' A LARGE FILE CLICKED IN THE BROWSER is asked about: No (the default)
         ' opens the data view, Yes the editor. 21 MB, just past the line.
         z = ui.close(G.datawin)

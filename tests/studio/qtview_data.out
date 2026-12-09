@@ -70,5 +70,14 @@ An XML file: orders.xml -- XML -- 26312 lines -- 10 problems; delimiter XML, hea
   the cell at row 60: line 60 of 26312 · /orders/order[5]/date[1] · byte 1173; the caret at 5
   the caret at column 1: line 60 of 26312 · /orders/order[5] · byte 1173
   Tab, then XML again: orders.xml -- XML -- 26312 lines -- 10 problems
+  Show offers: ["Lines","Each <order> a row"], shown true
+Each <order> a row: each <order> a row: its attributes and children are the columns -- orders.xml -- XML -- 2000 <order> records in 26312 lines -- 10 problems
+  columns: @id | customer | date | item | note
+  row 1: [] A1 José Okafor 2026-12-11 (2 item) 
+  row 300: [stray-close]     
+  the cell at row 5, column 3: line 60 of 26312 · /orders/order[5]/date[1] · byte 1173
+  the cell at row 5, column 1: line 58 of 26312 · /orders/order[5]/@id · byte 1118; the caret at 14
+  a problem in a record: grid row 99, line 1598 of 26312 · /orders/order[100]/customer[1] · byte 38289
+  a problem outside every record: showing the file's lines again: line 26311 is in no <order> -- show Lines
 a 21 MB file clicked, answered No: "message", big.log is large -- opened in the data view, data view open: true, tabs: ["(no document)"]
 clicked again, answered Yes: open, in a tab: true

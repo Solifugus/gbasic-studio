@@ -2265,6 +2265,25 @@ two lines, an instruction -- none of which may be reported);
 - Not checked: duplicate attributes, XML's full Name rules, `--` in a
   comment, DTD validity, namespaces. An edit is not re-checked until the
   file is read again.
+- **Records as a grid (the second half, the same night).** Show offers
+  "Each <order> a row" for every child name of the root that repeats
+  (`xml_record_names`, kept on `src.xml.names` by the index); the columns
+  are the attributes (`@id`) and child names of the first 20 records. NO
+  LIST of records is held: each block's MARK already counts the root's
+  children by name, so a row is a binary search of the marks and one
+  block's exact scan (`studio_xml.starts`, cached like a type's block);
+  the record is read to its end tag (`element_end`) and parsed ALONE with
+  `xml.parse` (an entity the DOCTYPE declared is escaped first: a record
+  parsed alone has no DOCTYPE). 15 rows of every column anywhere in the
+  170 MB file: ~20 ms. A leaf child's text is the cell, repeated ones
+  joined " | ", one holding elements "(2 item)". The flag is the first
+  problem on any of the record's lines, else "record" when it will not
+  parse alone, and then its cells are empty. A cell clicked shows the
+  line holding that child, the caret on it (on an attribute's value);
+  `studio_data.cell_place` answers that for every kind of file. A jump
+  to a line in no record shows the lines again and says so. Records are
+  the ROOT's children only; one file line holding many records (a
+  minified file) is one line to the index and not handled.
 
 #### The Run menu and its keys (2026-12-01)
 

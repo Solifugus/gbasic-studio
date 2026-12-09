@@ -76,7 +76,7 @@ library studio_xml
 
     ' The state before the first line of a file.
     function fresh()
-        return { stack: [], root: "none", kids: {}, pend: "", pend_line: 0 }
+        return { stack: [], root: "none", kids: {}, rkids: {}, pend: "", pend_line: 0 }
     end function
 
     ' ---- one segment ----------------------------------------------------------
@@ -217,10 +217,11 @@ library studio_xml
                 problem = "mismatch"
                 detail = "</" + name + "> while " + studio_xml._path(st) + " is still open"
             end if
-            st.stack = slice(st.stack, 0, k)
             if k = 0 then
                 st.root = "closed"
+                st.rkids = st.stack[0].kids
             end if
+            st.stack = slice(st.stack, 0, k)
             return { state: st, problem: problem, detail: detail }
         end if
         problem = ""
@@ -276,6 +277,78 @@ library studio_xml
             probs = append(probs, { line: last_line, kind: "root", detail: "no root element" })
         end if
         return { state: st, problems: probs }
+    end function
+
+    ' ---- records: the root's repeating children ------------------------------
+
+    ' How many children of each name the root has had, up to `state`.
+    function root_counts(state)
+        if count(state.stack) > 0 then
+            return state.stack[0].kids
+        end if
+        return state.rkids
+    end function
+
+    ' Where each `name` child of the root STARTS in `text` (a block, scanned
+    ' from its mark `state`): [{ line, column }], column 0-based codepoints.
+    function starts(rx, state, text, first, name)
+        body = state.pend + text
+        base = state.pend_line
+        if state.pend = "" then
+            base = first
+        end if
+        t = match(body, rx.tail)
+        if not is_unknown(t) then
+            body = left(body, t.start)
+        end if
+        out = []
+        st = state
+        line = base
+        at = 0
+        for each m in match_all(body, rx.tok)
+            g = m.groups
+            if not is_unknown(g[1]) then
+                if g[0] = "" and g[1] = name and count(st.stack) = 1 then
+                    seg = mid(body, at, m.start - at)
+                    line = line + studio_xml._newlines(seg)
+                    at = m.start
+                    lead = mid(body, 0, m.start)
+                    nl = studio_xml._last_newline(lead)
+                    out = append(out, { line: line, column: m.start - nl - 1 })
+                end if
+                st = studio_xml._tag(st, g[0] = "/", g[1], g[3] = "/").state
+            end if
+        end for
+        return out
+    end function
+
+    ' The codepoint index of the last "\n" in `s`, -1 for none.
+    function _last_newline(s)
+        m = match(s, "\n[^\n]*$")
+        if is_unknown(m) then
+            return -1
+        end if
+        return m.start
+    end function
+
+    ' How far an element runs: `text` starts at its start tag. Answers the
+    ' codepoint just past its end tag, or -1 when `text` ends first.
+    function element_end(rx, text)
+        depth = 0
+        for each m in match_all(text, rx.tok)
+            g = m.groups
+            if not is_unknown(g[1]) then
+                if g[0] = "/" then
+                    depth = depth - 1
+                else if g[3] != "/" then
+                    depth = depth + 1
+                end if
+                if depth <= 0 then
+                    return m.start + m.length
+                end if
+            end if
+        end for
+        return -1
     end function
 
     ' ---- the path at a caret --------------------------------------------------

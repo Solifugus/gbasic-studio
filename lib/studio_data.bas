@@ -47,6 +47,7 @@ library studio_data
 
     load studio_fixed
     load studio_xml
+    load xml
 
     function block_lines()
         return 256
@@ -173,7 +174,7 @@ library studio_data
         src.cols = ["Line"]
         src.expected = 1
         src.show = nothing
-        src.xml = { rx: studio_xml.regexes(), state: studio_xml.fresh(), marks: [] }
+        src.xml = { rx: studio_xml.regexes(), state: studio_xml.fresh(), marks: [], names: [] }
         return studio_data._restart(src)
     end function
 
@@ -522,6 +523,371 @@ library studio_data
         return m.length + 1
     end function
 
+    ' ---- XML records: one repeating element a row ---------------------------
+    '
+    ' The root's children named `key`, each a row; its attributes (`@id`)
+    ' and its children's names the columns. Nothing is listed: the count of
+    ' records before each block is in that block's MARK (the root's
+    ' children, counted by the scanner), so a row is a binary search of the
+    ' marks and one block's scan (`studio_xml.starts`); the record is then
+    ' read to its end tag and parsed alone with `xml.parse`. Parsed records
+    ' are cached, `record_cache()` of them.
+
+    function record_cache()
+        return 64
+    end function
+
+    ' The root's children that repeat, commonest first: what a row can be.
+    function xml_record_names(src)
+        c = studio_xml.root_counts(src.xml.state)
+        out = []
+        for each k in keys(c)
+            if c[k] >= 2 then
+                out = append(out, k)
+            end if
+        end for
+        ' Insertion by count, largest first; there are few names.
+        sorted = []
+        for each k in out
+            placed = false
+            next_ = []
+            for each j in sorted
+                if not placed and c[k] > c[j] then
+                    next_ = append(next_, k)
+                    placed = true
+                end if
+                next_ = append(next_, j)
+            end for
+            if not placed then
+                next_ = append(next_, k)
+            end if
+            sorted = next_
+        end for
+        return sorted
+    end function
+
+    function _xml_count(state, key)
+        c = studio_xml.root_counts(state)
+        if has(c, key) then
+            return c[key]
+        end if
+        return 0
+    end function
+
+    function _xml_show(src, key)
+        if key = "" then
+            src.show = nothing
+            src.cols = ["Line"]
+            src.expected = 1
+            return { ok: true, why: "", src: src }
+        end if
+        if studio_data._xml_count(src.xml.state, key) = 0 then
+            return { ok: false, why: "show-no-records", src: src }
+        end if
+        src.show = { key: key, rows: 0, blocks: {}, order: [], recs: {}, rorder: [] }
+        src = studio_data.show_step(src)
+        ' The columns, from the first records: attributes, then children,
+        ' in the order first seen.
+        attrs = []
+        kids = []
+        n = 0
+        while n < 20 and n < src.show.rows
+            r = studio_data._xml_record(src, n)
+            src = r.src
+            if r.rec.node != nothing then
+                for each a in keys(r.rec.node.attrs)
+                    if not studio_data._in("@" + a, attrs) then
+                        attrs = append(attrs, "@" + a)
+                    end if
+                end for
+                for each c in r.rec.node.children
+                    if type(c) = "record" then
+                        if not studio_data._in(c.name, kids) then
+                            kids = append(kids, c.name)
+                        end if
+                    end if
+                end for
+            end if
+            n = n + 1
+        end while
+        cols = attrs
+        for each k in kids
+            cols = append(cols, k)
+        end for
+        if count(cols) = 0 then
+            cols = ["text"]
+        end if
+        src.cols = cols
+        src.expected = count(cols)
+        return { ok: true, why: "", src: src }
+    end function
+
+    function _in(x, a)
+        for each y in a
+            if y = x then
+                return true
+            end if
+        end for
+        return false
+    end function
+
+    ' The records starting in block `b`: [{ line, column }], cached.
+    function _xml_block(src, b)
+        sh = src.show
+        k = string(b)
+        if has(sh.blocks, k) then
+            return { src: src, starts: sh.blocks[k] }
+        end if
+        bl = studio_data.block_lines()
+        text = ""
+        n = b * bl + 1
+        last = n + bl - 1
+        if last > src.lines then
+            last = src.lines
+        end if
+        while n <= last
+            r = studio_data.line_text(src, n)
+            src = r.src
+            text = text + default(r.text, "") + "\n"
+            n = n + 1
+        end while
+        out = studio_xml.starts(src.xml.rx, src.xml.marks[b], text, b * bl + 1, sh.key)
+        sh = src.show
+        sh.blocks[k] = out
+        sh.order = append(sh.order, k)
+        if count(sh.order) > studio_data.block_cache() then
+            old = sh.order[0]
+            sh.order = slice(sh.order, 1, count(sh.order) - 1)
+            sh.blocks = studio_data._without(sh.blocks, old)
+        end if
+        src.show = sh
+        return { src: src, starts: out }
+    end function
+
+    ' Records before block `b`, from its mark.
+    function _xml_before(src, b)
+        return studio_data._xml_count(src.xml.marks[b], src.show.key)
+    end function
+
+    ' Where record `row` (from 0) starts: { src, at: { line, column } },
+    ' line 0 when there is no such record (yet).
+    function _xml_start(src, row)
+        none = { line: 0, column: 0 }
+        if row < 0 or row >= src.show.rows then
+            return { src: src, at: none }
+        end if
+        nb = count(src.xml.marks)
+        lo = 0
+        hi = nb - 1
+        while lo < hi
+            m = floor((lo + hi + 1) / 2)
+            if studio_data._xml_before(src, m) <= row then
+                lo = m
+            else
+                hi = m - 1
+            end if
+        end while
+        k = row - studio_data._xml_before(src, lo)
+        r = studio_data._xml_block(src, lo)
+        if k >= count(r.starts) then
+            return { src: r.src, at: none }
+        end if
+        return { src: r.src, at: r.starts[k] }
+    end function
+
+    ' The record holding file line `line`: { src, row }, -1 for none.
+    function _xml_row_of(src, line)
+        bl = studio_data.block_lines()
+        b = floor((line - 1) / bl)
+        if b >= count(src.xml.marks) then
+            return { src: src, row: -1 }
+        end if
+        ' The last record starting at or before the line, this block or
+        ' the nearest earlier one with a start.
+        while b >= 0
+            r = studio_data._xml_block(src, b)
+            src = r.src
+            i = count(r.starts) - 1
+            while i >= 0
+                if r.starts[i].line <= line then
+                    row = studio_data._xml_before(src, b) + i
+                    rec = studio_data._xml_record(src, row)
+                    src = rec.src
+                    if line <= rec.rec.last then
+                        return { src: src, row: row }
+                    end if
+                    return { src: src, row: -1 }
+                end if
+                i = i - 1
+            end while
+            b = b - 1
+        end while
+        return { src: src, row: -1 }
+    end function
+
+    ' Record `row` read and parsed: { src, rec: { line, last, node, why } }
+    ' -- `node` nothing when it is not well-formed on its own.
+    function _xml_record(src, row)
+        k = string(row)
+        if has(src.show.recs, k) then
+            return { src: src, rec: src.show.recs[k] }
+        end if
+        s = studio_data._xml_start(src, row)
+        src = s.src
+        rec = { line: s.at.line, last: s.at.line, node: nothing, why: "" }
+        if s.at.line > 0 then
+            text = ""
+            n = s.at.line
+            got = -1
+            while got < 0 and n <= src.lines and n < s.at.line + 5000
+                r = studio_data.line_text(src, n)
+                src = r.src
+                t = default(r.text, "")
+                if n = s.at.line then
+                    t = mid(t, s.at.column, len(t))
+                end if
+                text = text + t + "\n"
+                got = studio_xml.element_end(src.xml.rx, text)
+                rec.last = n
+                n = n + 1
+            end while
+            if got < 0 then
+                rec.why = "no end tag"
+            else
+                text = left(text, got)
+                ' An entity the DOCTYPE declared is not declared to a record
+                ' parsed alone: shown as written.
+                text = replace(text, regex("&(?!(?:amp|lt|gt|quot|apos|#[0-9]+|#x[0-9A-Fa-f]+);)([^;\\s<&]+);"), "&amp;$1;")
+                on error goto next
+                node = xml.parse(text)
+                if error then
+                    rec.why = error.message
+                    error.clear()
+                else
+                    rec.node = node
+                end if
+                on error stop
+            end if
+        end if
+        sh = src.show
+        sh.recs[k] = rec
+        sh.rorder = append(sh.rorder, k)
+        if count(sh.rorder) > studio_data.record_cache() then
+            old = sh.rorder[0]
+            sh.rorder = slice(sh.rorder, 1, count(sh.rorder) - 1)
+            sh.recs = studio_data._without(sh.recs, old)
+        end if
+        src.show = sh
+        return { src: src, rec: rec }
+    end function
+
+    ' A record's cell: 0 the flag (an edit or problem on any of its lines,
+    ' else "record" when it will not parse alone), then each column -- an
+    ' attribute's value, a child's text (repeated children joined " | "),
+    ' or "(2 item)" for children holding elements of their own.
+    function _xml_cell(src, row, column)
+        r = studio_data._xml_record(src, row)
+        src = r.src
+        rec = r.rec
+        if rec.line = 0 then
+            return { src: src, text: "" }
+        end if
+        if column = 0 then
+            n = rec.line
+            while n <= rec.last
+                f = studio_data.flag_of(src, n)
+                if f != "" then
+                    return { src: src, text: f }
+                end if
+                n = n + 1
+            end while
+            if rec.node = nothing then
+                return { src: src, text: "record" }
+            end if
+            return { src: src, text: "" }
+        end if
+        if rec.node = nothing or column > count(src.cols) then
+            return { src: src, text: "" }
+        end if
+        name = src.cols[column - 1]
+        if starts_with(name, "@") then
+            a = mid(name, 1, len(name))
+            if has(rec.node.attrs, a) then
+                return { src: src, text: rec.node.attrs[a] }
+            end if
+            return { src: src, text: "" }
+        end if
+        vals = []
+        deep = 0
+        for each c in rec.node.children
+            if type(c) = "record" then
+                if c.name = name then
+                    leaf = true
+                    for each g in c.children
+                        if type(g) = "record" then
+                            leaf = false
+                        end if
+                    end for
+                    if leaf then
+                        vals = append(vals, xml.text(c))
+                    else
+                        deep = deep + 1
+                    end if
+                end if
+            end if
+        end for
+        if deep > 0 then
+            vals = append(vals, "(" + string(deep) + " " + name + ")")
+        end if
+        return { src: src, text: join(vals, " | ") }
+    end function
+
+    ' A grid cell as a place in the file: { src, line, caret } -- the line
+    ' to show and the 1-based caret column in it (0 for none). A cell of an
+    ' XML record is the line holding that child (or attribute), the caret on
+    ' it; every other cell is its row's line, the caret on its field.
+    function cell_place(src, row, column)
+        if src.kind = "xml" and src.show != nothing then
+            r = studio_data._xml_record(src, row)
+            src = r.src
+            rec = r.rec
+            if rec.line = 0 then
+                return { src: src, line: 0, caret: 0 }
+            end if
+            if column >= 1 and column <= count(src.cols) then
+                name = src.cols[column - 1]
+                pat = "<\\Q" + name + "\\E[\\s/>]"
+                if starts_with(name, "@") then
+                    pat = "\\s\\Q" + mid(name, 1, len(name)) + "\\E\\s*=\\s*[\"']"
+                end if
+                n = rec.line
+                while n <= rec.last
+                    t = studio_data.line_text(src, n)
+                    src = t.src
+                    m = match(default(t.text, ""), pat)
+                    if not is_unknown(m) then
+                        ' On the `<` of a child; on an attribute's value.
+                        c = m.start + 1
+                        if starts_with(name, "@") then
+                            c = m.start + m.length + 1
+                        end if
+                        return { src: src, line: n, caret: c }
+                    end if
+                    n = n + 1
+                end while
+            end if
+            t = studio_data.line_text(src, rec.line)
+            return { src: t.src, line: rec.line, caret: studio_data._xml_first(t.text) }
+        end if
+        rl = studio_data.row_line_of(src, row)
+        src = rl.src
+        if rl.line < 1 then
+            return { src: src, line: 0, caret: 0 }
+        end if
+        t = studio_data.line_text(src, rl.line)
+        return { src: t.src, line: rl.line, caret: studio_data.caret_of_cell(t.src, t.text, column) }
+    end function
+
     ' A VENDOR'S SPECIFICATION as the layout: `text` is its table as CSV,
     ' tabs, pipes or semicolons (the delimiter sniffed as for a data file),
     ' read by `studio_fixed.from_spec` against a fresh sample of this file.
@@ -714,6 +1080,8 @@ library studio_data
             sh.rows = 0
             sh.blocks = {}
             sh.order = []
+            sh.recs = {}
+            sh.rorder = []
             src.show = sh
         end if
         return src
@@ -786,6 +1154,9 @@ library studio_data
         end if
         if src.kind = "xml" then
             src = studio_data._xml_lines(src, lines, upto, start, cr, u8, last)
+            x = src.xml
+            x.names = studio_data.xml_record_names(src)
+            src.xml = x
             nl = src.lines
             upto = 0
         end if
@@ -1300,6 +1671,9 @@ library studio_data
     ' Show only the record type `key`, or every line with "". Answers
     ' { ok, why, src }; the columns change, so the window is rebuilt.
     function show_type(src, key)
+        if src.kind = "xml" then
+            return studio_data._xml_show(src, key)
+        end if
         if src.kind != "fixed" then
             return { ok: false, why: "show-not-fixed", src: src }
         end if
@@ -1337,6 +1711,9 @@ library studio_data
         if src.show = nothing then
             return true
         end if
+        if src.kind = "xml" then
+            return src.done
+        end if
         return src.done and count(src.show.counts) = count(src.offsets)
     end function
 
@@ -1344,6 +1721,12 @@ library studio_data
     ' up to `show_blocks()` a call, about 70 ms at the measured rate.
     function show_step(src)
         if src.show = nothing then
+            return src
+        end if
+        if src.kind = "xml" then
+            sh = src.show
+            sh.rows = studio_data._xml_count(src.xml.state, sh.key)
+            src.show = sh
             return src
         end if
         sh = src.show
@@ -1426,6 +1809,10 @@ library studio_data
         if src.show = nothing then
             return { src: src, line: studio_data.row_line(src, row) }
         end if
+        if src.kind = "xml" then
+            r = studio_data._xml_start(src, row)
+            return { src: r.src, line: r.at.line }
+        end if
         sh = src.show
         if row < 0 or row >= sh.rows then
             return { src: src, line: 0 }
@@ -1457,6 +1844,9 @@ library studio_data
                 row = line - 2
             end if
             return { src: src, row: row }
+        end if
+        if src.kind = "xml" then
+            return studio_data._xml_row_of(src, line)
         end if
         b = floor((line - 1) / studio_data.block_lines())
         if b >= count(src.show.counts) then
@@ -1510,6 +1900,9 @@ library studio_data
     ' last, "(more)", whatever a row has beyond the expected fields -- shown
     ' joined by " | ", since a surplus field is often the very fault.
     function cell_of(src, row, column)
+        if src.kind = "xml" and src.show != nothing then
+            return studio_data._xml_cell(src, row, column)
+        end if
         rl = studio_data.row_line_of(src, row)
         src = rl.src
         line = rl.line
@@ -1774,7 +2167,13 @@ library studio_data
             state = state + " so far, indexing " + string(p.percent) + "%"
         end if
         probs = string(count(src.problems) + src.more_problems) + " problems"
-        if src.show != nothing then
+        if src.show != nothing and src.kind = "xml" then
+            seen = string(src.show.rows) + " <" + src.show.key + "> records"
+            if not src.done then
+                seen = seen + " so far"
+            end if
+            state = seen + " in " + state
+        else if src.show != nothing then
             seen = string(src.show.rows) + " of type " + src.show.key
             if not studio_data.show_done(src) then
                 seen = seen + " so far"

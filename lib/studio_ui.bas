@@ -5965,6 +5965,18 @@ library studio_ui
         if action = "show-other" then
             return "showing every record type again: " + detail
         end if
+        if action = "show-records" then
+            return "each <" + detail + "> a row: its attributes and children are the columns"
+        end if
+        if action = "show-lines" then
+            return "showing the file's lines"
+        end if
+        if action = "show-not-record" then
+            return "showing the file's lines again: " + detail
+        end if
+        if action = "show-no-records" then
+            return "no <" + detail + "> under the root"
+        end if
         if action = "layout-none" then
             return "no saved layout chosen"
         end if
