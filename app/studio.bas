@@ -484,10 +484,7 @@ function on_qt_editor_wheel()
         return nothing
     end if
     z = ui.swallow()
-    turn = ev.dy
-    if has(ev, "dy_exact") then
-        turn = ev.dy_exact
-    end if
+    turn = ev.dy_exact
     if turn * G.wheel_acc < 0 then
         G.wheel_acc = 0
     end if

@@ -25,7 +25,7 @@ as run-and-advance; the first workflow slice; Byte Beaver's look.
 - When Claude Code or Codex says it is not signed in, offering to open a
   terminal running its login (today the Assistant says what to run).
 - From "Carried" below: the data view's XML, a fixed-width view of one
-  record type, a vendor's layout imported; the older-gBASIC guards; the
+  record type, a vendor's layout imported; the
   fixed-width index on the regex JIT (installed, 2026-12-08).
 - Matthew's walk-through, and his comparison of a workflow with plain chat.
 - Studio 0.1.0 itself, on the gBASIC release after 0.12.0 (CLAUDE.md,
@@ -328,9 +328,10 @@ on the left, because the agent wrote it to disk and the bridge can only read.
 - *Done 2026-12-08:* Shift+Enter for run-and-advance (gBASIC 28d47cdb),
   and the console or Search results checked in front by a tier
   (`ui.dock(...).front`).
-- The remaining older-gBASIC guards removed as they are touched (inline
-  blocks probe, Ctrl+wheel `dy` fallback, suite skips). Studio targets
-  gBASIC 1.0 only.
+- *Done 2026-12-08:* the older-gBASIC guards (the Ctrl+wheel `dy`
+  fallback, `platform()`, the shape and `ui.blocks` suite skips). What
+  stays is about a BUILD or a backend, not a version: a gBASIC without Qt,
+  SQLite, G-SQL or libcrypto, git not installed, and `ui.can`.
 - After gBASIC 1.0: the stdlib `fixedwidth` library, Studio moving to it
   once a tier shows the two agree (docs/fixedwidth_handoff.md).
 

@@ -703,14 +703,8 @@ else
 fi
 # A `shape` (gBASIC 694b9a32) below `end program`, made in the body. Studio
 # hoists by the outline's KIND, so this needs `source_outline` to report a
-# shape as `shape` -- on 694b9a32 it is an unnamed `statement` (asked upstream).
-shape_probe="$tmproot/shape_probe.bas"
-printf 'program main(args)\n  o = source_outline("shape s\\n  x:number = 0\\nend shape\\n")\n  print o.nodes[0].kind\nend program\n' > "$shape_probe"
-if [ "$(timeout 30 "$GBASIC" "$shape_probe" 2>/dev/null)" = "shape" ]; then
-    run_session hoist_shape
-else
-    printf 'SKIP sessions_hoist_shape (this gBASIC'"'"'s source_outline does not report a shape as `shape`)\n'
-fi
+# shape as `shape` (gBASIC 7019f28e).
+run_session hoist_shape
 printf 'PASS sessions_scratch_clean (no materialized prefix left by any case)\n'
 
 # ---- STU-5A: persistent, section-linked results and history ------------------
@@ -1461,38 +1455,27 @@ fi
     # RESULTS UNDER THEIR SECTIONS (gBASIC §0.38 ui.blocks): every section
     # run, the blocks read back off the editor with the line Qt has them on,
     # the editor's text unchanged, collapse, the Settings toggle, and a theme
-    # change rebuilding the editor. Skipped on a gBASIC without the verb, whose
-    # window keeps its results in the panes.
-    qt_blkprobe="$tmproot/blocks_probe_qt.bas"
-    printf 'program main(args)\n    on error goto next\n    z = ui.blocks({ kind: "window", name: "p", options: {}, items: [] }, "e")\n    if error then\n        print error.message\n    end if\nend program\n' > "$qt_blkprobe"
-    if QT_QPA_PLATFORM=offscreen timeout 60 "$GBASIC" "$qt_blkprobe" 2>&1 | grep -q 'does not define'; then
-        printf 'SKIP qtview_inline (this gBASIC has no ui.blocks, before 59392001)\n'
-    else
-        qh="$tmproot/qtview_inline"; qp="$tmproot/qtview_inline_proj"
-        rm -rf "$qh" "$qp"; mkdir -p "$qh" "$qp"
-        printf 'function twice(x)\n  return x * 2\nend function\n\nprint "twice 21 is " + twice(21)\nprint "second line"\nrows = []\nrows = append(rows, { id: 1, name: "a" })\nrows = append(rows, { id: 2, name: "b" })\n\nfunction half(x)\n  return x / 2\nend function\n\ny = 1 / 0\n' > "$qp/nb.bas"
-        qt_mode_tier qtview_inline inline "$qh" "$qp" "each section's result under it, read back off the editor"
-        # OPEN TABLE opens the block pressed, not the caret's section: two
-        # sections each make a table, the caret sits in a third, and each
-        # table's bar is pressed and the grid window read back.
-        qh="$tmproot/qtview_opentable"; qp="$tmproot/qtview_opentable_proj"
-        rm -rf "$qh" "$qp"; mkdir -p "$qh" "$qp"
-        printf 'people = []\npeople = append(people, { name: "Ada", age: 36 })\npeople = append(people, { name: "Grace", age: 45 })\npeople = append(people, { name: "Linus", age: 21 })\n\x27\x27 Cities next.\ncities = []\ncities = append(cities, { city: "Rome" })\ncities = append(cities, { city: "Oslo" })\n\x27\x27 And a section with no table.\nprint "done"\n' > "$qp/two.bas"
-        qt_mode_tier qtview_opentable opentable "$qh" "$qp" "Open Table opens the block pressed, wherever the caret is"
-    fi
+    # change rebuilding the editor.
+    qh="$tmproot/qtview_inline"; qp="$tmproot/qtview_inline_proj"
+    rm -rf "$qh" "$qp"; mkdir -p "$qh" "$qp"
+    printf 'function twice(x)\n  return x * 2\nend function\n\nprint "twice 21 is " + twice(21)\nprint "second line"\nrows = []\nrows = append(rows, { id: 1, name: "a" })\nrows = append(rows, { id: 2, name: "b" })\n\nfunction half(x)\n  return x / 2\nend function\n\ny = 1 / 0\n' > "$qp/nb.bas"
+    qt_mode_tier qtview_inline inline "$qh" "$qp" "each section's result under it, read back off the editor"
+    # OPEN TABLE opens the block pressed, not the caret's section: two
+    # sections each make a table, the caret sits in a third, and each
+    # table's bar is pressed and the grid window read back.
+    qh="$tmproot/qtview_opentable"; qp="$tmproot/qtview_opentable_proj"
+    rm -rf "$qh" "$qp"; mkdir -p "$qh" "$qp"
+    printf 'people = []\npeople = append(people, { name: "Ada", age: 36 })\npeople = append(people, { name: "Grace", age: 45 })\npeople = append(people, { name: "Linus", age: 21 })\n\x27\x27 Cities next.\ncities = []\ncities = append(cities, { city: "Rome" })\ncities = append(cities, { city: "Oslo" })\n\x27\x27 And a section with no table.\nprint "done"\n' > "$qp/two.bas"
+    qt_mode_tier qtview_opentable opentable "$qh" "$qp" "Open Table opens the block pressed, wherever the caret is"
 
     # DOCUMENTATION COMMENTS AS PROSE (gBASIC §0.38 B): `''` runs folded with
     # a markdown block covering each, the caret's run shown as text, a click on
     # prose, a paragraph typed above, the toggle, a theme change. Read back
     # off the editor; the text never moves.
-    if QT_QPA_PLATFORM=offscreen timeout 60 "$GBASIC" "$qt_blkprobe" 2>&1 | grep -q 'does not define'; then
-        printf 'SKIP qtview_prose (this gBASIC has no ui.blocks, before 59392001)\n'
-    else
-        qh="$tmproot/qtview_prose"; qp="$tmproot/qtview_prose_proj"
-        rm -rf "$qh" "$qp"; mkdir -p "$qh" "$qp"
-        printf "'' # Rates\n''\n'' Rates are **read** from the file.\n' an ordinary comment\n'' - one\n''   - nested\nx = 1  '' after code\nprint x\nfunction f()\n    '' Inside a function.\n    return 1\nend function\n" > "$qp/prose.bas"
-        qt_mode_tier qtview_prose prose "$qh" "$qp" "documentation comments shown as prose, read back off the editor"
-    fi
+    qh="$tmproot/qtview_prose"; qp="$tmproot/qtview_prose_proj"
+    rm -rf "$qh" "$qp"; mkdir -p "$qh" "$qp"
+    printf "'' # Rates\n''\n'' Rates are **read** from the file.\n' an ordinary comment\n'' - one\n''   - nested\nx = 1  '' after code\nprint x\nfunction f()\n    '' Inside a function.\n    return 1\nend function\n" > "$qp/prose.bas"
+    qt_mode_tier qtview_prose prose "$qh" "$qp" "documentation comments shown as prose, read back off the editor"
 
     # A COLD HOME TO A FILE IN THE BROWSER (the retired ui_gui_cold): nothing
     # at all, New Project as the way in. The project argument is EMPTY.

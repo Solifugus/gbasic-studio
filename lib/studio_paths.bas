@@ -21,12 +21,9 @@
 library studio_paths
 
     ' Which platform this gBASIC was built for: "windows", "linux", "macos"
-    ' or "posix". `platform()` is in 0.10.0; a build without it is POSIX.
+    ' or "posix".
     function os_name()
-        if has_builtin("platform") then
-            return platform()
-        end if
-        return "posix"
+        return platform()
     end function
 
     function from_os(p)

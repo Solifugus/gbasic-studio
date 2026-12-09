@@ -2741,10 +2741,8 @@ theme's failure, one row down the Settings menu.
   dead code and one trackpad swipe climbed several rungs. `dy_exact` is the
   unrounded turn; four quarter-notches now make exactly one step, and the tier
   holds the sequence (`100% 100% 100% 115%`). A reversal resets the count.
-- **Older interpreters fall back to `dy`** through `has(ev, "dy_exact")` rather
-  than raising — measured by renaming the field: one step per event
-  (`115% 130% 150% 175%`), no error, and the tier goes red, which is the signal
-  wanted.
+- (History) Older interpreters fell back to `dy`; gone with the other
+  older-gBASIC guards (2026-12-08), Studio targeting gBASIC 1.0.
 - **The buffer and caret POLLS could now be `textChanged` handlers** by the
   same route. Not done here; the polls work and that is a separate change.
 - **Zoom-in is TWO shortcuts, `Ctrl++` and `Ctrl+=`** (gBASIC §0.34,
