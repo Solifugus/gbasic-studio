@@ -4,6 +4,33 @@ Matthew, 2026-12-06: gBASIC 1.0 is the cue to push for a major release of
 Studio, shipped with it. This is the list for that release. Studio 0.1.0
 (CLAUDE.md, "Releasing") comes first, on the gBASIC release after 0.12.0.
 
+## Where it stands (2026-12-08)
+
+**Built:** several workspaces (roots, loose files, their own tabs, carets
+and pane sizes, the drop-down, Remove keeping unsaved typing); every root
+on show at once, with Git following the focus; the Assistant as a centre
+tab, one conversation per workspace, answered by an API provider, Claude
+Code or Codex, with steps, a busy clock, Stop, attachments and links that
+open code; the MCP bridge to the open window, with `show_code`,
+`new_project` / `add_folder` (asked in the window unless allowed) and the
+workflow tools; Starting a project (the Default Project Folder, "Open in");
+Section, Open Table on a block's header, hovering for a value; Shift+Enter
+as run-and-advance; the first workflow slice; Byte Beaver's look.
+
+**Open, for the major release:**
+- The window's text size (built, parked on the local branch
+  `window-text-size`; waits on the theme record's `font_size`, which the
+  gBASIC session is building -- docs/gbasic_asks.md).
+- Dropping one AI session from the window.
+- When Claude Code or Codex says it is not signed in, offering to open a
+  terminal running its login (today the Assistant says what to run).
+- From "Carried" below: the data view's XML, a fixed-width view of one
+  record type, a vendor's layout imported; the older-gBASIC guards; the
+  fixed-width index on the regex JIT (installed, 2026-12-08).
+- Matthew's walk-through, and his comparison of a workflow with plain chat.
+- Studio 0.1.0 itself, on the gBASIC release after 0.12.0 (CLAUDE.md,
+  "Releasing"), before this major release.
+
 ## Planned
 
 ### Workspaces: the work you come back to
@@ -22,10 +49,10 @@ the Whisker checkout, the gBASIC Studio checkout, a folder of Qt examples
 and a design note kept somewhere else. (This section first said "concern";
 the word is **workspace**.)
 
-**Where Studio is now.** There is ONE workspace (inside `session.json`)
-holding several projects, and the browser shows ONE project at a time:
-switching projects swaps the tree and hides the other project's tabs
-(`studio_ui.doc_in_view`). "The active project" decides the browser, the
+**Where Studio was (history; built 2026-12-06/07).** There was ONE workspace (inside `session.json`)
+holding several projects, and the browser showed ONE project at a time:
+switching projects swapped the tree and hid the other project's tabs
+(`studio_ui.doc_in_view`). "The active project" decided the browser, the
 tabs, Git, where New File lands and what a tool's relative path means.
 
 #### Decisions (Matthew, 2026-12-06)
@@ -132,8 +159,9 @@ MCP bridge.
 
 - **Done 2026-12-06:** the rename, Open Table (the table's bar, which says
   so; the grid window on that block's result, wherever the caret is; Fetch
-  all rows in the grid window) and the Tables dock removed. Still open: a
-  real button on a block (docs/gbasic_asks.md) and hover.
+  all rows in the grid window) and the Tables dock removed. **Done
+  2026-12-08:** an Open Table button on the block's header, and hovering
+  over a variable for its value (gBASIC 9ca13063, 8b618550).
 - **"For the section at the cursor" is renamed "Section".** It stays: it
   follows the active document and the caret, and shows several values
   together and lets a record or array be opened.
@@ -184,9 +212,11 @@ the MCP bridge, which is also how the Assistant gets its tools.
 listens when Settings > Let AI Sessions Connect is on; `./studio bridge` is
 the server Claude Code runs; each session is bound to a workspace when it
 connects and keeps it while the visible one changes; with Studio closed the
-bridge says so and opens nothing. Open: tools that act, dropping a session
-from the window, and whether the Assistant tab runs its own tool loop or
-delegates to a CLI agent.
+bridge says so and opens nothing. **Since:** tools that act on the
+session's own workspace (`new_project`, `add_folder`, asked in the window
+unless allowed; `show_code`; the workflow tools), and the Assistant tab
+delegates to a CLI agent (Claude Code, Codex) given the bridge. Open:
+dropping a session from the window.
 
 Today `./studio mcp <home>` starts its OWN Studio. Registered with Claude
 Code, every session would open a Studio window, several sessions would each
@@ -295,10 +325,9 @@ on the left, because the agent wrote it to disk and the bridge can only read.
 - A person's walk-through of the released Studio (Matthew).
 - The data view: XML (a tree path to the caret); fixed-width filtered to one
   record type; a vendor's layout specification imported.
-- Shift+Enter for run-and-advance, once gBASIC lets a window's shortcut win
-  over an editor's own key (docs/gbasic_asks.md).
-- Raising the console or Search results checked by a tier, once gBASIC can
-  say which tabbed dock is in front (docs/gbasic_asks.md).
+- *Done 2026-12-08:* Shift+Enter for run-and-advance (gBASIC 28d47cdb),
+  and the console or Search results checked in front by a tier
+  (`ui.dock(...).front`).
 - The remaining older-gBASIC guards removed as they are touched (inline
   blocks probe, Ctrl+wheel `dy` fallback, suite skips). Studio targets
   gBASIC 1.0 only.
