@@ -301,9 +301,13 @@ library studio_data
     ' breaks are left -- this expression took 1.2-2.8 s a megabyte, and
     ' `match_all` 13 s: PCRE2's interpreter on this pattern costs more per
     ' match the longer the subject (gbasic-71, measured in PCRE2 alone).
-    ' gBASIC 9e297999 compiles every regex with the JIT (about 1 ms for the
-    ' same block); a whole-block check could come back once that is
-    ' installed. Line by line is fast on both. Only a
+    ' gBASIC 9e297999 compiles every regex with the JIT, and installed
+    ' (2026-12-08) a whole-block check -- `replace` the good lines away,
+    ' skip this loop's regex when only line breaks are left -- was measured
+    ' against this on a 240 MB file, alternated three times: 6.1-6.4 s
+    ' against 6.2 s, the same 5 problems. No gain, so not taken: with no
+    ' regex at all it is 5.0 s, the rest being the split and the offsets.
+    ' Only a
     ' line the expression does not take, or one in a block with a tab, a CR
     ' or a bad byte in it, goes to `_check`. The offsets of every
     ' `block_lines()`-th line come from the lengths of the lines between,

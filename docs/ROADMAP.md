@@ -25,8 +25,8 @@ as run-and-advance; the first workflow slice; Byte Beaver's look.
 - When Claude Code or Codex says it is not signed in, offering to open a
   terminal running its login (today the Assistant says what to run).
 - From "Carried" below: the data view's XML, a fixed-width view of one
-  record type, a vendor's layout imported; the
-  fixed-width index on the regex JIT (installed, 2026-12-08).
+  record type, a vendor's layout imported. (The fixed-width index on the
+  regex JIT was measured 2026-12-08: no gain, not taken.)
 - Matthew's walk-through, and his comparison of a workflow with plain chat.
 - Studio 0.1.0 itself, on the gBASIC release after 0.12.0 (CLAUDE.md,
   "Releasing"), before this major release.

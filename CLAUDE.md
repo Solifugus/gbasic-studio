@@ -2167,8 +2167,11 @@ stripped, accented names, five planted faults); `qtview_data` presses it.
   PCRE2's interpreter, quadratic in the subject on this pattern (gbasic-71
   reproduced it in PCRE2 alone). gBASIC 9e297999 (unpushed at the time)
   JIT-compiles every regex, about 1 ms for the block; `GBASIC_REGEX_JIT=0`
-  turns it off. Studio stays line by line until that is installed and
-  Matthew says go.
+  turns it off. **Installed and measured (2026-12-08): no gain.** A
+  whole-block check skipping the per-line regex ran 6.1-6.4 s on a
+  generated 240 MB file against 6.2 s line by line, alternated three times
+  (a first 6.0 vs 6.6-7.1 was the machine's load moving); with no regex at
+  all it is 5.0 s. Studio stays line by line.
 - **The ruler and the raw line are `source` parts in one `cells` grid**: a
   memo's font is proportional, and the first capture's ruler lined up with
   nothing.
