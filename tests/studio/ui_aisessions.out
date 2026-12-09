@@ -1,0 +1,13 @@
+client of {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"clientInfo":{"name":"claude-code","version":"2.1.0"}}}: [claude-code 2.1.0]
+client of {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"clientInfo":{"name":"codex-mcp-client"}}}: [codex-mcp-client]
+client of {"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}: []
+client of {"jsonrpc":"2.0","id":2,"method":"tools/list"}: []
+client of {"studio_bridge":{"workspace":"A"}}: []
+client of not json: []
+Payroll -- claude-code 2.1.0
+Payroll -- claude-code 2.1.0 (this window's Assistant)
+Scratch -- an AI session
+menu: Connected AI Sessions… -- List the AI sessions connected to this window -- which workspace each works in, and which program it is -- and disconnect one.
+ai-dropped: disconnected the AI session working in Payroll
+ai-none: no AI session is connected
+ai-none-chosen: choose a session in the list first

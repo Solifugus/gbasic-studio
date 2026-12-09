@@ -801,6 +801,32 @@ function ai_ask_window(text)
                      part("button", "ask_once", { label: "Allow" }) ]) ]) ] }
 end function
 
+' CONNECTED AI SESSIONS: one row a session, and Disconnect for the one
+' chosen. An ordinary window, like the asking one.
+function ai_sessions_window_name()
+    return "aisesswin"
+end function
+
+function ai_sessions_subject()
+    return "aisessions"
+end function
+
+function ai_sessions_window()
+    u = studio_style.unit()
+    return { kind: "window", name: studio_shell_qt.ai_sessions_window_name(),
+             options: { title: "gBASIC Studio — connected AI sessions", width: 560, height: 260 },
+             items: [ box("column", { margin: u * 2, spacing: u }, [
+                 part("text", "ais_head", { label: "AI sessions connected to this window", bold: true }),
+                 show_table("ais_list", studio_shell_qt.ai_sessions_subject(),
+                            [ part("field", "label", { label: "Workspace -- program" }) ]),
+                 box("row", { margin: 0, spacing: u }, [
+                     part("text", "ais_note", { label: "", wrap: false }),
+                     bare("stretch"),
+                     part("button", "ais_drop", { label: "Disconnect",
+                          tip: "Close the chosen session's connection. Its program loses Studio's tools; the Assistant's own reconnects with its next message." }),
+                     part("button", "ais_close", { label: "Close" }) ]) ]) ] }
+end function
+
 function snippet_window_name()
     return "snipwin"
 end function

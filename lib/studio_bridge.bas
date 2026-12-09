@@ -87,6 +87,35 @@ library studio_bridge
         return { hello: true, workspace: default(h["workspace"], ""), key: k }
     end function
 
+    ' Who is talking, from the MCP `initialize` request: its clientInfo's
+    ' name and version ("claude-code 2.1.0"), or "" for any other line.
+    function client_of(line)
+        d = try_decode(line)
+        if not d.ok or not is_record(d.value) then
+            return ""
+        end if
+        if default(d.value["method"], "") != "initialize" then
+            return ""
+        end if
+        p = d.value["params"]
+        if is_unknown(p) or not is_record(p) then
+            return ""
+        end if
+        c = p["clientInfo"]
+        if is_unknown(c) or not is_record(c) then
+            return ""
+        end if
+        n = default(c["name"], "")
+        v = default(c["version"], "")
+        if not is_string(n) then
+            return ""
+        end if
+        if is_string(v) and v != "" then
+            return trim(n + " " + v)
+        end if
+        return n
+    end function
+
     ' A request's id, or `unknown` for a notification (which gets no reply)
     ' and for a line that is not JSON-RPC.
     function request_id(line)
@@ -120,7 +149,7 @@ library studio_bridge
     end function
 
     function closed_by_studio()
-        return "gBASIC Studio closed this connection: Studio was closed, or Let AI Sessions Connect was turned off. Reconnect this server once Studio is taking connections again (in Claude Code: /mcp)."
+        return "gBASIC Studio closed this connection: Studio was closed, Let AI Sessions Connect was turned off, or the person disconnected this session (Settings > Connected AI Sessions…). Reconnect this server once Studio is taking connections again (in Claude Code: /mcp)."
     end function
 
     function no_workspace(name)

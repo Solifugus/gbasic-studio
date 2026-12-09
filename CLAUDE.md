@@ -117,7 +117,7 @@ directory with `GBASIC_PATH=lib`.
 ## Tests
 
 ```sh
-tests/run_studio.sh            # 265 cases, headless; honours GBASIC / GBASIC_STDLIB
+tests/run_studio.sh            # 266 cases, headless; honours GBASIC / GBASIC_STDLIB
 tests/run_studio_agent.sh      # 30 cases, headless AND offline (scripted transport)
 ```
 
@@ -1069,9 +1069,19 @@ share, and loads nothing.
   steered through files in `<home>/control` and saying `ready` when it is)
   and real clients through the launcher. It waits for `ready`, not for the
   socket: a long home's socket outlives a killed run, outside the home.
+- **Settings > Connected AI Sessions… (2026-12-08)** lists every session
+  that was let in -- its workspace, the program from its MCP
+  `initialize` (`studio_bridge.client_of`: "claude-code 2.1.0"), and
+  "(this window's Assistant)" for a keyed one (`studio_ui.
+  ai_session_label`) -- and Disconnect closes the one chosen: its
+  in-flight requests are answered `closed_by_studio`, whose words now
+  name this too. The list is an ordinary window, redrawn whenever a
+  session comes or goes; with none connected the item only says so.
+  `ui_aisessions` holds the words; `qtview_bridge` drops client 3 and
+  client 2 still answers. A dropped Claude Code reconnects with /mcp; the
+  Assistant's own, with its next message.
 - **Not yet**: tools that act (the Assistant tab's own tool loop is a
-  separate decision: Studio's own loop, or a CLI agent's); dropping one
-  session from the window.
+  separate decision: Studio's own loop, or a CLI agent's).
 
 ### Open Table, and no Tables pane (2026-12-06)
 

@@ -35,6 +35,9 @@ The release is cut when that gBASIC is published.
   replies is a link that does the same.
 - While the Assistant works, its tab shows a moving busy bar and a clock:
   how long it has been working, and how long since it last said anything.
+- Settings > Connected AI Sessions… lists the AI sessions connected to the
+  window -- the workspace each works in and the program it is -- and
+  disconnects the one you choose.
 - An AI session connected through the bridge can start a project in its own
   workspace, or add a folder to it. Studio asks you first, in a small
   window: Allow, Don't Allow, or Always Allow (which turns on Settings >

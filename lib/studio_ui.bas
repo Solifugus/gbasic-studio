@@ -4094,6 +4094,22 @@ library studio_ui
 
     ' The status bar's word on connected AI sessions: each one's workspace,
     ' from `app.ai_sessions` (names, kept there by the window).
+    ' One connected AI session as a row of Connected AI Sessions…: the
+    ' workspace it works in, the program (from its MCP hello), and whether
+    ' it is this window's own Assistant. `s` is plain data: { ws_name,
+    ' client, own }.
+    function ai_session_label(s)
+        who = default(s["client"], "")
+        if who = "" then
+            who = "an AI session"
+        end if
+        t = s.ws_name + " -- " + who
+        if s.own then
+            t = t + " (this window's Assistant)"
+        end if
+        return t
+    end function
+
     function ai_status_text(app)
         names = default(app["ai_sessions"], [])
         if count(names) = 0 then
@@ -4420,7 +4436,7 @@ library studio_ui
                                     "text-bigger", "text-smaller", "text-reset", "-",
                                     "ui-bigger", "ui-smaller", "ui-reset", "-",
                                     "show-whitespace", "show-inline", "show-prose", "-",
-                                    "ai-connect", "ai-change", "-",
+                                    "ai-connect", "ai-change", "ai-sessions", "-",
                                     "projects-dir", "restore-session"] })
         ' HELP: for now only who this is (2026-12-08).
         out = append(out, { id: "help", label: "Help", items: ["about"] })
@@ -4626,6 +4642,9 @@ library studio_ui
         end if
         if action = "ai-connect" then
             return "Let AI Sessions Connect"
+        end if
+        if action = "ai-sessions" then
+            return "Connected AI Sessions…"
         end if
         if action = "ai-change" then
             return "Let AI Change the Workspace"
@@ -4948,6 +4967,9 @@ library studio_ui
         end if
         if action = "show-prose" then
             return "Show comment lines that begin with '' as formatted Markdown, in place of the comment. Put the caret on one to edit it as text. The file keeps the comments."
+        end if
+        if action = "ai-sessions" then
+            return "List the AI sessions connected to this window -- which workspace each works in, and which program it is -- and disconnect one."
         end if
         if action = "ai-connect" then
             return "Let AI sessions on this computer (Claude Code, through ./studio bridge) connect to this window and read the workspace each one is bound to. Off by default; turning it off closes every connection."
@@ -5569,6 +5591,15 @@ library studio_ui
         end if
         if action = "ai-session-closed" then
             return "an AI session disconnected (" + detail + ")"
+        end if
+        if action = "ai-dropped" then
+            return "disconnected the AI session working in " + detail
+        end if
+        if action = "ai-none" then
+            return "no AI session is connected"
+        end if
+        if action = "ai-none-chosen" then
+            return "choose a session in the list first"
         end if
         if action = "assistant-opened" or action = "assistant-closed" or action = "assistant-front" then
             return ""

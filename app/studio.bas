@@ -2304,6 +2304,7 @@ function qt_ai_stop_others()
     end for
     G.ai_sessions = kept
     G.app["ai_sessions"] = qt_ai_names()
+    z = qt_ais_refresh()
     if count(kept) = 0 then
         return qt_ai_stop()
     end if
@@ -2324,6 +2325,94 @@ function qt_ai_stop()
         G.ai_listener = nothing
     end if
     G.app["ai_sessions"] = []
+    z = qt_ais_refresh()
+    return nothing
+end function
+
+' CONNECTED AI SESSIONS…: the sessions that were let in, one row each,
+' and Disconnect for the one chosen. The rows are `studio_ui`'s labels;
+' the list is redrawn whenever a session comes or goes.
+function qt_ai_listed()
+    out = []
+    for each s in G.ai_sessions
+        if s.bound and s.refused = "" then
+            out = append(out, s)
+        end if
+    end for
+    return out
+end function
+
+function on_qt_ai_sessions()
+    if count(qt_ai_listed()) = 0 then
+        G.last_action = "ai-none"
+        G.last_detail = ""
+        return qt_redraw()
+    end if
+    if G.aisesswin != nothing then
+        if ui.is_open(G.aisesswin) then
+            return qt_ais_refresh()
+        end if
+    end if
+    aisessions = []
+    w = studio_shell_qt.ai_sessions_window()
+    w = qt_on(w, "ais_drop", "pressed", on_qt_ais_drop)
+    w = qt_on(w, "ais_close", "pressed", on_qt_ais_close)
+    G.aisesswin = w
+    z = ui.open(G.aisesswin)
+    return qt_ais_refresh()
+end function
+
+function qt_ais_refresh()
+    if G.aisesswin = nothing then
+        return nothing
+    end if
+    if not ui.is_open(G.aisesswin) then
+        return nothing
+    end if
+    aisessions = []
+    for each s in qt_ai_listed()
+        aisessions = append(aisessions, { label: studio_ui.ai_session_label(s) })
+    end for
+    z = ui.refresh(G.aisesswin, "ais_list")
+    return nothing
+end function
+
+function on_qt_ais_drop()
+    listed = qt_ai_listed()
+    i = ui.selected(G.aisesswin, "ais_list")
+    if is_unknown(i) or i >= count(listed) then
+        z = ui.set(G.aisesswin, "ais_note", "text", studio_ui.action_notice("ai-none-chosen", ""))
+        return nothing
+    end if
+    s = listed[i]
+    if G.ai_ask != nothing then
+        if G.ai_ask.sid = s.id then
+            G.ai_ask = nothing
+            z = ui.close(G.aiaskwin)
+        end if
+    end if
+    z = s.conn.close()
+    kept = []
+    for each x in G.ai_sessions
+        if x.id != s.id then
+            kept = append(kept, x)
+        end if
+    end for
+    G.ai_sessions = kept
+    G.app["ai_sessions"] = qt_ai_names()
+    G.last_action = "ai-dropped"
+    G.last_detail = s.ws_name
+    z = ui.set(G.aisesswin, "ais_note", "text", studio_ui.action_notice("ai-dropped", s.ws_name))
+    z = qt_ais_refresh()
+    return qt_redraw()
+end function
+
+function on_qt_ais_close()
+    if G.aisesswin != nothing then
+        if ui.is_open(G.aisesswin) then
+            z = ui.close(G.aisesswin)
+        end if
+    end if
     return nothing
 end function
 
@@ -2354,7 +2443,8 @@ end function
 function qt_ai_event(e)
     if e.kind = "accepted" then
         G.ai_sessions = append(G.ai_sessions, { id: e.connection.id, conn: e.connection,
-                                                ws_id: "", ws_name: "", bound: false, refused: "", own: false })
+                                                ws_id: "", ws_name: "", bound: false, refused: "", own: false,
+                                                client: "" })
         return nothing
     end if
     if e.kind = "data" then
@@ -2384,6 +2474,7 @@ function qt_ai_event(e)
         if count(kept) != count(G.ai_sessions) then
             G.ai_sessions = kept
             G.app["ai_sessions"] = qt_ai_names()
+            z = qt_ais_refresh()
             if ui.is_open(G.win) then
                 G.last_action = "ai-session-closed"
                 G.last_detail = gone
@@ -2466,12 +2557,21 @@ function qt_ai_line(cid, line)
         z = qt_ai_put(s)
         if s.refused = "" then
             G.app["ai_sessions"] = qt_ai_names()
+            z = qt_ais_refresh()
             G.last_action = "ai-session-connected"
             G.last_detail = s.ws_name
             z = qt_redraw()
         end if
         if h.hello then
             return nothing
+        end if
+    end if
+    if s.client = "" then
+        c = studio_bridge.client_of(line)
+        if c != "" then
+            s.client = c
+            z = qt_ai_put(s)
+            z = qt_ais_refresh()
         end if
     end if
     if s.refused != "" then
@@ -2820,12 +2920,42 @@ function qt_control_tick()
             write(ok, text)
         end if
     end if
+    ' "ai-sessions": Settings > Connected AI Sessions… pressed; the rows
+    ' it lists. "ai-drop": row N chosen and Disconnect pressed; the note,
+    ' then the rows left.
+    sl{file} = G.control + "/ai-sessions"
+    if exists(sl) then
+        delete(sl)
+        z = ui.invoke(G.win, qt_item("ai-sessions"), "press")
+        ok{file} = G.control + "/ai-sessions-done"
+        write(ok, qt_ais_rows())
+    end if
+    ad{file} = G.control + "/ai-drop"
+    if exists(ad) then
+        n = number(trim(read(ad)))
+        delete(ad)
+        z = ui.select(G.aisesswin, "ais_list", n)
+        z = ui.invoke(G.aisesswin, "ais_drop", "press")
+        ok{file} = G.control + "/ai-drop-done"
+        write(ok, ui.read(G.aisesswin, "ais_note", "text") + chr(10) + qt_ais_rows())
+    end if
     q{file} = G.control + "/quit"
     if exists(q) then
         delete(q)
         z = ui.close(G.win)
     end if
     return nothing
+end function
+
+' The sessions window's rows, read back off it, one a line.
+function qt_ais_rows()
+    out = []
+    i = 0
+    while i < count(qt_ai_listed())
+        out = append(out, ui.cell(G.aisesswin, "ais_list", i, "label"))
+        i = i + 1
+    end while
+    return join(out, chr(10))
 end function
 
 ' ---- the Assistant tab ------------------------------------------------------
@@ -4694,6 +4824,7 @@ function on_qt_closed()
     end if
     ' About, likewise: left open it would keep the loop alive.
     z = on_qt_about_close()
+    z = on_qt_ais_close()
     w = ui.read(G.win, studio_shell_qt.window_name(), "width")
     h = ui.read(G.win, studio_shell_qt.window_name(), "height")
     session = G.app.model.session
@@ -4828,6 +4959,7 @@ function qt_wire(win)
     win = qt_on(win, qt_item("show-whitespace"), "pressed", on_qt_whitespace)
     win = qt_on(win, qt_item("ai-connect"), "pressed", on_qt_ai_connect)
     win = qt_on(win, qt_item("ai-change"), "pressed", on_qt_ai_change)
+    win = qt_on(win, qt_item("ai-sessions"), "pressed", on_qt_ai_sessions)
     win = qt_on(win, qt_item("projects-dir"), "pressed", on_qt_projects_dir)
     win = qt_on(win, qt_item("show-inline"), "pressed", on_qt_inline)
     win = qt_on(win, qt_item("show-prose"), "pressed", on_qt_prose)
@@ -4984,6 +5116,7 @@ program main(args)
           armed_path: "", armed_doc: "", armed_save: "", armed_ws: "", ws_list_opened: false,
           ' Help > About's window, while it is open.
           aboutwin: nothing,
+          aisesswin: nothing,
           ' Cells a fetched table under its section was asked for.
           block_asks: 0,
           ' AI sessions through `./studio bridge`: the listener, and each

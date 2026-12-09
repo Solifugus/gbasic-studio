@@ -16,6 +16,7 @@
   --
   ai-connect      ○ Let AI Sessions Connect
   ai-change       ○ Let AI Change the Workspace
+  ai-sessions     Connected AI Sessions…
   --
   projects-dir    Default Project Folder…
   restore-session ● Reopen last session on start

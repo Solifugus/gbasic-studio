@@ -19,7 +19,8 @@ as run-and-advance; the first workflow slice; Byte Beaver's look; the
 window's text size (Settings, on gBASIC's theme `font_size`).
 
 **Open, for the major release:**
-- Dropping one AI session from the window.
+- *Done 2026-12-08:* dropping one AI session from the window (Settings >
+  Connected AI Sessions…).
 - When Claude Code or Codex says it is not signed in, offering to open a
   terminal running its login (today the Assistant says what to run).
 - (Built 2026-12-08: the data view's XML -- raw lines, the element path

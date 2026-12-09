@@ -37,6 +37,20 @@ function control(home, req, body, ack)
   return ok
 end function
 
+' The same, answering what the window wrote in its acknowledgement ("" if
+' it never came).
+function control_read(home, req, body, ack)
+  f{file} = home + "/control/" + req
+  write(f, body)
+  if not wait_file(home + "/control/" + ack, 20) then
+    return ""
+  end if
+  a{file} = home + "/control/" + ack
+  t = read(a)
+  delete(a)
+  return t
+end function
+
 ' A client started the way the Assistant starts its own: the window's key
 ' in its environment.
 function keyed_client(home, ws, key)
@@ -298,6 +312,20 @@ program main(args)
   w = where(c2, 73, home)
   c2 = w.c
   print "  client 2's workspace: " + w.text
+
+  print "-- Settings > Connected AI Sessions…: every session let in, and one dropped"
+  for each l in split(control_read(home, "ai-sessions", "", "ai-sessions-done"), "\n")
+    print "  " + l
+  end for
+  for each l in split(control_read(home, "ai-drop", "2", "ai-drop-done"), "\n")
+    print "  after: " + l
+  end for
+  r = rpc(c3, 80, "tools/call", { name: "workspace", arguments: {} })
+  c3 = r.c
+  print "  client 3, dropped: " + said(r, home)
+  w = where(c2, 81, home)
+  c2 = w.c
+  print "  client 2, kept: " + w.text
 
   print "-- Let AI Sessions Connect turned off under client 1 and the Assistant's own bridge"
   kf{file} = home + "/control/key"

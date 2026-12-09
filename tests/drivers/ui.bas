@@ -4312,6 +4312,29 @@ program main(args)
     print "a request with no times yet: " + studio_ui.assistant_clock([{}], 10)
   end if
 
+  ' ---- aisessions: Settings > Connected AI Sessions…, its rows and who --
+  ' a session is, read from its MCP initialize (2026-12-08).
+  if mode = "aisessions" then
+    load studio_bridge
+    lines = []
+    lines = append(lines, json_encode({ jsonrpc: "2.0", id: 1, method: "initialize", params: { clientInfo: { name: "claude-code", version: "2.1.0" } } }))
+    lines = append(lines, json_encode({ jsonrpc: "2.0", id: 1, method: "initialize", params: { clientInfo: { name: "codex-mcp-client" } } }))
+    lines = append(lines, json_encode({ jsonrpc: "2.0", id: 1, method: "initialize", params: {} }))
+    lines = append(lines, json_encode({ jsonrpc: "2.0", id: 2, method: "tools/list" }))
+    lines = append(lines, json_encode({ studio_bridge: { workspace: "A" } }))
+    lines = append(lines, "not json")
+    for each l in lines
+      print "client of " + l + ": [" + studio_bridge.client_of(l) + "]"
+    end for
+    print studio_ui.ai_session_label({ ws_name: "Payroll", client: "claude-code 2.1.0", own: false })
+    print studio_ui.ai_session_label({ ws_name: "Payroll", client: "claude-code 2.1.0", own: true })
+    print studio_ui.ai_session_label({ ws_name: "Scratch", client: "", own: false })
+    print "menu: " + studio_ui.menu_label("ai-sessions") + " -- " + studio_ui.menu_hint("ai-sessions")
+    for each a in ["ai-dropped", "ai-none", "ai-none-chosen"]
+      print a + ": " + studio_ui.action_notice(a, "Payroll")
+    end for
+  end if
+
   ' ---- newprojws: where New Project puts a project, on disk and in Studio ----
   ' (Matthew, 2026-12-07): ~/projects unless the setting says otherwise, its
   ' own workspace by default, this one when asked or when this one is empty.
