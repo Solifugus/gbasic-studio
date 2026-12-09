@@ -60,6 +60,14 @@
   key Ctrl+- took=true, 115%
   key Ctrl+- took=true, 100%
   key Ctrl+0 took=true, 100%
+-- the WINDOW's text size: everything but the code --
+  system: window text: 115%, used with Dark -- under Follow the desktop your desktop's font setting decides; the status line at 100%
+  dark: ui-bigger  115% -> status, tree, bold name, editor: 115% 115% 115% 100%
+  dark: ui-bigger  130% -> status, tree, bold name, editor: 130% 130% 130% 100%
+  dark: ui-smaller 115% -> status, tree, bold name, editor: 115% 115% 115% 100%
+  the theme carries it: true
+  About opened at 115%: its text at 115%
+  reset with About open: 100%, About at 100%, the status line at 100%, in the theme: false
 -- Ctrl+wheel, on editors a REFRESH built --
   plain wheel on zoomed.bas: claimed=false, 100%
   Ctrl+wheel away:   claimed=true, 115%

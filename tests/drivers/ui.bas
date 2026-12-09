@@ -3282,6 +3282,30 @@ program main(args)
     r = studio_ui.zoom_reset(app)
     app = r.app
 
+    banner("the window's text size: its own setting on the same ladder")
+    print "  starts at " + studio_ui.zoom_label(studio_ui.window_zoom(app)) + "   a 9pt window is " + string(studio_style.qt_zoomed_size(9, studio_ui.window_zoom(app))) + "pt"
+    for each d in [1, 1, 0 - 1]
+      r = studio_ui.window_zoom_by(app, d)
+      app = r.app
+      print "  " + padto(string(d), 3) + "-> " + padto(r.action, 11) + studio_ui.action_notice(r.action, r.detail) + "   (editor still " + studio_ui.zoom_label(studio_ui.editor_zoom(app)) + ")"
+    end for
+    print "  a 9pt window is now " + string(studio_style.qt_zoomed_size(9, studio_ui.window_zoom(app))) + "pt"
+    for each d in [1, 1, 1, 1, 1, 1, 1]
+      r = studio_ui.window_zoom_by(app, 1)
+      app = r.app
+    end for
+    print "  top:   " + studio_ui.action_notice(r.action, r.detail)
+    r = studio_ui.window_zoom_reset(app)
+    app = r.app
+    print "  reset -> " + padto(r.action, 11) + studio_ui.action_notice(r.action, r.detail)
+    r = studio_ui.window_zoom_reset(app)
+    app = r.app
+    print "  again -> " + padto(r.action, 11) + studio_ui.action_notice(r.action, r.detail)
+    app.model.settings.window_zoom = "huge"
+    print "  \"huge\" reads as " + studio_ui.zoom_label(studio_ui.window_zoom(app))
+    app.model.settings.window_zoom = 1.2
+    print "  1.2    reads as " + studio_ui.zoom_label(studio_ui.window_zoom(app))
+
     banner("reopening the last session")
     print "  starts as: " + string(studio_ui.restores_session(app)) + "   menu: " + studio_ui.menu_text(app, "restore-session")
     for each i in [1, 2]
@@ -3320,6 +3344,7 @@ program main(args)
     print "  theme after reload:   " + studio_ui.theme_of(fresh)
     print "  restore after reload: " + string(studio_ui.restores_session(fresh))
     print "  zoom after reload:    " + studio_ui.zoom_label(studio_ui.editor_zoom(fresh))
+    print "  window text after reload: " + studio_ui.zoom_label(studio_ui.window_zoom(fresh))
     print "  invisibles after reload: " + string(studio_ui.shows_whitespace(fresh))
   end if
 

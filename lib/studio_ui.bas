@@ -3892,7 +3892,20 @@ library studio_ui
     ' is a hand-editable file, and a `"big"` or a 47 must read as something
     ' sane rather than making the editor unusable.
     function editor_zoom(app)
-        v = app.model.settings["editor_zoom"]
+        return studio_ui._snap_zoom(app.model.settings["editor_zoom"])
+    end function
+
+    ' THE REST OF THE WINDOW'S TEXT (2026-12-08, Matthew: "the other fonts
+    ' in the application seem a bit small"). The same ladder and the same
+    ' guard as the editor's, and a multiplier on the desktop's own size for
+    ' the same reason: someone who enlarged their system font keeps it.
+    ' STU-20 left this to the desktop; one change there is still the way to
+    ' resize every application, and this is for Studio alone.
+    function window_zoom(app)
+        return studio_ui._snap_zoom(app.model.settings["window_zoom"])
+    end function
+
+    function _snap_zoom(v)
         if not is_number(v) then
             return studio_ui.default_zoom()
         end if
@@ -3950,6 +3963,54 @@ library studio_ui
         end if
         app = studio_ui._set_zoom(app, steps[want])
         return { app: app, action: "zoom-set", detail: studio_ui.zoom_label(steps[want]) }
+    end function
+
+    ' The window's text: the same steps, its own setting and its own words.
+    function window_zoom_by(app, delta)
+        now = studio_ui.window_zoom(app)
+        steps = studio_ui.zoom_steps()
+        at = 0 - 1
+        i = 0
+        for each s in steps
+            if s = now then
+                at = i
+            end if
+            i = i + 1
+        end for
+        want = at + delta
+        if want < 0 or want >= count(steps) then
+            return { app: app, action: "wzoom-end", detail: studio_ui.zoom_label(now) }
+        end if
+        app = studio_ui._set_window_zoom(app, steps[want])
+        return { app: app, action: studio_ui._wzoom_action(app), detail: studio_ui.zoom_label(steps[want]) }
+    end function
+
+    function window_zoom_reset(app)
+        if studio_ui.window_zoom(app) = studio_ui.default_zoom() then
+            return { app: app, action: "wzoom-same",
+                     detail: studio_ui.zoom_label(studio_ui.default_zoom()) }
+        end if
+        app = studio_ui._set_window_zoom(app, studio_ui.default_zoom())
+        return { app: app, action: studio_ui._wzoom_action(app),
+                 detail: studio_ui.zoom_label(studio_ui.default_zoom()) }
+    end function
+
+    ' Under Follow the desktop Studio sets no theme, and the window's text
+    ' size travels in the theme (gBASIC's `font_size`), so the setting is
+    ' kept and the desktop decides until Dark is chosen -- and the notice
+    ' says so rather than reporting a change nobody can see.
+    function _wzoom_action(app)
+        if studio_ui.theme_of(app) = "system" then
+            return "wzoom-desktop"
+        end if
+        return "wzoom-set"
+    end function
+
+    function _set_window_zoom(app, value)
+        st = app.model.settings
+        st.window_zoom = value
+        app.model.settings = st
+        return app
     end function
 
     function zoom_reset(app)
@@ -4357,6 +4418,7 @@ library studio_ui
         out = append(out, { id: "settings", label: "Settings",
                             items: ["theme-system", "theme-dark", "-",
                                     "text-bigger", "text-smaller", "text-reset", "-",
+                                    "ui-bigger", "ui-smaller", "ui-reset", "-",
                                     "show-whitespace", "show-inline", "show-prose", "-",
                                     "ai-connect", "ai-change", "-",
                                     "projects-dir", "restore-session"] })
@@ -4588,6 +4650,15 @@ library studio_ui
         end if
         if action = "text-reset" then
             return "Reset editor text size"
+        end if
+        if action = "ui-bigger" then
+            return "Bigger window text"
+        end if
+        if action = "ui-smaller" then
+            return "Smaller window text"
+        end if
+        if action = "ui-reset" then
+            return "Reset window text size"
         end if
         return action
     end function
@@ -4896,17 +4967,25 @@ library studio_ui
         if action = "export-student" then
             return "Write the student edition beside this lesson: each solution replaced by its starter code, and the private checks removed from the file, not hidden. It opens in a tab."
         end if
-        ' All three say EDITOR, because the rest of the window follows your
-        ' desktop's interface font and is not Studio's to resize -- setting it
-        ' there is one change that every application obeys.
+        ' The editor's three and the window's three each say which text they
+        ' change, because the two are set apart on purpose.
         if action = "text-bigger" then
-            return "Enlarge the code, and only the code. Ctrl and the mouse wheel do the same. The rest of the window follows your desktop's font setting."
+            return "Enlarge the code, and only the code. Ctrl and the mouse wheel do the same. Bigger window text enlarges the rest."
         end if
         if action = "text-smaller" then
             return "Shrink the code, and only the code. Ctrl and the mouse wheel do the same."
         end if
         if action = "text-reset" then
             return "Back to the size your desktop's font setting gives."
+        end if
+        if action = "ui-bigger" then
+            return "Enlarge the text of the menus, panes, buttons and Studio's other windows -- everything but the code, which has its own size. Starts from your desktop's font setting."
+        end if
+        if action = "ui-smaller" then
+            return "Shrink the text of everything but the code."
+        end if
+        if action = "ui-reset" then
+            return "The window's text back to the size your desktop's font setting gives."
         end if
         return ""
     end function
@@ -6001,6 +6080,18 @@ library studio_ui
         end if
         if action = "zoom-end" then
             return "the editor text is as far as it goes — " + detail
+        end if
+        if action = "wzoom-set" then
+            return "window text: " + detail
+        end if
+        if action = "wzoom-desktop" then
+            return "window text: " + detail + ", used with Dark -- under Follow the desktop your desktop's font setting decides"
+        end if
+        if action = "wzoom-same" then
+            return "the window text is already " + detail
+        end if
+        if action = "wzoom-end" then
+            return "the window text is as far as it goes — " + detail
         end if
         ' ---- STU-21, a tab's own menu.
         if action = "copied-path" then

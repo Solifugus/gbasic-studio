@@ -1133,7 +1133,7 @@ function qt_find_show(how)
         w = qt_on(w, "fw_close", "pressed", on_qt_fw_close)
         G.findwin = w
         z = ui.open(G.findwin)
-        labels = []
+            labels = []
         for each m in studio_find.modes()
             labels = append(labels, studio_find.mode_label(m))
         end for
@@ -4437,8 +4437,21 @@ function qt_theme_is_ours()
     return t.bg = studio_style.dark_bg()
 end function
 
+' The theme, and with it the WINDOW'S TEXT SIZE (gBASIC 7810578b): a theme
+' record's `font_size` is the application's font, reaching every window,
+' menu and part that has no size of its own -- the editors keep theirs. It
+' is the desktop's size (`qt_ui_base`, read off the main window before any
+' size is set) times Settings' window text, and absent at 100% or before
+' the desktop's size is known. Under Follow the desktop there is no record,
+' so the desktop's font setting decides.
 function qt_apply_theme(app)
-    return ui.theme(studio_style.qt_theme_for(app.model.settings.theme))
+    t = studio_style.qt_theme_for(app.model.settings.theme)
+    base = app["qt_ui_base"]
+    zoom = studio_ui.window_zoom(app)
+    if is_record(t) and not is_unknown(base) and zoom != studio_ui.default_zoom() then
+        t.font_size = studio_style.qt_zoomed_size(base, zoom)
+    end if
+    return ui.theme(t)
 end function
 
 ' The two theme items. Each one is still an ADAPTER -- `studio_ui.set_theme`
@@ -4492,6 +4505,24 @@ end function
 
 function on_qt_text_reset()
     return qt_took(studio_ui.zoom_reset(G.app))
+end function
+
+function on_qt_ui_bigger()
+    r = studio_ui.window_zoom_by(G.app, 1)
+    themed = qt_apply_theme(r.app)
+    return qt_took(r)
+end function
+
+function on_qt_ui_smaller()
+    r = studio_ui.window_zoom_by(G.app, 0 - 1)
+    themed = qt_apply_theme(r.app)
+    return qt_took(r)
+end function
+
+function on_qt_ui_reset()
+    r = studio_ui.window_zoom_reset(G.app)
+    themed = qt_apply_theme(r.app)
+    return qt_took(r)
 end function
 
 function on_qt_restore_session()
@@ -4681,6 +4712,9 @@ function qt_wire(win)
     win = qt_on(win, qt_item("text-bigger"), "pressed", on_qt_text_bigger)
     win = qt_on(win, qt_item("text-smaller"), "pressed", on_qt_text_smaller)
     win = qt_on(win, qt_item("text-reset"), "pressed", on_qt_text_reset)
+    win = qt_on(win, qt_item("ui-bigger"), "pressed", on_qt_ui_bigger)
+    win = qt_on(win, qt_item("ui-smaller"), "pressed", on_qt_ui_smaller)
+    win = qt_on(win, qt_item("ui-reset"), "pressed", on_qt_ui_reset)
     win = qt_on(win, qt_item("restore-session"), "pressed", on_qt_restore_session)
     win = qt_on(win, qt_item("show-whitespace"), "pressed", on_qt_whitespace)
     win = qt_on(win, qt_item("ai-connect"), "pressed", on_qt_ai_connect)
@@ -5035,6 +5069,13 @@ program main(args)
     themed = qt_apply_theme(G.app)
     z = ui.open(win)
     G.win = win
+    ' The desktop's text size, before Studio sets one: the base the window
+    ' text setting multiplies. Then the theme again, with the size, when the
+    ' setting is not 100% -- before the loop, so nothing is drawn twice.
+    G.app["qt_ui_base"] = ui.read(win, studio_shell_qt.window_name(), "font_size")
+    if studio_ui.window_zoom(G.app) != studio_ui.default_zoom() then
+        themed = qt_apply_theme(G.app)
+    end if
 
     ' THE FIRST PAINT AND EVERY LATER ONE ARE THE SAME CODE. The record carries
     ' shape and no state, so the window opens empty and one render fills it --
@@ -7261,6 +7302,9 @@ program main(args)
         print "-- the application's own sheet --"
         print "  setting:      " + studio_ui.theme_of(G.app)
         print "  dark applied: " + string(qt_theme_is_set())
+        ' THE WINDOW'S TEXT SIZE across a launch: the first run sets it, the
+        ' second starts with it, applied right after the window opens.
+        print "  window text at launch: " + studio_ui.zoom_label(studio_ui.window_zoom(G.app)) + ", the status line at " + string(round(ui.read(win, studio_shell_qt.part_status(), "font_size") / G.app["qt_ui_base"] * 20) * 5) + "%"
         ' AND THE WHOLE LOOP, pressed rather than reasoned about: the menu item
         ' goes through the same `qt_theme_to` a click calls, the sheet lands on
         ' the QApplication, the setting is written, and the SECOND run of this
@@ -7272,6 +7316,10 @@ program main(args)
         ' sheet is set and is the one we meant, and no more than that.
         pressed = qt_theme_to("dark")
         print "  after Dark:   " + G.last_action + " — " + G.last_detail
+        if studio_ui.window_zoom(G.app) = studio_ui.default_zoom() then
+            z = on_qt_ui_bigger()
+            print "  window text:  " + studio_ui.action_notice(G.last_action, G.last_detail)
+        end if
         print "  theme set:    " + string(qt_theme_is_set())
         print "  it is OURS:   " + string(qt_theme_is_ours())
         print "  the editor is drawn in it: " + string(ui.read(win, studio_shell_qt.part_editor(studio_docs.active_doc(G.app.dm).id), "colors").base = studio_style.dark_base())
@@ -7590,6 +7638,40 @@ program main(args)
             took = ui.key(win, zed, k)
             print "  key " + padto_qt(k, 7) + "took=" + string(took) + ", " + studio_ui.zoom_label(studio_ui.editor_zoom(G.app))
         end for
+
+        print "-- the WINDOW's text size: everything but the code --"
+        ' gBASIC 7810578b: the theme record's `font_size` is the application's
+        ' font. Read back off the parts as a ratio to the desktop's size (the
+        ' cached base): the status line, the file tree, a BOLD part (bold
+        ' sets a font of its own, which must not pin the size), About opened
+        ' while larger and already open when it changes -- and the editor,
+        ' which keeps its own. Under Follow the desktop there is no theme to
+        ' carry it, and the press says so.
+        ubase = G.app["qt_ui_base"]
+        was = studio_ui.theme_of(G.app)
+        z = ui.invoke(win, qt_item("theme-system"), "press")
+        z = ui.invoke(win, qt_item("ui-bigger"), "press")
+        print "  " + studio_ui.theme_of(G.app) + ": " + studio_ui.action_notice(G.last_action, G.last_detail) + "; the status line at " + string(round(ui.read(win, studio_shell_qt.part_status(), "font_size") / ubase * 20) * 5) + "%"
+        z = ui.invoke(win, qt_item("ui-reset"), "press")
+        z = ui.invoke(win, qt_item("theme-dark"), "press")
+        zed = studio_shell_qt.part_editor(studio_docs.active_doc(G.app.dm).id)
+        uparts = [studio_shell_qt.part_status(), studio_shell_qt.part_browser(), studio_shell_qt.part_brand_name(), zed]
+        for each a in ["ui-bigger", "ui-bigger", "ui-smaller"]
+            z = ui.invoke(win, qt_item(a), "press")
+            sizes = []
+            for each p in uparts
+                sizes = append(sizes, string(round(ui.read(win, p, "font_size") / ubase * 20) * 5) + "%")
+            end for
+            print "  dark: " + padto_qt(a, 11) + G.last_detail + " -> status, tree, bold name, editor: " + join(sizes, " ")
+        end for
+        print "  the theme carries it: " + string(ui.theme().font_size = studio_style.qt_zoomed_size(ubase, studio_ui.window_zoom(G.app)))
+        z = on_qt_about()
+        print "  About opened at 115%: its text at " + string(round(ui.read(G.aboutwin, "about_0", "font_size") / ubase * 20) * 5) + "%"
+        z = ui.invoke(win, qt_item("ui-reset"), "press")
+        print "  reset with About open: " + G.last_detail + ", About at " + string(round(ui.read(G.aboutwin, "about_0", "font_size") / ubase * 20) * 5) + "%, the status line at " + string(round(ui.read(win, studio_shell_qt.part_status(), "font_size") / ubase * 20) * 5) + "%, in the theme: " + string(has(ui.theme(), "font_size"))
+        z = on_qt_about_close()
+        z = ui.invoke(win, qt_item("theme-" + was), "press")
+        zed = studio_shell_qt.part_editor(studio_docs.active_doc(G.app.dm).id)
 
         print "-- Ctrl+wheel, on editors a REFRESH built --"
         ' Both editors here were built by `qt.refresh` and not by `qt.open`,

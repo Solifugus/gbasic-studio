@@ -22,7 +22,7 @@
   Assistant: ["Open Assistant","Close Assistant Tab",unknown,"Answer with an API Provider","Answer with Claude Code","Answer with Codex",unknown,"Attach Active File","Attach This Section's Result","Attach File…",unknown,"Clear Attachments"]
   Workflow: ["New Workflow…","Show Workflow","Close Workflow Tab"]
   Lesson: ["Check Lesson","Export Student Edition"]
-  Settings: ["Follow the desktop","Dark",unknown,"Bigger editor text","Smaller editor text","Reset editor text size",unknown,"Show invisible characters","Show results under sections","Show documentation comments as prose",unknown,"Let AI Sessions Connect","Let AI Change the Workspace",unknown,"Default Project Folder…","Reopen last session on start"]
+  Settings: ["Follow the desktop","Dark",unknown,"Bigger editor text","Smaller editor text","Reset editor text size",unknown,"Bigger window text","Smaller window text","Reset window text size",unknown,"Show invisible characters","Show results under sections","Show documentation comments as prose",unknown,"Let AI Sessions Connect","Let AI Change the Workspace",unknown,"Default Project Folder…","Reopen last session on start"]
   Help: ["About gBASIC Studio"]
   a separator has no caption, where an empty label would have one
 == and a state item is CHECKABLE, not a glyph in its label ==

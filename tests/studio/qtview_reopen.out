@@ -16,7 +16,9 @@
 -- the application's own sheet --
   setting:      system
   dark applied: false
+  window text at launch: 100%, the status line at 100%
   after Dark:   theme-set — dark — open editors were rebuilt, so their undo history starts again
+  window text:  window text: 115%
   theme set:    true
   it is OURS:   true
   the editor is drawn in it: true
@@ -56,6 +58,7 @@
 -- the application's own sheet --
   setting:      dark
   dark applied: true
+  window text at launch: 115%, the status line at 115%
   after Dark:   theme-same — dark
   theme set:    true
   it is OURS:   true

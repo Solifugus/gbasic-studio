@@ -3500,12 +3500,30 @@ since a file that cannot mention GTK cannot load it for anyone.
   fixed-width size times the zoom (`studio_view_qt._zoom`, from the first
   editor's font), so somebody who enlarged their system font still gets a
   larger editor, and the zoom says how much FURTHER the code goes.
-- **Studio does not offer a UI font size, deliberately.** The desktop's own font
-  setting already scales the toolbar, panes, labels and status bar — one place,
-  obeyed by every application. A Studio-specific control would duplicate a
-  system setting and could fight it. The EDITOR is the exception because code
-  size is conventionally independent of chrome size, which is what every editor
-  does.
+- **(History) Studio did not offer a UI font size, deliberately**: the
+  desktop's font setting scales every application from one place. Reversed
+  at Matthew's ask (2026-12-08, "the other fonts in the application seem a
+  bit small"): Settings > Bigger / Smaller window text and Reset window
+  text size (`settings.window_zoom`, the same ladder and snap as the
+  editor's, `studio_ui.window_zoom`) multiply the DESKTOP's size, so the
+  desktop setting still counts.
+- **It travels in the THEME (gBASIC 7810578b, asked by Studio).** A
+  window's own `font_size` was tried first and does nothing under a
+  stylesheet -- every gBASIC theme is one -- (measured in Qt 6: a window's
+  `setFont` stops at the window; menus never follow it). gBASIC's theme
+  record now takes `font_size`, the APPLICATION's font set and the sheet
+  set again, which reaches every window, menu bar, menu and part, and a
+  part with a size of its own (an editor's zoom) keeps it.
+  `qt_apply_theme` adds it as base x window zoom, absent at 100%; the base
+  (`qt_ui_base`) is read off the main window right after it opens, before
+  any size, and the theme is applied again then when the setting is not
+  100%. Under Follow the desktop Studio sets no theme, so the desktop
+  decides and the press says so (`wzoom-desktop`). `qtview_press` reads
+  the status line, tree, a BOLD part, the editor (unchanged at 100%) and
+  About opened while larger; `qtview_reopen` a second launch starting at
+  115%. Menus are not readable from gBASIC; Qt's own test of the theme
+  route measured them. The system's dialogs (file choosers, `ui.ask`) are
+  the platform's.
 - A closed LADDER (`zoom_steps`), not a free number: "one step bigger" then has
   an obvious meaning, and a stored value is SNAPPED onto it. `editor_zoom`
   guards like `theme_of` does — a hand-edited `47`, `-3` or `"big"` reads as

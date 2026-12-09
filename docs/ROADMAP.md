@@ -15,12 +15,10 @@ open code; the MCP bridge to the open window, with `show_code`,
 `new_project` / `add_folder` (asked in the window unless allowed) and the
 workflow tools; Starting a project (the Default Project Folder, "Open in");
 Section, Open Table on a block's header, hovering for a value; Shift+Enter
-as run-and-advance; the first workflow slice; Byte Beaver's look.
+as run-and-advance; the first workflow slice; Byte Beaver's look; the
+window's text size (Settings, on gBASIC's theme `font_size`).
 
 **Open, for the major release:**
-- The window's text size (built, parked on the local branch
-  `window-text-size`; waits on the theme record's `font_size`, which the
-  gBASIC session is building -- docs/gbasic_asks.md).
 - Dropping one AI session from the window.
 - When Claude Code or Codex says it is not signed in, offering to open a
   terminal running its login (today the Assistant says what to run).

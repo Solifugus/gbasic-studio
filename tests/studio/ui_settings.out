@@ -6,6 +6,10 @@
   text-smaller    Smaller editor text
   text-reset      Reset editor text size
   --
+  ui-bigger       Bigger window text
+  ui-smaller      Smaller window text
+  ui-reset        Reset window text size
+  --
   show-whitespace ○ Show invisible characters
   show-inline     ● Show results under sections
   show-prose      ● Show documentation comments as prose
@@ -65,6 +69,17 @@
   -3     reads as 80%
   0.5    reads as 80%
   "big"  reads as 100%
+== the window's text size: its own setting on the same ladder ==
+  starts at 100%   a 9pt window is 9pt
+  1  -> wzoom-set  window text: 115%   (editor still 100%)
+  1  -> wzoom-set  window text: 130%   (editor still 100%)
+  -1 -> wzoom-set  window text: 115%   (editor still 100%)
+  a 9pt window is now 10.4pt
+  top:   the window text is as far as it goes — 200%
+  reset -> wzoom-set  window text: 100%
+  again -> wzoom-same the window text is already 100%
+  "huge" reads as 100%
+  1.2    reads as 115%
 == reopening the last session ==
   starts as: true   menu: ● Reopen last session on start
   toggled -> restore-off   Studio will start with nothing open — this takes effect on the next launch
@@ -84,4 +99,5 @@
   theme after reload:   dark
   restore after reload: false
   zoom after reload:    115%
+  window text after reload: 115%
   invisibles after reload: true

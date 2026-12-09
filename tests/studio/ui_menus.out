@@ -83,6 +83,10 @@ Settings (settings)
   text-smaller      Smaller editor text
   text-reset        Reset editor text size
   --
+  ui-bigger         Bigger window text
+  ui-smaller        Smaller window text
+  ui-reset          Reset window text size
+  --
   show-whitespace   Show invisible characters
   show-inline       Show results under sections
   show-prose        Show documentation comments as prose
@@ -95,7 +99,7 @@ Settings (settings)
 Help (help)
   about             About gBASIC Studio
 == every item has a label and a hint, and no two share a label ==
-items=66 problems=0
+items=69 problems=0
 == an item nobody declared ==
   unknown -> no-such-item
   hint    -> []

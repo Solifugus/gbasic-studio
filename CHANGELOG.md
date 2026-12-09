@@ -11,6 +11,12 @@ The release is cut when that gBASIC is published.
 
 ### The editor and the window
 
+- Settings > Bigger window text, Smaller window text and Reset window text
+  size: the rest of the window (panes, menus, buttons, Studio's other
+  windows) gets larger or smaller, apart from the code, which keeps its own
+  size (Ctrl++ / Ctrl+-). Both start from your desktop's font setting; the
+  window's needs the Dark theme (under Follow the desktop, the desktop's
+  font setting decides).
 - Byte Beaver and the name in the row above the tabs; a welcome page,
   when no tab is open, with the beaver and buttons for New Project…, Add
   Existing Project or Folder… and Open File…; and Help > About gBASIC
