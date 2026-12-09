@@ -94,7 +94,8 @@ The release is cut when that gBASIC is published.
   layout corrected at the cursor -- Split, Merge with next, Rename -- and
   saved by name to read the next file like it. Show one record type, and
   the grid holds only its lines under its own field names, however large
-  the file.
+  the file. Import Spec… reads a vendor's field table, copied as CSV or
+  tab-separated text, as the layout.
 
 ### Running code
 

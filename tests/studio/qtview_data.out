@@ -61,5 +61,7 @@ Only type E: showing only record type E, under its own field names -- records.tx
   row 1: [] E SKU-00004001 4044 14.95 PACK OF 100 CABLE TIE (more: )
   the last row, column 2: line 6001 of 10002 · type "E" · column 2 "text" (2-13, text) = SKU-00006000 · byte 424025
 A jump to line 2: showing every record type again: line 2 is not type E -- show All record types, rows 10002
+Import Spec…: reading the file by the specification: 4 record type(s) -- records.txt -- fixed width, 4 record types -- 10002 lines -- 5 problems; columns type | account | name | amount | date | status
+Import Spec… of a note: that does not read as a table -- a specification is copied as CSV or tab-separated lines
 a 21 MB file clicked, answered No: "message", big.log is large -- opened in the data view, data view open: true, tabs: ["(no document)"]
 clicked again, answered Yes: open, in a tab: true

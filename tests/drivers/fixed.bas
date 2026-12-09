@@ -189,6 +189,30 @@ program main(args)
   r = studio_data.show_type(s6, "")
   print "  every type again: " + string(studio_data.data_rows(r.src)) + " rows, columns " + join(r.src.cols, " | ")
 
+  print "== a vendor's specification as the layout =="
+  spec = "Record,Field Name,Start,Length,Type\n"
+  spec = spec + "H,record type,1,1,A\nH,header text,2,79,A\n"
+  spec = spec + "D,record type,1,1,A\nD,account,2,10,N\nD,name,13,25,A\nD,amount,38,12,N\nD,date,51,8,DATE\nD,status,60,3,A\n"
+  spec = spec + "E,sku,2,14,A\nE,qty,16,6,N\nE,price,22,10,N\nE,description,34,47,A\n"
+  spec = spec + "T,trailer,2,79,A\n"
+  r = studio_data.import_spec(studio_data.open_data(path), spec)
+  s7 = index_all(r.src)
+  print "  " + r.why + " " + r.detail + ": " + studio_data.title_of(s7, "fw.txt")
+  show_layout(s7.layout)
+  print "  grid columns: " + join(s7.cols, " | ")
+  print "  problems at lines " + json_encode(problem_lines(s7))
+  rc = row_cells(s7, 1)
+  print "  row 2: " + rc.text
+  ' Tabs, an end column, a description beside the name, no record column.
+  r = studio_data.import_spec(studio_data.open_data(path), "Description\tField name\tFrom\tTo\n\tcode\t1\t1\nthe account\taccount\t2\t11\n")
+  print "  tabs, From/To, one type: " + r.why + ", columns " + join(r.src.cols, " | ")
+  r = studio_data.import_spec(studio_data.open_data(path), "Name,Start,Length\na,1,5\nb,4,3\n")
+  print "  overlapping: " + r.why + " -- " + r.detail
+  r = studio_data.import_spec(studio_data.open_data(path), "Name,Size\na,5\n")
+  print "  no start column: " + r.why
+  r = studio_data.import_spec(studio_data.open_data(path), "just some words\n")
+  print "  not a table: " + r.why
+
   print "== prose and one-column files stay one column =="
   s5 = studio_data.open_data(small(dir, "words.txt", "alpha beta\ngamma delta\n"))
   print "  words.txt: " + s5.kind + ", " + studio_data.delimiter_name(s5.delim)

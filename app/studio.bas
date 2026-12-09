@@ -1283,6 +1283,7 @@ function qt_data_build(src, line)
     w = qt_on(w, "dw_code", "changed", on_qt_data_code)
     w = qt_on(w, "dw_units", "changed", on_qt_data_units)
     w = qt_on(w, "dw_show", "changed", on_qt_data_show)
+    w = qt_on(w, "dw_spec", "pressed", on_qt_data_spec)
     w = qt_on(w, "dw_split", "pressed", on_qt_data_split)
     w = qt_on(w, "dw_merge", "pressed", on_qt_data_merge)
     w = qt_on(w, "dw_rename", "pressed", on_qt_data_rename)
@@ -1743,6 +1744,25 @@ function on_qt_data_show()
         return qt_data_rebuild_saying(r.src, G.data_line, "show-all", "")
     end if
     return qt_data_rebuild_saying(r.src, G.data_line, "show-type", key)
+end function
+
+' IMPORT SPEC…: a vendor's field table, chosen with Qt's file chooser,
+' read as the layout (`studio_data.import_spec`); the columns change, so
+' the window is rebuilt on the next tick. A refusal says why, in place.
+function on_qt_data_spec()
+    if not qt_data_open() then
+        return nothing
+    end if
+    chosen = ui.choose_file(G.datawin, { title: "Import Specification", folder: studio_docs._dirname(G.data_src.path) })
+    if is_unknown(chosen) then
+        return qt_data_note("folder-cancelled", "")
+    end if
+    f{file} = studio_paths.from_os(chosen)
+    r = studio_data.import_spec(G.data_src, read(f))
+    if not r.ok then
+        return qt_data_note(r.why, r.detail)
+    end if
+    return qt_data_rebuild_saying(r.src, G.data_line, r.why, r.detail)
 end function
 
 function on_qt_data_units()
@@ -6522,6 +6542,18 @@ program main(args)
         z = qt_data_select(2)
         z = qt_data_index_all()
         print "A jump to line 2: " + ui.read(G.datawin, "dw_note", "text") + " -- show " + ui.read(G.datawin, "dw_show", "text") + ", rows " + string(studio_data.data_rows(G.data_src))
+        ' IMPORT SPEC…: a vendor's table, answered through the chooser.
+        sp{file} = args[2] + "/records-spec.csv"
+        write(sp, "Record,Field Name,Start,Length,Type\nH,header,2,79,A\nD,account,2,10,N\nD,name,13,25,A\nD,amount,38,12,N\nD,date,51,8,DATE\nD,status,60,3,A\nE,sku,2,14,A\nE,qty,16,6,N\nE,price,22,10,N\nE,description,34,47,A\nT,trailer,2,79,A\n")
+        G.answer = args[2] + "/records-spec.csv"
+        z = ui.invoke(G.datawin, "dw_spec", "press")
+        z = qt_data_index_all()
+        print "Import Spec…: " + ui.read(G.datawin, "dw_note", "text") + " -- " + ui.read(G.datawin, "dw_title", "text") + "; columns " + qt_data_headings()
+        bad{file} = args[2] + "/notes.txt"
+        write(bad, "just some words\n")
+        G.answer = args[2] + "/notes.txt"
+        z = ui.invoke(G.datawin, "dw_spec", "press")
+        print "Import Spec… of a note: " + ui.read(G.datawin, "dw_note", "text")
         ' A LARGE FILE CLICKED IN THE BROWSER is asked about: No (the default)
         ' opens the data view, Yes the editor. 21 MB, just past the line.
         z = ui.close(G.datawin)

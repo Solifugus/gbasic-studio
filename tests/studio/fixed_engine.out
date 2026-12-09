@@ -93,5 +93,37 @@ t[number  ] [name                   ][amount    ] [date  ] [s][text            ]
   line 2 (a D) as a row: -1
   type Z: false show-no-type
   every type again: 10002 rows, columns type | number | text | number 2 | date | text 2
+== a vendor's specification as the layout ==
+  spec-used 4: fw.txt -- fixed width, 4 record types -- 10002 lines -- 5 problems
+  "H": 1 sampled, padded to 80, 2 fields
+  "D": 1915 sampled, padded to 80, 6 fields
+  "E": 483 sampled, trailing spaces stripped, at most 80, 5 fields
+  "T": 1 sampled, padded to 80, 2 fields
+  -- "H"
+     type  1-1  code fixed
+     header text  2-80  text left
+  -- "D"
+     type  1-1  code fixed
+     account  2-11  number right
+     name  13-37  text left
+     amount  38-49  number right
+     date  51-58  date left
+     status  60-62  text left
+  -- "E"
+     type  1-1  code fixed
+     sku  2-15  text left
+     qty  16-21  number right
+     price  22-31  number right
+     description  34-80  text left
+  -- "T"
+     type  1-1  code fixed
+     trailer  2-80  text left
+  grid columns: type | account | name | amount | date | status
+  problems at lines [1001,2001,3001,4001,7001]
+  row 2: ["","D","0000100001","OLGA GARCÍA","79.20","20261102","OK",""]
+  tabs, From/To, one type: spec-used, columns code | account
+  overlapping: spec-overlap -- b (4-6) overlaps a (1-5)
+  no start column: spec-no-columns
+  not a table: spec-no-table
 == prose and one-column files stay one column ==
   words.txt: delimited, none (one column)

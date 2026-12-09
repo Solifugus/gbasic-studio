@@ -980,4 +980,260 @@ library studio_fixed
         return out
     end function
 
+    ' ---- a vendor's layout specification (2026-12-08) -------------------------
+    '
+    ' Matthew: vendors send a specification "sometimes". It is a TABLE -- per
+    ' field a name, a start, an end or a length, often a record type and a
+    ' data type -- copied out of a PDF or a spreadsheet as CSV or tabs.
+    ' `rows` is that table already split into cells; the columns are found
+    ' by the HEADER's words, so their order and spelling may vary. Positions
+    ' are 1-based, as every specification writes them. Whether a type is
+    ' padded is not in a specification: it is read off `smp`, the file's own
+    ' sample (padded when every sampled line of the type is full width), as
+    ' is a width past the last field (blank filler a spec leaves out), and
+    ' `lines` is how many sampled lines are of it, so the commonest names the
+    ' grid's columns as for a guessed layout. Answers { ok, why, detail,
+    ' layout }.
+    function from_spec(rows, smp, units)
+        hi = -1
+        roles = {}
+        i = 0
+        for each r in rows
+            if hi < 0 and i < 20 then
+                got = studio_fixed._spec_roles(r)
+                if has(got, "start") and (has(got, "end") or has(got, "length")) then
+                    hi = i
+                    roles = got
+                end if
+            end if
+            i = i + 1
+        end for
+        if hi < 0 then
+            return { ok: false, why: "spec-no-columns", detail: "", layout: nothing }
+        end if
+        by = {}
+        order = []
+        rec = ""
+        i = hi + 1
+        while i < count(rows)
+            r = rows[i]
+            st = studio_fixed._spec_num(studio_fixed._spec_cell(r, roles, "start"))
+            if st > 0 then
+                if has(roles, "record") then
+                    v = trim(studio_fixed._spec_cell(r, roles, "record"))
+                    if v != "" then
+                        rec = v
+                    end if
+                end if
+                fin = studio_fixed._spec_num(studio_fixed._spec_cell(r, roles, "end"))
+                if fin <= 0 then
+                    ln = studio_fixed._spec_num(studio_fixed._spec_cell(r, roles, "length"))
+                    if ln > 0 then
+                        fin = st + ln - 1
+                    end if
+                end if
+                if fin >= st then
+                    nm = trim(studio_fixed._spec_cell(r, roles, "name"))
+                    f = { name: nm, start: st, finish: fin,
+                          kind: studio_fixed._spec_kind(studio_fixed._spec_cell(r, roles, "kind")),
+                          align: "left", guessed: false }
+                    if f.kind = "number" then
+                        f.align = "right"
+                    end if
+                    if not has(by, rec) then
+                        by[rec] = []
+                        order = append(order, rec)
+                    end if
+                    by[rec] = append(by[rec], f)
+                end if
+            end if
+            i = i + 1
+        end while
+        if count(order) = 0 then
+            return { ok: false, why: "spec-no-fields", detail: "", layout: nothing }
+        end if
+        kw = 0
+        if has(roles, "record") then
+            kw = len(order[0])
+            for each k in order
+                if len(k) != kw or k = "" then
+                    return { ok: false, why: "spec-codes", detail: json_encode(order), layout: nothing }
+                end if
+            end for
+        end if
+        types = []
+        for each k in order
+            fs = studio_fixed._spec_sorted(by[k])
+            if kw > 0 then
+                kept = [{ name: "type", start: 1, finish: kw, kind: "code", align: "fixed", guessed: false }]
+                for each f in fs
+                    if not (f.start = 1 and f.finish = kw) then
+                        kept = append(kept, f)
+                    end if
+                end for
+                fs = kept
+            end if
+            prev = nothing
+            n = 0
+            named = []
+            for each f in fs
+                n = n + 1
+                if f.name = "" then
+                    f.name = "field " + string(n)
+                end if
+                named = append(named, f)
+                if prev != nothing and f.start <= prev.finish then
+                    return { ok: false, why: "spec-overlap", layout: nothing,
+                             detail: studio_fixed._spec_where(k) + f.name + " (" + string(f.start) + "-" + string(f.finish) + ") overlaps " + prev.name + " (" + string(prev.start) + "-" + string(prev.finish) + ")" }
+                end if
+                prev = f
+            end for
+            fs = studio_fixed._spec_names(named)
+            ' The record's width is the spec's last end or the longest
+            ' sampled line, whichever is more: a specification often stops
+            ' at its last real field, and the file pads past it with blanks
+            ' (a trailing gap, which must stay blank).
+            width = fs[count(fs) - 1].finish
+            seen = studio_fixed._lines_of(smp.lines, kw, k, units)
+            lens = []
+            for each ln in seen
+                l = studio_fixed._len(ln, studio_fixed._units_for(ln, units))
+                lens = append(lens, l)
+                if l > width then
+                    width = l
+                end if
+            end for
+            padded = true
+            for each l in lens
+                if l != width then
+                    padded = false
+                end if
+            end for
+            types = append(types, { key: k, lines: count(seen), width: width, padded: padded, fields: fs })
+        end for
+        return { ok: true, why: "", detail: string(count(types)), layout:
+                 { units: units, key_width: kw, types: types,
+                   non_ascii: smp.non_ascii, utf8: smp.utf8 } }
+    end function
+
+    ' Which column of a specification's header holds what, by its words.
+    ' Order matters: "end position" is an end before it is a position,
+    ' "record type" a record before it is a type.
+    function _spec_roles(cells)
+        out = {}
+        i = 0
+        for each c in cells
+            w = " " + trim(lower(replace(string(c), "_", " "))) + " "
+            role = ""
+            if studio_fixed._has_word(w, ["length", "len", "width", "size", "bytes"]) then
+                role = "length"
+            else if studio_fixed._has_word(w, ["end", "to", "stop", "thru", "through", "last"]) then
+                role = "end"
+            else if studio_fixed._has_word(w, ["start", "from", "begin", "beg", "first", "position", "pos", "column", "col"]) then
+                role = "start"
+            else if studio_fixed._has_word(w, ["record", "rec", "segment"]) then
+                role = "record"
+            else if studio_fixed._has_word(w, ["type", "format", "datatype", "picture", "pic", "kind"]) then
+                role = "kind"
+            else if studio_fixed._has_word(w, ["name", "field", "element", "item", "description", "desc"]) then
+                role = "name"
+            end if
+            ' The first column of each role wins -- but a column with
+            ' "name" in it beats an earlier "description".
+            if role != "" and not has(out, role) then
+                out[role] = i
+            else if role = "name" and contains(w, " name ") then
+                out[role] = i
+            end if
+            i = i + 1
+        end for
+        return out
+    end function
+
+    function _has_word(w, words)
+        for each x in words
+            if contains(w, " " + x + " ") then
+                return true
+            end if
+        end for
+        return false
+    end function
+
+    function _spec_cell(r, roles, role)
+        if not has(roles, role) then
+            return ""
+        end if
+        k = roles[role]
+        if k >= count(r) then
+            return ""
+        end if
+        return string(r[k])
+    end function
+
+    ' A whole number, or 0.
+    function _spec_num(v)
+        t = trim(v)
+        if t = "" or not is_record(match(t, regex("^[0-9]+$"))) then
+            return 0
+        end if
+        return number(t)
+    end function
+
+    ' A specification's data type in Studio's words: number, date or text.
+    function _spec_kind(v)
+        t = lower(trim(v))
+        if t = "" then
+            return "text"
+        end if
+        if contains(t, "date") or t = "d" or contains(t, "yyyy") then
+            return "date"
+        end if
+        if t = "n" or starts_with(t, "num") or contains(t, "dec") or contains(t, "int") or contains(t, "amount") or starts_with(t, "9") or contains(t, "s9") then
+            return "number"
+        end if
+        return "text"
+    end function
+
+    function _spec_sorted(fs)
+        out = []
+        for each f in fs
+            j = 0
+            while j < count(out) and out[j].start <= f.start
+                j = j + 1
+            end while
+            head = slice(out, 0, j)
+            tail = slice(out, j, count(out) - j)
+            out = head
+            out = append(out, f)
+            for each x in tail
+                out = append(out, x)
+            end for
+        end for
+        return out
+    end function
+
+    ' Names made unique within a type: a second "filler" is "filler 2".
+    function _spec_names(fs)
+        seen = {}
+        out = []
+        for each f in fs
+            base = f.name
+            n = 1
+            while has(seen, f.name)
+                n = n + 1
+                f.name = base + " " + string(n)
+            end while
+            seen[f.name] = true
+            out = append(out, f)
+        end for
+        return out
+    end function
+
+    function _spec_where(k)
+        if k = "" then
+            return ""
+        end if
+        return "type " + k + ": "
+    end function
+
 end library

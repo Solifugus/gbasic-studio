@@ -5938,6 +5938,24 @@ library studio_ui
         if action = "layout-used" then
             return "reading the file by the saved layout " + detail
         end if
+        if action = "spec-used" then
+            return "reading the file by the specification: " + detail + " record type(s)"
+        end if
+        if action = "spec-no-table" then
+            return "that does not read as a table -- a specification is copied as CSV or tab-separated lines"
+        end if
+        if action = "spec-no-columns" then
+            return "no header naming a start and an end or a length was found in the specification's first 20 lines"
+        end if
+        if action = "spec-no-fields" then
+            return "the specification has a header but no field with a start position under it"
+        end if
+        if action = "spec-codes" then
+            return "the record codes are not all one length (" + detail + ")"
+        end if
+        if action = "spec-overlap" then
+            return "the specification's fields overlap: " + detail
+        end if
         if action = "show-type" then
             return "showing only record type " + detail + ", under its own field names"
         end if

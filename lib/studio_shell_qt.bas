@@ -713,6 +713,8 @@ function data_window(src)
                      part("field", "dw_fname", { hint: "Field name" }),
                      part("button", "dw_rename", { label: "Rename",
                           tip: "Name the field at the caret." }),
+                     part("button", "dw_spec", { label: "Import Spec…",
+                          tip: "Read the file by a vendor's specification: its field table copied as CSV or tab-separated text (name, start, end or length, and the record type when there are several)." }),
                      bare("stretch"),
                      part("field", "dw_lname", { hint: "Layout name" }),
                      part("button", "dw_lsave", { label: "Save Layout",

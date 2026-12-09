@@ -384,6 +384,40 @@ library studio_data
         return src
     end function
 
+    ' A VENDOR'S SPECIFICATION as the layout: `text` is its table as CSV,
+    ' tabs, pipes or semicolons (the delimiter sniffed as for a data file),
+    ' read by `studio_fixed.from_spec` against a fresh sample of this file.
+    ' Answers { ok, why, detail, src }, re-indexed by the new layout.
+    function import_spec(src, text)
+        lines = []
+        for each ln in split(replace(default(text, ""), "\r\n", "\n"), "\n")
+            if trim(ln) != "" then
+                lines = append(lines, ln)
+            end if
+        end for
+        d = studio_data.sniff_delimiter(lines)
+        if d = "" then
+            return { ok: false, why: "spec-no-table", detail: "", src: src }
+        end if
+        rows = []
+        for each ln in lines
+            rows = append(rows, studio_data.split_fields(ln, d, "\""))
+        end for
+        smp = studio_fixed.sample(src.path)
+        units = "chars"
+        if not smp.utf8 then
+            units = "bytes"
+        end if
+        if src.kind = "fixed" then
+            units = src.layout.units
+        end if
+        r = studio_fixed.from_spec(rows, smp, units)
+        if not r.ok then
+            return { ok: false, why: r.why, detail: r.detail, src: src }
+        end if
+        return { ok: true, why: "spec-used", detail: r.detail, src: studio_data.set_layout(src, r.layout) }
+    end function
+
     ' A person's correction to the layout, at a column of a line: "split"
     ' starts a field there, "merge" joins the field there with the next,
     ' "rename" names it. The line says which record type is meant. Answers

@@ -2196,8 +2196,22 @@ stripped, accented names, five planted faults); `qtview_data` presses it.
   so; a rebuild lands on the type's first line. An edit that changes a
   line's code is not recounted until the file is reopened. `fixed_engine`
   maps rows across a block boundary and back; `qtview_data` presses it.
-- **Not done:** a vendor spec imported; "Discover with ARI" for
-  report-like stretches.
+- **A vendor's specification imported (2026-12-08).** Import Spec… in the
+  layout row reads a field table copied out of a PDF or a spreadsheet as
+  CSV or tabs (`studio_data.import_spec`, `studio_fixed.from_spec`). The
+  columns are found by the HEADER's words (record, name, start, end,
+  length, data type; "end position" is an end before a position, "record
+  type" a record before a type), so order and spelling vary; positions are
+  1-based; a record column's blank cells carry the code above; the code
+  field is Studio's own (1-kw). What a spec does NOT say is read off the
+  file's sample: padding, and the width past the last field -- found on the
+  first run, a spec ending at 62 over lines padded to 80 made every line a
+  problem (8001); the width is now the larger of the two, the filler a gap
+  that must stay blank. Refused by name: not a table, no start column, no
+  fields, codes of mixed length, overlapping fields (both named).
+  `fixed_engine` imports the generator's own layout as a spec and finds the
+  same 5 faults on the same lines as the guess; `qtview_data` presses it.
+- **Not done:** "Discover with ARI" for report-like stretches.
 
 #### The Run menu and its keys (2026-12-01)
 
