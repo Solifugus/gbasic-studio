@@ -21,8 +21,9 @@ window's text size (Settings, on gBASIC's theme `font_size`).
 **Open, for the major release:**
 - *Done 2026-12-08:* dropping one AI session from the window (Settings >
   Connected AI Sessions…).
-- When Claude Code or Codex says it is not signed in, offering to open a
-  terminal running its login (today the Assistant says what to run).
+- *Done 2026-12-08:* when Claude Code or Codex says it is not signed in,
+  Sign In… opens a terminal running its login. (Not yet tried on a real
+  desktop: the tiers use a stand-in terminal.)
 - (Built 2026-12-08: the data view's XML -- raw lines, the element path
   at the caret, what is not well-formed, and a repeating element's
   records as a grid; a fixed-width view of one record type; a vendor's

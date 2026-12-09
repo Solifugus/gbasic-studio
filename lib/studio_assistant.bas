@@ -413,6 +413,107 @@ library studio_assistant
         return text
     end function
 
+    ' ---- signing in, in a terminal (2026-12-08) -------------------------------
+    '
+    ' A CLI's sign-in is interactive -- Claude Code's /login, `codex login`
+    ' -- and cannot be done through `claude -p`. So after a reply saying the
+    ' CLI is signed out, the tab offers Sign In…, which opens a terminal
+    ' running it, with the API key variables emptied as for a request (the
+    ' sign-in is the person's account, not a key's).
+
+    ' Which CLI the conversation's LAST message says is signed out, or "".
+    function signin_kind(conv)
+        ms = default(conv["messages"], [])
+        if count(ms) = 0 then
+            return ""
+        end if
+        return default(ms[count(ms) - 1]["signin"], "")
+    end function
+
+    ' The terminals tried, in order, and how each is told what to run.
+    function terminals()
+        return ["konsole", "gnome-terminal", "xfce4-terminal", "kitty", "alacritty", "foot", "x-terminal-emulator", "xterm"]
+    end function
+
+    ' The arguments that make terminal `name` run `argv`.
+    function terminal_args(name, argv)
+        if name = "gnome-terminal" then
+            out = ["--"]
+        else if name = "xfce4-terminal" then
+            out = ["-x"]
+        else if name = "kitty" or name = "foot" then
+            out = []
+        else
+            out = ["-e"]
+        end if
+        for each a in argv
+            out = append(out, a)
+        end for
+        return out
+    end function
+
+    ' What signs `kind` in: [] when that CLI is not found.
+    function signin_argv(kind)
+        if kind = "claude-code" then
+            c = studio_assistant.claude_command()
+            if c = "" then
+                return []
+            end if
+            return [c]
+        end if
+        if kind = "codex" then
+            c = studio_assistant.codex_command()
+            if c = "" then
+                return []
+            end if
+            return [c, "login"]
+        end if
+        return []
+    end function
+
+    ' The terminal: GBASIC_STUDIO_TERMINAL (told `-e`), else the first of
+    ' `terminals()` on the PATH. { name, path }, path "" for none.
+    function terminal()
+        t = default(env("GBASIC_STUDIO_TERMINAL"), "")
+        if t != "" then
+            return { name: "xterm", path: t }
+        end if
+        for each n in studio_assistant.terminals()
+            p = default(process.which(n), "")
+            if p != "" then
+                return { name: n, path: p }
+            end if
+        end for
+        return { name: "", path: "" }
+    end function
+
+    ' Open the terminal. Answers { ok, why, detail }: why "signin-no-cli"
+    ' or "signin-no-terminal" when it cannot.
+    function open_signin(kind, cwd)
+        argv = studio_assistant.signin_argv(kind)
+        if count(argv) = 0 then
+            return { ok: false, why: "signin-no-cli", detail: studio_assistant.backend_label(kind) }
+        end if
+        t = studio_assistant.terminal()
+        if t.path = "" then
+            return { ok: false, why: "signin-no-terminal", detail: join(studio_assistant.terminals(), ", ") }
+        end if
+        opts = { command: t.path, args: studio_assistant.terminal_args(t.name, argv),
+                 env: { ANTHROPIC_API_KEY: "", OPENAI_API_KEY: "" } }
+        if cwd != "" then
+            opts["cwd"] = cwd
+        end if
+        on error goto next
+        h = process.start(opts)
+        if error then
+            why = error.message
+            error.clear()
+            return { ok: false, why: "signin-failed", detail: why }
+        end if
+        on error stop
+        return { ok: true, why: "", detail: studio_assistant.backend_label(kind) }
+    end function
+
     function _set_session(conv, b, x)
         ss = default(conv["sessions"], {})
         ss[b] = x
@@ -1105,7 +1206,11 @@ library studio_assistant
         end if
         if default(r.result["is_error"], false) then
             msg.role = "error"
+            said = msg.text
             msg.text = studio_assistant.signin_note(r.kind, msg.text)
+            if msg.text != said then
+                msg["signin"] = r.kind
+            end if
         end if
         msg.session = default(r.result["session_id"], r.session)
         for each dn in default(r.result["permission_denials"], [])

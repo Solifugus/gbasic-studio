@@ -2993,6 +2993,12 @@ function on_qt_asst_send()
     return qt_took(r)
 end function
 
+' SIGN IN…: a terminal running the CLI's own sign-in (`studio_ui.
+' assistant_signin`); the status line says what to do there.
+function on_qt_asst_signin()
+    return qt_took(studio_ui.assistant_signin(G.app))
+end function
+
 function on_qt_asst_stop()
     return qt_took(studio_ui.assistant_stop(G.app))
 end function
@@ -5243,6 +5249,7 @@ program main(args)
                                        { target: "asst_send", event: "pressed", handler: on_qt_asst_send },
                                        { target: "asst_clear", event: "pressed", handler: on_qt_asst_clear },
                                        { target: "asst_stop", event: "pressed", handler: on_qt_asst_stop },
+                                       { target: "asst_signin", event: "pressed", handler: on_qt_asst_signin },
                                        { target: "asst_log", event: "link", handler: on_qt_asst_link } ]
     ' The welcome page's buttons press what the menu items press.
     G.app["qt_welcome_handlers"] = [ { target: "welcome_new", event: "pressed", handler: on_qt_new_project },
@@ -5613,6 +5620,37 @@ program main(args)
             sleep(0.05)
         end while
         print qt_bar(qt_tail(replace(ui.read(win, "asst_log", "text"), args[2], "<proj>"), 3))
+        ' SIGNED OUT: the reply says what to do, and Sign In… opens a
+        ' terminal running it (a stand-in that records what it was asked).
+        print "-- Claude Code says it is signed out: Sign In… --"
+        print "  Sign In shown before: " + string(ui.read(win, "asst_signin", "visible"))
+        z = ui.write(win, "asst_input", "pretend you are signed out")
+        z = ui.invoke(win, "asst_send", "press")
+        gate = default(env("GBASIC_STUDIO_STUB_GATE"), "")
+        deadline = monotonic() + 30
+        while count(studio_assistant.pending(G.app, "")) > 0 and monotonic() < deadline
+            for each pr in studio_assistant.pending(G.app, "")
+                if default(pr["session"], "") != "" then
+                    rf{file} = gate + "/release-" + pr.session
+                    if not exists(rf) then
+                        write(rf, "go")
+                    end if
+                end if
+            end for
+            z = qt_assistant_tick()
+            sleep(0.05)
+        end while
+        print "  Sign In shown after: " + string(ui.read(win, "asst_signin", "visible")) + ", [" + ui.read(win, "asst_signin", "text") + "]"
+        z = ui.invoke(win, "asst_signin", "press")
+        print "  " + studio_ui.action_notice(G.last_action, G.last_detail)
+        tf{file} = gate + "/terminal-args"
+        deadline = monotonic() + 10
+        while not exists(tf) and monotonic() < deadline
+            sleep(0.05)
+        end while
+        if exists(tf) then
+            print "  the terminal ran: " + replace(replace(trim(read(tf)), env("GBASIC_STUDIO_CLAUDE"), "<claude>"), chr(10), " | ")
+        end if
         z = ui.invoke(win, qt_item("backend-provider"), "press")
 
         ' SHIFT+ENTER IN THE COMPOSER is a line break, as in a chat, though

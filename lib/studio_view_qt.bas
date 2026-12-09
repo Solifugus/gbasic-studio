@@ -177,6 +177,10 @@ function render_assistant(win, app)
     z = ui.set(win, "asst_busy", "visible", v.waiting > 0)
     z = render_assistant_clock(win, app)
     z = ui.set(win, "asst_stop", "visible", v.waiting > 0)
+    if v.signin != "" then
+        z = ui.set(win, "asst_signin", "text", studio_ui.signin_label(v.signin))
+    end if
+    z = ui.set(win, "asst_signin", "visible", v.signin != "" and v.waiting = 0)
     head = "Nothing attached. Attach to Assistant (Assistant menu, or a file's menu in the browser) adds a file or a section's result here."
     if v.attached > 0 then
         head = "Sent with your next message, exactly as below:"

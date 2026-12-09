@@ -1,0 +1,9 @@
+#!/bin/sh
+# A stand-in for a terminal emulator (GBASIC_STUDIO_TERMINAL), for the tests:
+# it writes what it was asked to run, and whether the API keys reached it,
+# to terminal-args in the stub gate's folder, and runs nothing.
+{
+    for a in "$@"; do printf '%s\n' "$a"; done
+    printf 'ANTHROPIC_API_KEY=[%s] OPENAI_API_KEY=[%s]\n' "${ANTHROPIC_API_KEY:-}" "${OPENAI_API_KEY:-}"
+} > "$GBASIC_STUDIO_STUB_GATE/terminal-args.tmp"
+mv "$GBASIC_STUDIO_STUB_GATE/terminal-args.tmp" "$GBASIC_STUDIO_STUB_GATE/terminal-args"

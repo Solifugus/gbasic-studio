@@ -1006,6 +1006,7 @@ run_ui asstwo
 run_ui asttray
 export GBASIC_STUDIO_CLAUDE="$PWD/tests/drivers/stub_claude"
 export GBASIC_STUDIO_STUB_GATE="$tmproot/assistant_cli_gate"
+export GBASIC_STUDIO_TERMINAL="$PWD/tests/drivers/stub_terminal"
 run_ui astcli
 run_ui workflow
 export GBASIC_STUDIO_STUB_GATE="$tmproot/assistant_stop_gate"
@@ -1419,6 +1420,7 @@ fi
     GBASIC_STUDIO_ASSISTANT_CHILD="$PWD/tests/drivers/stub_assistant.bas" \
     GBASIC_STUDIO_CLAUDE="$PWD/tests/drivers/stub_claude" \
     GBASIC_STUDIO_STUB_GATE="$tmproot/qt_assistant_gate" \
+    GBASIC_STUDIO_TERMINAL="$PWD/tests/drivers/stub_terminal" \
     qt_mode_tier qtview_assistant assistant "$qh" "$qp" "the Assistant tab: two workspaces, a held reply, attachments, Where was I? offline, and every cue drawn"
 
     # PANE SIZES PER WORKSPACE: A and B given different sizes, switched

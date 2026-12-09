@@ -23,6 +23,11 @@
     |**You** -- in [qtview_assistant_proj](<<proj>>)
     |Where was I? Tell me briefly what I was doing in this workspace and what is likely next. Look first with the studio tools (where_was_i, open_files, section_results, recent_actions).
     |*stopped -- no reply*
+-- Claude Code says it is signed out: Sign In… --
+  Sign In shown before: false
+  Sign In shown after: true, [Sign In to Claude Code…]
+  a terminal is open running Claude Code: type /login there and sign in, then send your message again
+  the terminal ran: -e | <claude> | ANTHROPIC_API_KEY=[] OPENAI_API_KEY=[]
 -- Shift+Enter in the composer --
   took=true, the composer [first line\nx], nothing run: (nothing)
 -- a message from the composer, its reply held --

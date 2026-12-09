@@ -1524,7 +1524,7 @@ library studio_ui
     function assistant_view(app)
         ws = app.model.workspace
         if ws = nothing then
-            return { app: app, transcript: "", tray: "", waiting: 0, attached: 0 }
+            return { app: app, transcript: "", tray: "", waiting: 0, attached: 0, signin: "" }
         end if
         c = studio_assistant.conversation(app, ws.id)
         app = c.app
@@ -1543,9 +1543,38 @@ library studio_ui
             end if
         end for
         return { app: app, now: now, requests: w, transcript: studio_assistant.transcript(c.conv, w),
+                 signin: studio_assistant.signin_kind(c.conv),
                  tray: studio_assistant.tray_text(app, ws.id), waiting: count(w),
                  attached: count(studio_assistant.tray(app, ws.id)),
                  agent: studio_ui.assistant_agent_line(app, c.conv) }
+    end function
+
+    ' SIGN IN… pressed: a terminal running the signed-out CLI's sign-in, in
+    ' the workspace's folder.
+    function assistant_signin(app)
+        ws = app.model.workspace
+        if ws = nothing then
+            return { app: app, action: "signin-none", detail: "" }
+        end if
+        c = studio_assistant.conversation(app, ws.id)
+        app = c.app
+        kind = studio_assistant.signin_kind(c.conv)
+        if kind = "" then
+            return { app: app, action: "signin-none", detail: "" }
+        end if
+        r = studio_assistant.open_signin(kind, studio_ui.work_dir(app))
+        if not r.ok then
+            return { app: app, action: r.why, detail: r.detail }
+        end if
+        if kind = "claude-code" then
+            return { app: app, action: "signin-opened-claude", detail: r.detail }
+        end if
+        return { app: app, action: "signin-opened", detail: r.detail }
+    end function
+
+    ' The button's words for a CLI.
+    function signin_label(kind)
+        return "Sign In to " + studio_assistant.backend_label(kind) + "…"
     end function
 
     ' IS IT STILL WORKING? (Matthew, 2026-12-08: "It's hard to know ... except
@@ -5591,6 +5620,24 @@ library studio_ui
         end if
         if action = "ai-session-closed" then
             return "an AI session disconnected (" + detail + ")"
+        end if
+        if action = "signin-opened-claude" then
+            return "a terminal is open running Claude Code: type /login there and sign in, then send your message again"
+        end if
+        if action = "signin-opened" then
+            return "a terminal is open signing in to " + detail + ": finish there, then send your message again"
+        end if
+        if action = "signin-no-cli" then
+            return detail + " is not installed, or not on the PATH"
+        end if
+        if action = "signin-no-terminal" then
+            return "no terminal found to sign in with (looked for " + detail + "); sign in from a terminal of your own"
+        end if
+        if action = "signin-failed" then
+            return "the terminal did not start: " + detail
+        end if
+        if action = "signin-none" then
+            return "nothing here needs signing in"
         end if
         if action = "ai-dropped" then
             return "disconnected the AI session working in " + detail

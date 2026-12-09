@@ -63,5 +63,12 @@ turn 3 in alpha; Studio workspace none; earlier: which model now?; you said: and
 == signed out: said as what to do ==
 -> Send: assistant-sent ws-1-m-25
 **Studio** -- no reply: Claude Code is signed out. Run `claude` in a terminal and sign in there with /login (it cannot be done from here); Studio uses that same sign-in. Then send your message again.
+   Sign In offered for: claude-code -- Sign In to Claude Code…
+-> Sign In…: signin-opened-claude Claude Code
+   a terminal is open running Claude Code: type /login there and sign in, then send your message again
+   the terminal was asked: -e
+   the terminal was asked: <claude>
+   the terminal was asked: ANTHROPIC_API_KEY=[] OPENAI_API_KEY=[]
+   how each terminal is told: ["-e","claude"] ["--","codex","login"] ["-x","claude"] ["claude"]
 -> Send /compact to Codex: assistant-codex-command compact
    Codex takes slash commands only in its own terminal, so /compact was not sent (Claude Code takes them here)

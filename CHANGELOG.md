@@ -55,7 +55,8 @@ The release is cut when that gBASIC is published.
   `/clear`, `/context`, `/usage`, `/model sonnet`, and your own commands
   are sent exactly as typed. A model chosen with `/model` stays chosen for
   that workspace's conversation. Signed out of Claude Code or Codex, the
-  Assistant says how to sign in again.
+  Assistant says how to sign in again, and a Sign In… button opens a
+  terminal running that program's sign-in.
 - Workspace > Add Existing Project or Folder… (Ctrl+Shift+O) and Remove
   Folder from Workspace; File > Open File… (Ctrl+O). A file or folder named
   in the Assistant's transcript opens when its link is pressed.

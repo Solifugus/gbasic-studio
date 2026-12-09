@@ -826,6 +826,18 @@ stream-json --verbose --permission-prompts none` with the message on stdin
   config dir -- Claude Code's result "Not logged in · Please run /login",
   Codex's 401 after five retries. Said as what to do: sign in in a
   terminal (`claude` then /login, or `codex login`), which only works there.
+  **Sign In… (2026-12-08)**: such a reply is filed with `signin: <kind>`,
+  and while it is the conversation's LAST message the tab shows "Sign In
+  to Claude Code…" (`studio_assistant.signin_kind`), which opens a
+  terminal running `claude` (the person types /login; `claude -p` cannot
+  take it) or `codex login`, in the workspace's folder, the API key
+  variables emptied as for a request. The terminal is
+  `GBASIC_STUDIO_TERMINAL` (told `-e`) or the first of konsole,
+  gnome-terminal (`--`), xfce4-terminal (`-x`), kitty, alacritty, foot,
+  x-terminal-emulator, xterm on the PATH (`terminal_args`); none is
+  refused by name. `ui_astcli` and `qtview_assistant` press it against
+  `tests/drivers/stub_terminal`, which records what it was asked to run.
+  NOT YET TRIED with a real terminal on a desktop.
 - **The CLI's own permissions are left alone**: no `--permission-mode`; with
   nobody at a prompt, `--permission-prompts none` denies what would have
   asked, and `permission_denials` is shown under the reply.

@@ -3948,6 +3948,23 @@ program main(args)
     app = act("Send", r)
     app = release_cli(app, gate, "ws-1")
     print qt_tail_lines(studio_ui.assistant_view(app).transcript, 1)
+    print "   Sign In offered for: " + studio_ui.assistant_view(app).signin + " -- " + studio_ui.signin_label(studio_ui.assistant_view(app).signin)
+    r = studio_ui.assistant_signin(app)
+    app = act("Sign In…", r)
+    print "   " + studio_ui.action_notice(r.action, r.detail)
+    tf{file} = gate + "/terminal-args"
+    waited = monotonic() + 10
+    while not exists(tf) and monotonic() < waited
+      sleep(0.05)
+    end while
+    if exists(tf) then
+      for each l in split(trim(read(tf)), "\n")
+        print "   the terminal was asked: " + replace(l, env("GBASIC_STUDIO_CLAUDE"), "<claude>")
+      end for
+    else
+      print "   the terminal was never started"
+    end if
+    print "   how each terminal is told: " + json_encode(studio_assistant.terminal_args("konsole", ["claude"])) + " " + json_encode(studio_assistant.terminal_args("gnome-terminal", ["codex", "login"])) + " " + json_encode(studio_assistant.terminal_args("xfce4-terminal", ["claude"])) + " " + json_encode(studio_assistant.terminal_args("kitty", ["claude"]))
 
     r = studio_ui.set_assistant_backend(app, "codex")
     app = r.app
