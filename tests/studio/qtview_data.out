@@ -55,5 +55,11 @@ Delimiter Tab: records.txt -- tab -- 10002 lines -- 3 problems; header box true,
 Fixed width again: records.txt -- fixed width, 4 record types -- 10002 lines -- 5 problems
   the cell at row 5, column 3: line 5 of 10002 · type "D" · column 13 "text" (13-37, text, guessed) = SAM DUBOIS · byte 325
   an E row, column 4: line 4500 of 10002 · type "E" · column 22 "number 2" (22-31, number) = 2488.95 · byte 350288
+  Show offers: ["All record types","Only type H","Only type D","Only type E","Only type T"]
+Only type E: showing only record type E, under its own field names -- records.txt -- fixed width, 4 record types -- 2000 of type E in 10002 lines -- 5 problems
+  columns: type | text | number | number 2 | text 2; rows 2000
+  row 1: [] E SKU-00004001 4044 14.95 PACK OF 100 CABLE TIE (more: )
+  the last row, column 2: line 6001 of 10002 · type "E" · column 2 "text" (2-13, text) = SKU-00006000 · byte 424025
+A jump to line 2: showing every record type again: line 2 is not type E -- show All record types, rows 10002
 a 21 MB file clicked, answered No: "message", big.log is large -- opened in the data view, data view open: true, tabs: ["(no document)"]
 clicked again, answered Yes: open, in a tab: true

@@ -637,7 +637,23 @@ end function
 ' window holds both and the entry point hides one set, so a handler is
 ' never wired to a part that is not there.
 function data_fixed_parts()
-    return ["dw_code", "dw_units", "dw_ruler_label", "dw_ruler", "dw_layout_row"]
+    return ["dw_code", "dw_units", "dw_show", "dw_ruler_label", "dw_ruler", "dw_layout_row"]
+end function
+
+' Which record types the grid shows: every one, or one type's lines only,
+' under that type's own field names. A label per type, by its code.
+function data_show_labels(src)
+    out = ["All record types"]
+    if src.kind = "fixed" and src.layout.key_width > 0 then
+        for each t in src.layout.types
+            out = append(out, studio_shell_qt.data_show_label(t.key))
+        end for
+    end if
+    return out
+end function
+
+function data_show_label(key)
+    return "Only type " + key
 end function
 
 function data_delimited_parts()
@@ -671,7 +687,9 @@ function data_window(src)
                      part("choice", "dw_code", { label: "",
                           tip: "Where a line says which kind of record it is. Studio guessed; say otherwise and the layout is guessed again." }),
                      part("choice", "dw_units", { label: "Positions in",
-                          tip: "Count columns in characters, or in bytes as a vendor's specification may." }) ]),
+                          tip: "Count columns in characters, or in bytes as a vendor's specification may." }),
+                     part("choice", "dw_show", { label: "Show",
+                          tip: "Every line, or one record type's lines only, under that type's own field names." }) ]),
                  { kind: "container", word: "table", name: "dw_grid",
                    direction: "ask", subject: studio_shell_qt.data_cell_fn(),
                    options: { grow: 3 }, items: cols },

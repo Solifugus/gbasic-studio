@@ -1262,7 +1262,7 @@ function qt_data_build(src, line)
     if qt_data_open() then
         z = ui.close(G.datawin)
     end if
-    G.data_src = studio_data.index_step(src)
+    G.data_src = studio_data.show_step(studio_data.index_step(src))
     G.data_nprob = -1
     G.data_caret = -1
     G.data_line = 0
@@ -1282,6 +1282,7 @@ function qt_data_build(src, line)
     w = qt_on(w, "dw_header", "changed", on_qt_data_shape)
     w = qt_on(w, "dw_code", "changed", on_qt_data_code)
     w = qt_on(w, "dw_units", "changed", on_qt_data_units)
+    w = qt_on(w, "dw_show", "changed", on_qt_data_show)
     w = qt_on(w, "dw_split", "pressed", on_qt_data_split)
     w = qt_on(w, "dw_merge", "pressed", on_qt_data_merge)
     w = qt_on(w, "dw_rename", "pressed", on_qt_data_rename)
@@ -1318,6 +1319,13 @@ function qt_data_build(src, line)
             units = "Bytes"
         end if
         z = ui.write(G.datawin, "dw_units", units)
+        z = ui.options(G.datawin, "dw_show", studio_shell_qt.data_show_labels(G.data_src))
+        shown = "All record types"
+        if studio_data.shown_type(G.data_src) != "" then
+            shown = studio_shell_qt.data_show_label(studio_data.shown_type(G.data_src))
+        end if
+        z = ui.write(G.datawin, "dw_show", shown)
+        z = ui.set(G.datawin, "dw_show", "visible", G.data_src.layout.key_width > 0)
     end if
     for each pn in studio_shell_qt.data_fixed_parts()
         z = ui.set(G.datawin, pn, "visible", fixed)
@@ -1338,8 +1346,16 @@ function qt_data_build(src, line)
         while G.data_src.lines < line and not G.data_src.done
             G.data_src = studio_data.index_step(G.data_src)
         end while
+        G.data_src = studio_data.show_step(G.data_src)
+        ' Rebuilt to show one type with a line of another selected: the
+        ' type's first line, not every type again (that is a JUMP's rule).
+        if studio_data.row_of(G.data_src, line).row < 0 then
+            line = studio_data.row_line_of(G.data_src, 0).line
+        end if
         z = qt_data_refresh()
-        z = qt_data_select(line)
+        if line > 0 then
+            z = qt_data_select(line)
+        end if
     end if
     return nothing
 end function
@@ -1401,8 +1417,8 @@ function qt_data_tick()
     if not qt_data_open() then
         return nothing
     end if
-    if not G.data_src.done then
-        G.data_src = studio_data.index_step(G.data_src)
+    if not G.data_src.done or not studio_data.show_done(G.data_src) then
+        G.data_src = studio_data.show_step(studio_data.index_step(G.data_src))
         z = qt_data_refresh()
     end if
     return qt_data_caret_poll()
@@ -1410,9 +1426,13 @@ end function
 
 ' Select a file line: the grid's row, scrolled to, and its raw line shown.
 function qt_data_select(line)
-    row = line - 1
-    if G.data_src.header then
-        row = line - 2
+    r = studio_data.row_of(G.data_src, line)
+    G.data_src = r.src
+    row = r.row
+    if row < 0 and studio_data.shown_type(G.data_src) != "" then
+        ' A line of another type (a problem, a find): every type again.
+        s = studio_data.show_type(G.data_src, "")
+        return qt_data_rebuild_saying(s.src, line, "show-other", "line " + string(line) + " is not type " + studio_data.shown_type(G.data_src))
     end if
     if row < 0 then
         row = 0
@@ -1466,7 +1486,12 @@ function on_qt_data_cell()
     if is_unknown(c) then
         return nothing
     end if
-    line = studio_data.row_line(G.data_src, c.row)
+    rl = studio_data.row_line_of(G.data_src, c.row)
+    G.data_src = rl.src
+    line = rl.line
+    if line < 1 then
+        return nothing
+    end if
     if line != G.data_line then
         z = qt_data_show_line(line)
     end if
@@ -1530,7 +1555,7 @@ end function
 function qt_data_index_all()
     z = qt_data_tick()
     deadline = monotonic() + 60
-    while not G.data_src.done and monotonic() < deadline
+    while not (G.data_src.done and studio_data.show_done(G.data_src)) and monotonic() < deadline
         z = qt_data_tick()
     end while
     return nothing
@@ -1693,6 +1718,31 @@ function on_qt_data_code()
         i = i + 1
     end for
     return qt_data_rebuild_saying(studio_data.set_code_width(G.data_src, kw), G.data_line, "data-code", label)
+end function
+
+' SHOW ONE RECORD TYPE: the columns become that type's, so the window is
+' rebuilt, on the next tick (never from its own handler).
+function on_qt_data_show()
+    if G.redrawing then
+        return nothing
+    end if
+    label = ui.read(G.datawin, "dw_show", "text")
+    key = ""
+    if G.data_src.kind = "fixed" then
+        for each t in G.data_src.layout.types
+            if studio_shell_qt.data_show_label(t.key) = label then
+                key = t.key
+            end if
+        end for
+    end if
+    r = studio_data.show_type(G.data_src, key)
+    if not r.ok then
+        return qt_data_note(r.why, label)
+    end if
+    if key = "" then
+        return qt_data_rebuild_saying(r.src, G.data_line, "show-all", "")
+    end if
+    return qt_data_rebuild_saying(r.src, G.data_line, "show-type", key)
 end function
 
 function on_qt_data_units()
@@ -6457,6 +6507,21 @@ program main(args)
         print "  the cell at row 5, column 3: " + ui.read(G.datawin, "dw_status", "text")
         z = ui.select(G.datawin, "dw_grid", 4499, 4)
         print "  an E row, column 4: " + ui.read(G.datawin, "dw_status", "text")
+        ' ONE RECORD TYPE SHOWN: the choice lists every type, the window is
+        ' rebuilt on the next tick with that type's own columns, and its
+        ' rows are only its lines. A jump to a line of another type (line 2
+        ' is a D) shows every type again.
+        print "  Show offers: " + json_encode(studio_shell_qt.data_show_labels(G.data_src))
+        z = ui.write(G.datawin, "dw_show", studio_shell_qt.data_show_label("E"))
+        z = qt_data_index_all()
+        print "Only type E: " + ui.read(G.datawin, "dw_note", "text") + " -- " + ui.read(G.datawin, "dw_title", "text")
+        print "  columns: " + qt_data_headings() + "; rows " + string(studio_data.data_rows(G.data_src))
+        print "  row 1: " + qt_data_row_cells(0)
+        z = ui.select(G.datawin, "dw_grid", 1999, 2)
+        print "  the last row, column 2: " + ui.read(G.datawin, "dw_status", "text")
+        z = qt_data_select(2)
+        z = qt_data_index_all()
+        print "A jump to line 2: " + ui.read(G.datawin, "dw_note", "text") + " -- show " + ui.read(G.datawin, "dw_show", "text") + ", rows " + string(studio_data.data_rows(G.data_src))
         ' A LARGE FILE CLICKED IN THE BROWSER is asked about: No (the default)
         ' opens the data view, Yes the editor. 21 MB, just past the line.
         z = ui.close(G.datawin)

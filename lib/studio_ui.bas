@@ -5938,6 +5938,15 @@ library studio_ui
         if action = "layout-used" then
             return "reading the file by the saved layout " + detail
         end if
+        if action = "show-type" then
+            return "showing only record type " + detail + ", under its own field names"
+        end if
+        if action = "show-all" then
+            return "showing every record type"
+        end if
+        if action = "show-other" then
+            return "showing every record type again: " + detail
+        end if
         if action = "layout-none" then
             return "no saved layout chosen"
         end if

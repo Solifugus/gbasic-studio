@@ -92,7 +92,9 @@ The release is cut when that gBASIC is published.
   over the selected line, the field under the cursor named, lines checked
   for an unknown type, the wrong length, a tab or anything in a gap, and the
   layout corrected at the cursor -- Split, Merge with next, Rename -- and
-  saved by name to read the next file like it.
+  saved by name to read the next file like it. Show one record type, and
+  the grid holds only its lines under its own field names, however large
+  the file.
 
 ### Running code
 

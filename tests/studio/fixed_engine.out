@@ -81,5 +81,17 @@ t[number  ] [name                   ][amount    ] [date  ] [s][text            ]
   fw.txt -- fixed width, 4 record types, in bytes -- 10002 lines -- 4 problems
 == a numeric record start is not a record type ==
   kind fixed, code width 0, columns number | text | number 2
+== one record type shown: its lines only, under its own names ==
+  true: 2000 rows of 10002, columns type | text | number | number 2 | text 2
+  fw.txt -- fixed width, 4 record types -- 2000 of type E in 10002 lines -- 5 problems
+  row 0 is line 4002, back to row 0: ["","E","SKU-00004001","4044","14.95","PACK OF 100 CABLE TIE",""]
+  row 1 is line 4003, back to row 1: ["","E","SKU-00004002","4075","27.95","BLUE HINGE",""]
+  row 255 is line 4257, back to row 255: ["","E","SKU-00004256","1950","3329.95","SMALL BLUE HINGE",""]
+  row 256 is line 4258, back to row 256: ["","E","SKU-00004257","1981","3342.95","LARGE BLUE WASHER",""]
+  row 1999 is line 6001, back to row 1999: ["","E","SKU-00006000","6019","2001.95","GALVANISED WASHER",""]
+  past the end: line 0
+  line 2 (a D) as a row: -1
+  type Z: false show-no-type
+  every type again: 10002 rows, columns type | number | text | number 2 | date | text 2
 == prose and one-column files stay one column ==
   words.txt: delimited, none (one column)

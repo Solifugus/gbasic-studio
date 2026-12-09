@@ -2181,8 +2181,23 @@ stripped, accented names, five planted faults); `qtview_data` presses it.
   name -> layout, in the home because a data file's folder is often not
   Studio's to write in.
 - `finish`, not `end`, is a field's last column: `end` is reserved.
-- **Not done:** a grid filtered to one record type; a vendor spec imported;
-  "Discover with ARI" for report-like stretches.
+- **Show one record type (2026-12-08).** A Show choice (All record types,
+  Only type X) puts one type's lines in the grid, under that type's OWN
+  field names (`studio_data.show_type`; the window is rebuilt, the
+  columns being data). No list of line numbers is held -- a file can have
+  millions: each 256-line block's lines of the type are COUNTED from its
+  raw bytes with one `^code` regex, from the offsets the index already
+  notes, a step at a time on the timer (`show_step`; 640,000 of 3.2
+  million lines of a 240 MB file in 0.45 s, 0.2 ms a block). A row is a
+  binary search of the cumulative counts, then that block's lines of the
+  type, cached (`row_line_of`, `row_of`). Counting inside the index pass
+  instead cost EVERY file 53% (5.3 -> 8.1 s), shown or not. A jump to a
+  line of another type (a problem, Find) shows every type again and says
+  so; a rebuild lands on the type's first line. An edit that changes a
+  line's code is not recounted until the file is reopened. `fixed_engine`
+  maps rows across a block boundary and back; `qtview_data` presses it.
+- **Not done:** a vendor spec imported; "Discover with ARI" for
+  report-like stretches.
 
 #### The Run menu and its keys (2026-12-01)
 

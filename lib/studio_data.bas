@@ -115,7 +115,8 @@ library studio_data
                 delim: d, quote: "\"", header: false, cols: [], expected: 0,
                 offsets: [], lines: 0, pos: 0, carry: "", done: false,
                 ends_with_newline: true,
-                problems: [], more_problems: 0, plines: {}, edits: {}, cache: [] }
+                problems: [], more_problems: 0, plines: {}, edits: {}, cache: [],
+                show: nothing }
         ' NO DELIMITER SPLITS IT: perhaps fixed-width. Profiled from samples
         ' across the whole file, and taken when the profile finds columns.
         if d = "" and count(sample) >= studio_fixed.min_lines() then
@@ -161,15 +162,12 @@ library studio_data
         return lay.key_width > 0 and f.start = 1 and f.name = "type"
     end function
 
-    ' Read the file by a fixed-width layout: the grid's columns are the
-    ' record code (when there is one) and the main type's fields; a type
-    ' with more fields than that shows the rest as `field N`. Re-indexes,
-    ' since every problem depends on the layout.
-    function set_layout(src, lay)
-        src.kind = "fixed"
-        src.layout = lay
-        src.delim = ""
-        src.header = false
+    ' The grid's columns for a fixed-width file: the record code (when there
+    ' is one) and the fields of `shown` -- one record type, when the window
+    ' shows only that type -- or else of the main type, a type with more
+    ' fields than that showing the rest as `field N`.
+    function _fixed_cols(src, shown)
+        lay = src.layout
         cols = []
         if lay.key_width > 0 then
             cols = append(cols, "type")
@@ -186,7 +184,10 @@ library studio_data
                 most = k
             end if
         end for
-        mt = studio_data.main_type(lay)
+        mt = shown
+        if mt = nothing then
+            mt = studio_data.main_type(lay)
+        end if
         if mt != nothing then
             for each f in mt.fields
                 if not studio_data._is_code(lay, f) then
@@ -194,17 +195,33 @@ library studio_data
                 end if
             end for
         end if
-        i = count(cols)
-        want = most
-        if lay.key_width > 0 then
-            want = most + 1
+        if shown = nothing then
+            i = count(cols)
+            want = most
+            if lay.key_width > 0 then
+                want = most + 1
+            end if
+            while i < want
+                cols = append(cols, "field " + string(i + 1))
+                i = i + 1
+            end while
         end if
-        while i < want
-            cols = append(cols, "field " + string(i + 1))
-            i = i + 1
-        end while
         src.cols = cols
         src.expected = count(cols)
+        return src
+    end function
+
+    ' Read the file by a fixed-width layout: the grid's columns are the
+    ' record code (when there is one) and the main type's fields; a type
+    ' with more fields than that shows the rest as `field N`. Re-indexes,
+    ' since every problem depends on the layout.
+    function set_layout(src, lay)
+        src.kind = "fixed"
+        src.layout = lay
+        src.delim = ""
+        src.header = false
+        src.show = nothing
+        src = studio_data._fixed_cols(src, nothing)
         src.fx = studio_data._fx(lay)
         return studio_data._restart(src)
     end function
@@ -511,6 +528,15 @@ library studio_data
         src.more_problems = 0
         src.plines = {}
         src.cache = []
+        if src.show != nothing then
+            sh = src.show
+            sh.counts = []
+            sh.cum = []
+            sh.rows = 0
+            sh.blocks = {}
+            sh.order = []
+            src.show = sh
+        end if
         return src
     end function
 
@@ -1057,6 +1083,199 @@ library studio_data
         return { ok: true, src: again, why: "data-saved", written: n_edits }
     end function
 
+    ' ---- one record type shown (2026-12-08) -----------------------------------
+    '
+    ' Matthew's fixed-width files mix record types, each laid out its own
+    ' way, and the grid names its columns after the commonest. Showing ONE
+    ' type gives the grid that type's lines only, under its own field names.
+    '
+    ' NO LIST OF LINES IS HELD: a file can have millions. The index already
+    ' notes the byte offset of every `block_lines()`-th line, so each block's
+    ' lines of the type are COUNTED from its raw bytes with one regular
+    ' expression (`^code`, multi-line), a step at a time from the window's
+    ' timer like the index itself: measured, 640,000 of 3.2 million lines in
+    ' a 240 MB file in 0.45 s, at most 0.2 ms a block. A grid row is found by
+    ' the cumulative counts, then the type's lines of that one block, cached
+    ' for a few blocks. Counting inside the index pass instead cost every
+    ' file 53% more (5.3 s -> 8.1 s), shown or not. An EDIT that changes a
+    ' line's record code is not recounted until the file is opened again.
+
+    ' Show only the record type `key`, or every line with "". Answers
+    ' { ok, why, src }; the columns change, so the window is rebuilt.
+    function show_type(src, key)
+        if src.kind != "fixed" then
+            return { ok: false, why: "show-not-fixed", src: src }
+        end if
+        if key = "" then
+            src.show = nothing
+            return { ok: true, why: "", src: studio_data._fixed_cols(src, nothing) }
+        end if
+        t = nothing
+        if src.layout.key_width > 0 then
+            for each x in src.layout.types
+                if x.key = key then
+                    t = x
+                end if
+            end for
+        end if
+        if t = nothing then
+            return { ok: false, why: "show-no-type", src: src }
+        end if
+        src.show = { key: key, re: regex("^\\Q" + key + "\\E", "m"), counts: [], cum: [],
+                     rows: 0, blocks: {}, order: [] }
+        src = studio_data._fixed_cols(src, t)
+        return { ok: true, why: "", src: studio_data.show_step(src) }
+    end function
+
+    ' The record type shown, or "" for all.
+    function shown_type(src)
+        if src.show = nothing then
+            return ""
+        end if
+        return src.show.key
+    end function
+
+    ' Whether the shown type's count has reached the end of the file.
+    function show_done(src)
+        if src.show = nothing then
+            return true
+        end if
+        return src.done and count(src.show.counts) = count(src.offsets)
+    end function
+
+    ' Count the shown type in the next blocks whose extent the index knows:
+    ' up to `show_blocks()` a call, about 70 ms at the measured rate.
+    function show_step(src)
+        if src.show = nothing then
+            return src
+        end if
+        sh = src.show
+        nb = count(src.offsets)
+        f{file} = src.path
+        n = 0
+        while count(sh.counts) < nb and n < studio_data.show_blocks()
+            b = count(sh.counts)
+            hi = 0
+            if b + 1 < nb then
+                hi = src.offsets[b + 1]
+            else if src.done then
+                hi = src.size
+            else
+                break
+            end if
+            raw = read_at(f, src.offsets[b], hi - src.offsets[b])
+            c = count(match_all(raw, sh.re))
+            sh.cum = append(sh.cum, sh.rows)
+            sh.counts = append(sh.counts, c)
+            sh.rows = sh.rows + c
+            n = n + 1
+        end while
+        src.show = sh
+        return src
+    end function
+
+    function show_blocks()
+        return 300
+    end function
+
+    ' The shown type's lines in block `b`, as file line numbers, cached for
+    ' the last `block_cache()` blocks asked about. Answers { src, lines }.
+    function _show_block(src, b)
+        sh = src.show
+        k = string(b)
+        if has(sh.blocks, k) then
+            return { src: src, lines: sh.blocks[k] }
+        end if
+        f{file} = src.path
+        nb = count(src.offsets)
+        hi = src.size
+        if b + 1 < nb then
+            hi = src.offsets[b + 1]
+        end if
+        raw = read_at(f, src.offsets[b], hi - src.offsets[b])
+        out = []
+        first = b * studio_data.block_lines() + 1
+        i = 0
+        for each ln in split(raw, "\n")
+            if starts_with(ln, sh.key) then
+                out = append(out, first + i)
+            end if
+            i = i + 1
+        end for
+        sh.blocks[k] = out
+        sh.order = append(sh.order, k)
+        if count(sh.order) > studio_data.block_cache() then
+            old = sh.order[0]
+            sh.order = slice(sh.order, 1, count(sh.order) - 1)
+            sh.blocks = studio_data._without(sh.blocks, old)
+        end if
+        src.show = sh
+        return { src: src, lines: out }
+    end function
+
+    function _without(r, k)
+        out = {}
+        for each x in keys(r)
+            if x != k then
+                out[x] = r[x]
+            end if
+        end for
+        return out
+    end function
+
+    ' A grid row as a file line, the shown type considered. Answers
+    ' { src, line }, line 0 for a row past what is counted.
+    function row_line_of(src, row)
+        if src.show = nothing then
+            return { src: src, line: studio_data.row_line(src, row) }
+        end if
+        sh = src.show
+        if row < 0 or row >= sh.rows then
+            return { src: src, line: 0 }
+        end if
+        lo = 0
+        hi = count(sh.counts) - 1
+        while lo < hi
+            m = floor((lo + hi + 1) / 2)
+            if sh.cum[m] <= row then
+                lo = m
+            else
+                hi = m - 1
+            end if
+        end while
+        r = studio_data._show_block(src, lo)
+        k = row - sh.cum[lo]
+        if k >= count(r.lines) then
+            return { src: r.src, line: 0 }
+        end if
+        return { src: r.src, line: r.lines[k] }
+    end function
+
+    ' A file line as a grid row: -1 when it is not shown (another type, or
+    ' not counted yet). Answers { src, row }.
+    function row_of(src, line)
+        if src.show = nothing then
+            row = line - 1
+            if src.header then
+                row = line - 2
+            end if
+            return { src: src, row: row }
+        end if
+        b = floor((line - 1) / studio_data.block_lines())
+        if b >= count(src.show.counts) then
+            return { src: src, row: -1 }
+        end if
+        r = studio_data._show_block(src, b)
+        i = 0
+        for each x in r.lines
+            if x = line then
+                return { src: r.src, row: r.src.show.cum[b] + i }
+            end if
+            i = i + 1
+        end for
+        return { src: r.src, row: -1 }
+    end function
+
     ' ---- what the window shows ------------------------------------------------
 
     ' The grid's row (from 0) as a file line: past the header when there is one.
@@ -1069,6 +1288,9 @@ library studio_data
 
     ' How many rows the grid has: the indexed lines, less the header.
     function data_rows(src)
+        if src.show != nothing then
+            return src.show.rows
+        end if
         n = src.lines
         if src.header and n > 0 then
             n = n - 1
@@ -1091,7 +1313,12 @@ library studio_data
     ' last, "(more)", whatever a row has beyond the expected fields -- shown
     ' joined by " | ", since a surplus field is often the very fault.
     function cell_of(src, row, column)
-        line = studio_data.row_line(src, row)
+        rl = studio_data.row_line_of(src, row)
+        src = rl.src
+        line = rl.line
+        if line = 0 then
+            return { src: src, text: "" }
+        end if
         if column = 0 then
             return { src: src, text: studio_data.flag_of(src, line) }
         end if
@@ -1331,6 +1558,13 @@ library studio_data
             state = state + " so far, indexing " + string(p.percent) + "%"
         end if
         probs = string(count(src.problems) + src.more_problems) + " problems"
+        if src.show != nothing then
+            seen = string(src.show.rows) + " of type " + src.show.key
+            if not studio_data.show_done(src) then
+                seen = seen + " so far"
+            end if
+            state = seen + " in " + state
+        end if
         return leaf + " -- " + shape + " -- " + state + " -- " + probs
     end function
 

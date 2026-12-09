@@ -162,6 +162,33 @@ program main(args)
   s4 = studio_data.open_data(small(dir, "ids.txt", t))
   print "  kind " + s4.kind + ", code width " + s4.layout.key_width + ", columns " + join(s4.cols, " | ")
 
+  print "== one record type shown: its lines only, under its own names =="
+  s6 = index_all(studio_data.open_data(path))
+  all_rows = studio_data.data_rows(s6)
+  r = studio_data.show_type(s6, "E")
+  s6 = r.src
+  while not studio_data.show_done(s6)
+    s6 = studio_data.show_step(s6)
+  end while
+  print "  " + string(r.ok) + ": " + string(studio_data.data_rows(s6)) + " rows of " + string(all_rows) + ", columns " + join(s6.cols, " | ")
+  print "  " + studio_data.title_of(s6, "fw.txt")
+  for each row in [0, 1, 255, 256, 1999]
+    rl = studio_data.row_line_of(s6, row)
+    s6 = rl.src
+    rc = row_cells(s6, row)
+    s6 = rc.src
+    back = studio_data.row_of(s6, rl.line)
+    s6 = back.src
+    print "  row " + string(row) + " is line " + string(rl.line) + ", back to row " + string(back.row) + ": " + rc.text
+  end for
+  print "  past the end: line " + string(studio_data.row_line_of(s6, 2000).line)
+  d = studio_data.row_of(s6, 2)
+  print "  line 2 (a D) as a row: " + string(d.row)
+  r = studio_data.show_type(s6, "Z")
+  print "  type Z: " + string(r.ok) + " " + r.why
+  r = studio_data.show_type(s6, "")
+  print "  every type again: " + string(studio_data.data_rows(r.src)) + " rows, columns " + join(r.src.cols, " | ")
+
   print "== prose and one-column files stay one column =="
   s5 = studio_data.open_data(small(dir, "words.txt", "alpha beta\ngamma delta\n"))
   print "  words.txt: " + s5.kind + ", " + studio_data.delimiter_name(s5.delim)
