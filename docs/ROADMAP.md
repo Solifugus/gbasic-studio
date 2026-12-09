@@ -22,10 +22,12 @@ window's text size (Settings, on gBASIC's theme `font_size`).
 - Dropping one AI session from the window.
 - When Claude Code or Codex says it is not signed in, offering to open a
   terminal running its login (today the Assistant says what to run).
-- From "Carried" below: the data view's XML. (Built 2026-12-08: a
-  fixed-width view of one record type, and a vendor's specification
-  imported. Measured the same day and not taken: the fixed-width index on
-  the regex JIT.)
+- From "Carried" below: the data view's XML, the second half -- a grid of
+  repeating records (choose `order`, each one a row, its children the
+  columns). (Built 2026-12-08: the XML view's first half -- raw lines, the
+  element path at the caret, what is not well-formed; a fixed-width view
+  of one record type; a vendor's specification imported. Measured the
+  same day and not taken: the fixed-width index on the regex JIT.)
 - Matthew's walk-through, and his comparison of a workflow with plain chat.
 - Studio 0.1.0 itself, on the gBASIC release after 0.12.0 (CLAUDE.md,
   "Releasing"), before this major release.
@@ -322,8 +324,9 @@ on the left, because the agent wrote it to disk and the bridge can only read.
 ### Carried from earlier work
 
 - A person's walk-through of the released Studio (Matthew).
-- The data view: XML (a tree path to the caret); fixed-width filtered to one
-  record type; a vendor's layout specification imported.
+- The data view: XML records as a grid. *Done 2026-12-08:* XML's raw
+  view (the path at the caret, well-formedness problems); fixed-width
+  filtered to one record type; a vendor's layout specification imported.
 - *Done 2026-12-08:* Shift+Enter for run-and-advance (gBASIC 28d47cdb),
   and the console or Search results checked in front by a tier
   (`ui.dock(...).front`).

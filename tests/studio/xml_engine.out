@@ -1,0 +1,63 @@
+== what kind of file ==
+  xml, 1 column: Line
+== indexed: the planted faults, and nothing else ==
+  orders.xml -- XML -- 26312 lines -- 10 problems
+  ampersand: line 1598  an & that is not an entity reference (write &amp;)
+  tag: line 2898  a < that starts no well-formed tag
+  stray-close: line 4198  </custmer> closes nothing that is open
+  mismatch: line 4209  </order> while /orders/order[300]/customer[1] is still open
+  attributes: line 5498  <customer> has malformed attributes
+  stray-close: line 6803  </sku> closes nothing that is open
+  encoding: line 8099  bytes that are not UTF-8, from byte 18
+  mismatch: line 26310  </orders> while /orders/order[2000] is still open
+  root: line 26311  <extra> after the root element closed (a second root)
+  unfinished: line 26312  the file ends inside a comment
+== the same answer in 4 KB steps ==
+  130 steps; lines equal true, offsets equal true, problems equal true, marks 103 = 103
+== the element at the caret ==
+  order 5 starts at line 58
+  line 58 of 26312 · /orders/order[5] · byte 1118
+  line 58 of 26312 · /orders/order[5] · byte 1118
+  line 58 of 26312 · /orders/order[5]/@id · byte 1118
+  line 59 of 26312 · /orders/order[5]/customer[1] · byte 1136
+  line 59 of 26312 · /orders/order[5]/customer[1] · byte 1136
+  line 59 of 26312 · /orders/order[5]/customer[1] · byte 1136
+  line 61 of 26312 · /orders/order[5] · byte 1201
+  line 258 of 26312 · /orders/order[5] (in a comment) · byte 9683
+  line 364 of 26312 · /orders/order[5]/item[1]/sku[1] · byte 14180
+  line 364 of 26312 · /orders/order[5]/item[1]/sku[1] · byte 14180
+  line 816 of 26312 · /orders/order[40]/customer[1] · byte 23008
+  line 817 of 26312 · /orders/order[40]/customer[1]/@kind · byte 23022
+  line 883 of 26312 · /orders/order[45] · byte 24330
+  line 19805 of 26312 · /orders/order[1500]/item[2] · byte 399650
+  line 1 of 26312 · byte 0
+  line 5 of 26312 · /orders · byte 92
+  line 26311 of 26312 · /extra · byte 529718
+== a cell is the raw line; a chosen cell puts the caret on its mark ==
+  [    <date>2026-12-15</date>]
+  caret column 5
+== a fault fixed in place and saved, then the file read again ==
+  flag at 1598: edited
+  saved: true
+  orders.xml -- XML -- 26312 lines -- 9 problems
+  line 1598 now: 
+== read as delimited, then as XML again ==
+  delimited, xml state kept: false
+  orders.xml -- XML -- 26312 lines -- 9 problems
+== what is XML and what is not ==
+  declaration, .txt: xml
+  BOM and space, .txt: xml
+  no declaration, .xml: xml
+  no declaration, .txt: delimited
+  tab-delimited, .xml: delimited
+== small documents, every fault named ==
+  "<a/>\n" -> well-formed
+  "<a>\n" -> 1 unclosed: the file ends with /a still open
+  "<?xml version=\"1.0\"?>\n" -> 1 root: no root element
+  "<a></a>\n<b/>\n" -> 2 root: <b> after the root element closed (a second root)
+  "<a>\n  <b>\n</a>\n" -> 3 mismatch: </a> while /a/b[1] is still open
+  "<a x=\"1\" y='2'/>\n" -> well-formed
+  "<a x=\"1\" x2/>\n" -> 1 attributes: <a> has malformed attributes
+  "<a>&amp;&lt;&#65;&#x41;&nope</a>\n" -> 1 ampersand: an & that is not an entity reference (write &amp;)
+  "<a><!-- -- --></a>\n" -> well-formed
+  "<a>\n<b\n" -> 2 unfinished: the file ends inside a tag; 2 unclosed: the file ends with /a still open

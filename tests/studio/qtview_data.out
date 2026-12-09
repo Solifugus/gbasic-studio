@@ -63,5 +63,12 @@ Only type E: showing only record type E, under its own field names -- records.tx
 A jump to line 2: showing every record type again: line 2 is not type E -- show All record types, rows 10002
 Import Spec…: reading the file by the specification: 4 record type(s) -- records.txt -- fixed width, 4 record types -- 10002 lines -- 5 problems; columns type | account | name | amount | date | status
 Import Spec… of a note: that does not read as a table -- a specification is copied as CSV or tab-separated lines
+An XML file: orders.xml -- XML -- 26312 lines -- 10 problems; delimiter XML, header shown false, layout shown false
+  columns: Line; Problems (10)
+  a problem clicked: line 4198  </custmer> closes nothing that is open
+    row 4197 [stray-close]: line 4198 of 26312 · /orders/order[300]/customer[1] · byte 89673
+  the cell at row 60: line 60 of 26312 · /orders/order[5]/date[1] · byte 1173; the caret at 5
+  the caret at column 1: line 60 of 26312 · /orders/order[5] · byte 1173
+  Tab, then XML again: orders.xml -- XML -- 26312 lines -- 10 problems
 a 21 MB file clicked, answered No: "message", big.log is large -- opened in the data view, data view open: true, tabs: ["(no document)"]
 clicked again, answered Yes: open, in a tab: true

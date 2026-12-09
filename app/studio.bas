@@ -1305,8 +1305,8 @@ function qt_data_build(src, line)
     G.redrawing = true
     z = ui.options(G.datawin, "dw_delim", studio_shell_qt.data_delimiter_labels())
     shown = G.data_src.delim
-    if fixed then
-        shown = "fixed"
+    if fixed or G.data_src.kind = "xml" then
+        shown = G.data_src.kind
     end if
     z = ui.write(G.datawin, "dw_delim", studio_data.label_of_delimiter(shown))
     z = ui.set(G.datawin, "dw_header", "checked", G.data_src.header)
@@ -1326,13 +1326,17 @@ function qt_data_build(src, line)
             shown = studio_shell_qt.data_show_label(studio_data.shown_type(G.data_src))
         end if
         z = ui.write(G.datawin, "dw_show", shown)
-        z = ui.set(G.datawin, "dw_show", "visible", G.data_src.layout.key_width > 0)
     end if
     for each pn in studio_shell_qt.data_fixed_parts()
         z = ui.set(G.datawin, pn, "visible", fixed)
     end for
+    ' After the loop, which would show it again: Show only when there are
+    ' record types to choose between.
+    if fixed then
+        z = ui.set(G.datawin, "dw_show_box", "visible", G.data_src.layout.key_width > 0)
+    end if
     for each pn in studio_shell_qt.data_delimited_parts()
-        z = ui.set(G.datawin, pn, "visible", not fixed)
+        z = ui.set(G.datawin, pn, "visible", G.data_src.kind = "delimited")
     end for
     G.redrawing = false
     z = qt_data_refresh()
@@ -1688,6 +1692,12 @@ function on_qt_data_shape()
             return nothing
         end if
         return qt_data_rebuild_later(studio_data.set_code_width(G.data_src, -1), G.data_line)
+    end if
+    if d = "xml" then
+        if G.data_src.kind = "xml" then
+            return nothing
+        end if
+        return qt_data_rebuild_later(studio_data.set_xml(G.data_src), G.data_line)
     end if
     src = studio_data.set_shape(G.data_src, d, h)
     return qt_data_rebuild_later(src, G.data_line)
@@ -6554,6 +6564,28 @@ program main(args)
         G.answer = args[2] + "/notes.txt"
         z = ui.invoke(G.datawin, "dw_spec", "press")
         print "Import Spec… of a note: " + ui.read(G.datawin, "dw_note", "text")
+        ' AN XML FILE (xmlgen.bas): one column of raw lines, what is not
+        ' well-formed in Problems, and the element at the raw line's caret.
+        z = ui.close(G.datawin)
+        z = ui.right_click(win, studio_shell_qt.part_browser(), qt_row_of("file", "orders.xml"))
+        z = ui.invoke(win, qt_ctx("open-data"), "press")
+        z = qt_data_index_all()
+        print "An XML file: " + ui.read(G.datawin, "dw_title", "text") + "; delimiter " + ui.read(G.datawin, "dw_delim", "text") + ", header shown " + string(ui.read(G.datawin, "dw_header", "visible")) + ", layout shown " + string(ui.read(G.datawin, "dw_layout_row", "visible"))
+        print "  columns: " + qt_data_headings() + "; " + ui.read(G.datawin, "dw_problems_head", "text")
+        z = ui.select(G.datawin, "dw_problems", 2)
+        print "  a problem clicked: " + ui.cell(G.datawin, "dw_problems", 2, "label")
+        print "    row " + ui.selected(G.datawin, "dw_grid") + " [" + ui.cell(G.datawin, "dw_grid", ui.selected(G.datawin, "dw_grid"), "flag") + "]: " + ui.read(G.datawin, "dw_status", "text")
+        z = ui.select(G.datawin, "dw_grid", 59, 1)
+        print "  the cell at row 60: " + ui.read(G.datawin, "dw_status", "text") + "; the caret at " + string(ui.read(G.datawin, "dw_line", "caret").column)
+        z = ui.set(G.datawin, "dw_line", "caret", { line: 1, column: 1 })
+        z = qt_data_tick()
+        print "  the caret at column 1: " + ui.read(G.datawin, "dw_status", "text")
+        z = ui.write(G.datawin, "dw_delim", "Tab")
+        z = qt_data_tick()
+        z = ui.write(G.datawin, "dw_delim", "XML")
+        z = qt_data_tick()
+        z = qt_data_index_all()
+        print "  Tab, then XML again: " + ui.read(G.datawin, "dw_title", "text")
         ' A LARGE FILE CLICKED IN THE BROWSER is asked about: No (the default)
         ' opens the data view, Yes the editor. 21 MB, just past the line.
         z = ui.close(G.datawin)

@@ -117,7 +117,7 @@ directory with `GBASIC_PATH=lib`.
 ## Tests
 
 ```sh
-tests/run_studio.sh            # 258 cases, headless; honours GBASIC / GBASIC_STDLIB
+tests/run_studio.sh            # 265 cases, headless; honours GBASIC / GBASIC_STDLIB
 tests/run_studio_agent.sh      # 30 cases, headless AND offline (scripted transport)
 ```
 
@@ -349,6 +349,10 @@ lib/studio_data.bas     a LARGE data file read a window at a time: its shape
                         guessed, an index built in timer-sized steps, what
                         will not parse found on the way, and edits as an
                         overlay saved through a stream. Toolkit-free
+lib/studio_xml.bas      a LARGE XML file's markup checked and located: a
+                        scanner with a stack of open elements, recovering
+                        after a fault, the stack kept before every block.
+                        Toolkit-free
 lib/studio_fixed.bas    a FIXED-WIDTH file's layout: guessed by a column
                         profile of samples across the file, read and
                         checked by it, corrected at a column. Toolkit-free;
@@ -2212,6 +2216,55 @@ stripped, accented names, five planted faults); `qtview_data` presses it.
   `fixed_engine` imports the generator's own layout as a spec and finds the
   same 5 faults on the same lines as the guess; `qtview_data` presses it.
 - **Not done:** "Discover with ARI" for report-like stretches.
+
+#### XML in the data view (2026-12-08)
+
+Matthew chose the raw view first (the records-as-a-grid second): the file
+as lines, the element at the raw line's caret in the status line, and
+what is not well-formed in Problems. `lib/studio_xml.bas` is the scanner;
+`studio_data` runs it from the index pass (`_xml_lines`) and answers the
+path (`xml_path`). `xml_engine` asserts it headlessly over
+`tests/drivers/xmlgen.bas`'s file (2,000 orders, six planted faults and
+the end left open, plus a 300-line comment, CDATA, entities, a tag over
+two lines, an instruction -- none of which may be reported);
+`qtview_data` presses it.
+
+- **Not `xml.parse` or `xml.reader`**: the first holds the tree, the
+  second stops at the first fault, and a data file wants every fault. The
+  scanner keeps a stack and RECOVERS: an end tag found deeper in the
+  stack closes what is above it (one problem, naming the path left open),
+  one found nowhere is reported and skipped.
+- **C does the common case.** A complete leaf element is replaced by a
+  bare `<name/>` with one `replace`, repeated until nothing changes, so a
+  well-formed record becomes `<order/>` and gBASIC's loop sees only what
+  is open at a block's edge: 1.8 s for a generated 170 MB file against
+  16.5 s tokenizing every tag (12.4 million). The marker keeps the NAME,
+  so each open element still counts its children by name, and the path
+  says `order[1834201]`. The whole index, lines and scanner, is 7.2 s for
+  that file (8 million lines). A block with anything not plainly
+  well-formed is scanned again token by token from its mark, with lines.
+- **The state before every 256-line block is kept** (`src.xml.marks`,
+  beside `offsets`): the open elements, each with its position and its
+  children's counts, and any comment or tag the block starts inside. The
+  path at a caret is one block's exact scan from its mark.
+- **The element at the caret holds the character AT the caret**, so a
+  caret on the `<` of `<sku>` is in `sku`; a chosen row or cell puts the
+  caret on the line's first mark. Inside an attribute value it ends
+  `/@name`; inside a comment, "(in a comment)".
+- **No repeated group that backtracks**: `(?:(?!-->)[\s\S])*` over a
+  300-line comment raised "JIT stack limit reached" (gbasic_asks.md); the
+  patterns are possessive.
+- Found by: `.xml` (and `.xsd`, `.xsl`, `.svg`, `.rss`, `.atom`) starting
+  with `<`, or any file starting with `<?xml`, after a BOM and white
+  space. The Delimiter choice offers XML to say so by hand.
+- **A hidden part's caption stays on screen** (seen in a capture: the
+  fixed-width choices' "Positions in" and "Show" beside a delimited
+  file, since the data view began). Each now sits in a named row that is
+  hidden instead; and Show's own visibility is set AFTER the loop that
+  showed every fixed-width part, which had been undoing it.
+- Not checked: duplicate attributes, XML's full Name rules, `--` in a
+  comment, DTD validity, namespaces. An edit is not re-checked until the
+  file is read again.
 
 #### The Run menu and its keys (2026-12-01)
 

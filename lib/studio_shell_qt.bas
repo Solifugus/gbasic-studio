@@ -621,7 +621,7 @@ function data_problems_subject()
 end function
 
 function data_delimiter_labels()
-    return ["Tab", "Comma", "Pipe", "Semicolon", "Fixed width", "None (one column)"]
+    return ["Tab", "Comma", "Pipe", "Semicolon", "Fixed width", "XML", "None (one column)"]
 end function
 
 ' A fixed-width file's record code: none, or the first 1-4 characters.
@@ -637,7 +637,7 @@ end function
 ' window holds both and the entry point hides one set, so a handler is
 ' never wired to a part that is not there.
 function data_fixed_parts()
-    return ["dw_code", "dw_units", "dw_show", "dw_ruler_label", "dw_ruler", "dw_layout_row"]
+    return ["dw_code", "dw_units_box", "dw_show_box", "dw_ruler_label", "dw_ruler", "dw_layout_row"]
 end function
 
 ' Which record types the grid shows: every one, or one type's lines only,
@@ -675,7 +675,10 @@ function data_window(src)
         cols = append(cols, part("field", "c" + string(i), { label: string(c) }))
         i = i + 1
     end for
-    cols = append(cols, part("field", "more", { label: "(more)" }))
+    ' XML is one column, the raw line: nothing can be past it.
+    if src.kind != "xml" then
+        cols = append(cols, part("field", "more", { label: "(more)" }))
+    end if
     return { kind: "window", name: studio_shell_qt.data_window_name(),
              options: { title: "gBASIC Studio — data", width: 1000, height: 720 },
              items: [ box("column", { margin: u, spacing: u }, [
@@ -686,10 +689,15 @@ function data_window(src)
                      part("check", "dw_header", { label: "Header row" }),
                      part("choice", "dw_code", { label: "",
                           tip: "Where a line says which kind of record it is. Studio guessed; say otherwise and the layout is guessed again." }),
-                     part("choice", "dw_units", { label: "Positions in",
-                          tip: "Count columns in characters, or in bytes as a vendor's specification may." }),
-                     part("choice", "dw_show", { label: "Show",
-                          tip: "Every line, or one record type's lines only, under that type's own field names." }) ]),
+                     ' IN A NAMED ROW EACH, which is what is hidden: a hidden
+                     ' part's `label:` caption stays on screen (seen in a
+                     ' capture, "Positions in Show" beside a delimited file).
+                     named("row", "dw_units_box", [
+                         part("choice", "dw_units", { label: "Positions in",
+                              tip: "Count columns in characters, or in bytes as a vendor's specification may." }) ]),
+                     named("row", "dw_show_box", [
+                         part("choice", "dw_show", { label: "Show",
+                              tip: "Every line, or one record type's lines only, under that type's own field names." }) ]) ]),
                  { kind: "container", word: "table", name: "dw_grid",
                    direction: "ask", subject: studio_shell_qt.data_cell_fn(),
                    options: { grow: 3 }, items: cols },

@@ -96,6 +96,13 @@ The release is cut when that gBASIC is published.
   the grid holds only its lines under its own field names, however large
   the file. Import Spec… reads a vendor's field table, copied as CSV or
   tab-separated text, as the layout.
+- XML files in the data view, however large: the raw lines a window at a
+  time, the element under the cursor named in the status line
+  (`/orders/order[1834201]/item[2]/sku[1]`, or `@id` in an attribute),
+  and every place the file stops being well-formed listed, not only the
+  first -- a mismatched or stray end tag, a stray `<` or `&`, malformed
+  attributes, a second root, something left open at the end, bytes that
+  are not UTF-8.
 
 ### Running code
 

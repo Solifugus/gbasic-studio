@@ -34,12 +34,19 @@
 ' and checked on every line by the index pass -- an unknown record type, a
 ' line of the wrong length, a tab, something written in a gap.
 '
+' XML (2026-12-08) is read the same way, one column of raw lines; the
+' index pass also runs `studio_xml`'s scanner a block at a time, which
+' finds what is not well-formed and keeps the open elements before each
+' block, so the status line can name the element at the caret
+' (`xml_path`).
+'
 ' Toolkit-free; the window is `app/studio.bas`'s. Line numbers are FILE lines,
 ' 1-based; a header, when there is one, is line 1.
 
 library studio_data
 
     load studio_fixed
+    load studio_xml
 
     function block_lines()
         return 256
@@ -116,7 +123,10 @@ library studio_data
                 offsets: [], lines: 0, pos: 0, carry: "", done: false,
                 ends_with_newline: true,
                 problems: [], more_problems: 0, plines: {}, edits: {}, cache: [],
-                show: nothing }
+                show: nothing, xml: nothing }
+        if studio_data.looks_xml(path, head) then
+            return studio_data.set_xml(src)
+        end if
         ' NO DELIMITER SPLITS IT: perhaps fixed-width. Profiled from samples
         ' across the whole file, and taken when the profile finds columns.
         if d = "" and count(sample) >= studio_fixed.min_lines() then
@@ -127,6 +137,44 @@ library studio_data
         end if
         src = studio_data.set_shape(src, d, studio_data.sniff_header(sample, d))
         return src
+    end function
+
+    ' XML by its declaration, or by its name and a first `<`. A BOM and
+    ' white space before either are allowed.
+    function looks_xml(path, head)
+        h = head
+        if starts_with(h, from_bytes([239, 187, 191])) then
+            h = byte_slice(h, 3, byte_count(h) - 3)
+        end if
+        h = trim(left(h, 4096))
+        if starts_with(h, "<?xml") then
+            return true
+        end if
+        if not starts_with(h, "<") then
+            return false
+        end if
+        low = lower(path)
+        for each ext in [".xml", ".xsd", ".xsl", ".xslt", ".svg", ".rss", ".atom"]
+            if ends_with(low, ext) then
+                return true
+            end if
+        end for
+        return false
+    end function
+
+    ' Read the file as XML: one column, the raw line, and the scanner's
+    ' state carried through the index. Re-indexes.
+    function set_xml(src)
+        src.kind = "xml"
+        src.layout = nothing
+        src.fx = nothing
+        src.delim = ""
+        src.header = false
+        src.cols = ["Line"]
+        src.expected = 1
+        src.show = nothing
+        src.xml = { rx: studio_xml.regexes(), state: studio_xml.fresh(), marks: [] }
+        return studio_data._restart(src)
     end function
 
     ' A layout that found columns: its commonest type has two fields or more
@@ -221,6 +269,7 @@ library studio_data
         src.delim = ""
         src.header = false
         src.show = nothing
+        src.xml = nothing
         src = studio_data._fixed_cols(src, nothing)
         src.fx = studio_data._fx(lay)
         return studio_data._restart(src)
@@ -384,6 +433,95 @@ library studio_data
         return src
     end function
 
+    ' XML's share of `index_step`: the chunk's lines a BLOCK at a time, each
+    ' block's scanner state kept before it (`marks`, beside `offsets`), and
+    ' the block scanned (`studio_xml.scan`). Only a chunk with a bad byte or
+    ' a carriage return inside a line has its lines looked at one by one.
+    function _xml_lines(src, lines, upto, start, cr, u8, last)
+        nl = src.lines
+        bl = studio_data.block_lines()
+        x = src.xml
+        st = x.state
+        at = start
+        i = 0
+        while i < upto
+            need = bl - (nl - floor(nl / bl) * bl)
+            k = need
+            if i + k > upto then
+                k = upto - i
+            end if
+            if need = bl then
+                src.offsets = append(src.offsets, at)
+                x.marks = append(x.marks, st)
+            end if
+            seg = join(slice(lines, i, k), "\n") + "\n"
+            if cr or not u8 then
+                j = 0
+                while j < k
+                    ln = lines[i + j]
+                    if src.crlf and right(ln, 1) = "\r" then
+                        ln = left(ln, len(ln) - 1)
+                    end if
+                    src = studio_data._check(src, nl + j + 1, ln, false, cr, u8)
+                    j = j + 1
+                end while
+            end if
+            got = studio_xml.scan(x.rx, st, seg, nl + 1, last and i + k >= upto)
+            st = got.state
+            for each p in got.problems
+                src = studio_data._problem(src, p.line, p.kind, p.detail)
+            end for
+            at = at + byte_count(seg)
+            nl = nl + k
+            i = i + k
+        end while
+        x.state = st
+        src.xml = x
+        src.lines = nl
+        return src
+    end function
+
+    ' The element at a caret: `line` and its `text`, `caret_col` 1-based,
+    ' 0 for the line's first mark. The element is the one holding the
+    ' character AT the caret, so a caret on the `<` of `<sku>` is in `sku`
+    ' (and on the `<` of `</sku>` still is). "" before the index has reached
+    ' the line.
+    function xml_path(src, line, text, caret_col)
+        if src.xml = nothing or text = nothing then
+            return { src: src, text: "" }
+        end if
+        bl = studio_data.block_lines()
+        b = floor((line - 1) / bl)
+        if b >= count(src.xml.marks) then
+            return { src: src, text: "" }
+        end if
+        before = ""
+        n = b * bl + 1
+        while n < line
+            r = studio_data.line_text(src, n)
+            src = r.src
+            before = before + default(r.text, "") + "\n"
+            n = n + 1
+        end while
+        c = caret_col - 1
+        if caret_col <= 0 then
+            c = studio_data._xml_first(text) - 1
+        end if
+        if c < len(text) and mid(text, c, 1) != ">" then
+            c = c + 1
+        end if
+        before = before + left(text, c)
+        p = studio_xml.path_at(src.xml.rx, src.xml.marks[b], before, mid(text, c, len(text)), b * bl + 1)
+        return { src: src, text: p }
+    end function
+
+    ' The 1-based column of a line's first character that is not white
+    ' space -- where a chosen XML row puts the caret.
+    function _xml_first(text)
+        m = match(default(text, ""), "^[ \t]*")
+        return m.length + 1
+    end function
+
     ' A VENDOR'S SPECIFICATION as the layout: `text` is its table as CSV,
     ' tabs, pipes or semicolons (the delimiter sniffed as for a data file),
     ' read by `studio_fixed.from_spec` against a fresh sample of this file.
@@ -533,6 +671,7 @@ library studio_data
         src.kind = "delimited"
         src.layout = nothing
         src.fx = nothing
+        src.xml = nothing
         src.delim = delim
         src.header = header
         f{file} = src.path
@@ -562,6 +701,12 @@ library studio_data
         src.more_problems = 0
         src.plines = {}
         src.cache = []
+        if src.xml != nothing then
+            x = src.xml
+            x.state = studio_xml.fresh()
+            x.marks = []
+            src.xml = x
+        end if
         if src.show != nothing then
             sh = src.show
             sh.counts = []
@@ -639,6 +784,11 @@ library studio_data
                 upto = 0
             end if
         end if
+        if src.kind = "xml" then
+            src = studio_data._xml_lines(src, lines, upto, start, cr, u8, last)
+            nl = src.lines
+            upto = 0
+        end if
         at = start
         i = 0
         while i < upto
@@ -698,7 +848,10 @@ library studio_data
         src.lines = nl
         if last then
             src.done = true
-            if not src.ends_with_newline then
+            if src.kind = "xml" and src.lines = 0 then
+                src = studio_data._problem(src, 1, "root", "no root element")
+            end if
+            if not src.ends_with_newline and src.kind != "xml" then
                 src = studio_data._problem(src, src.lines, "no-line-end", "the file's last line has no line end")
             end if
         end if
@@ -706,6 +859,16 @@ library studio_data
     end function
 
     function _check(src, n, ln, q, cr, u8)
+        if src.kind = "xml" then
+            ' A blank line is nothing in XML; markup is `studio_xml`'s.
+            if cr and contains(ln, "\r") then
+                src = studio_data._problem(src, n, "cr", "a carriage return inside the line")
+            end if
+            if not u8 and not valid_utf8(ln) then
+                src = studio_data._problem(src, n, "encoding", "bytes that are not UTF-8, from byte " + string(first_invalid_utf8(ln) + 1))
+            end if
+            return src
+        end if
         if ln = "" then
             return studio_data._problem(src, n, "blank", "a blank line")
         end if
@@ -1364,6 +1527,12 @@ library studio_data
         if src.kind = "fixed" then
             return { src: src, text: studio_data._fixed_cell(src, r.text, column) }
         end if
+        if src.kind = "xml" then
+            if column = 1 then
+                return { src: src, text: r.text }
+            end if
+            return { src: src, text: "" }
+        end if
         fs = studio_data.split_fields(r.text, src.delim, src.quote)
         k = column - 1
         if k < src.expected then
@@ -1486,6 +1655,9 @@ library studio_data
             end for
             return 0
         end if
+        if src.kind = "xml" then
+            return studio_data._xml_first(text)
+        end if
         if src.delim = "" then
             return 1
         end if
@@ -1551,6 +1723,13 @@ library studio_data
         if text != nothing and caret_col > 0 and src.kind = "fixed" then
             parts = append(parts, studio_data._fixed_where(src, text, caret_col))
         end if
+        if text != nothing and src.kind = "xml" then
+            x = studio_data.xml_path(src, line, text, caret_col)
+            src = x.src
+            if x.text != "" then
+                parts = append(parts, x.text)
+            end if
+        end if
         if text != nothing and caret_col > 0 and src.delim != "" then
             k = studio_data.field_at(text, src.delim, src.quote, caret_col)
             fs = studio_data.split_fields(text, src.delim, src.quote)
@@ -1583,6 +1762,9 @@ library studio_data
                 shape = shape + ", in bytes"
             end if
         end if
+        if src.kind = "xml" then
+            shape = "XML"
+        end if
         if src.header then
             shape = shape + ", header"
         end if
@@ -1607,6 +1789,9 @@ library studio_data
         if label = "Fixed width" then
             return "fixed"
         end if
+        if label = "XML" then
+            return "xml"
+        end if
         if label = "Tab" then
             return "\t"
         end if
@@ -1625,6 +1810,9 @@ library studio_data
     function label_of_delimiter(d)
         if d = "fixed" then
             return "Fixed width"
+        end if
+        if d = "xml" then
+            return "XML"
         end if
         if d = "\t" then
             return "Tab"

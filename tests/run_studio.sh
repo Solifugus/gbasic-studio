@@ -957,6 +957,25 @@ else
     cat "$stdout_file"; fail "fixed_engine (nonzero exit)"
 fi
 
+# THE DATA VIEW'S XML HALF, headless: a generated file (xmlgen.bas: 2,000
+# orders, a 300-line comment across blocks, CDATA, entities, a tag over two
+# lines) and its planted faults found and nothing else; the same answer in
+# 4 KB steps; the element at a caret; a fault fixed and saved; what is XML
+# and what is not; small documents, every fault named. (Measured by hand on
+# a generated 170 MB, 8-million-line file: 7.2 s to index.)
+xd="$tmproot/xml_engine"; rm -rf "$xd"; mkdir -p "$xd"
+: >"$stdout_file"
+if timeout 60 "$GBASIC" tests/drivers/xmlgen.bas 2000 "$xd/orders.xml" >"$stdout_file" 2>&1 \
+   && timeout 120 "$GBASIC" tests/drivers/xml.bas "$xd/orders.xml" "$xd" >"$stdout_file" 2>&1; then
+    if diff -u tests/studio/xml_engine.out "$stdout_file"; then
+        printf 'PASS xml_engine\n'
+    else
+        fail "xml_engine (output diff)"
+    fi
+else
+    cat "$stdout_file"; fail "xml_engine (nonzero exit)"
+fi
+
 SQLD=tests/drivers/sql.bas
 for m in scan edges verbs gen catalog; do
     : >"$stdout_file"
@@ -1330,6 +1349,7 @@ fi
     timeout 60 "$GBASIC" tests/drivers/datagen.bas 10000 "$qp/orders.tsv"
     printf 'name,qty\napple,3\npear,x,1\n' > "$qp/small.csv"
     timeout 60 "$GBASIC" tests/drivers/fwgen.bas 10000 "$qp/records.txt"
+    timeout 60 "$GBASIC" tests/drivers/xmlgen.bas 2000 "$qp/orders.xml"
     qt_mode_tier qtview_data data "$qh" "$qp" "a large file opened, indexed, inspected, fixed, saved and searched"
 
     # STUDIO ON A SMALLER BACKEND (gBASIC 0.12.0's capability groups): Qt

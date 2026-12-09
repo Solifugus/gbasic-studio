@@ -92,6 +92,19 @@ Matthew installed it on 2026-12-08 as near 1.0. Adopted that day:
   Windows entry (`C:\...`) comes apart at its drive letter. *Meanwhile:* the
   Windows launcher passes only the relative `lib`.
 
+- **A hidden part's caption stays on screen (2026-12-08).** A `choice`
+  with `label: "Show"` in a row, `ui.set(win, part, "visible", false)`:
+  the box goes and the word "Show" stays (seen in a capture of the data
+  view, "Positions in Show" beside a delimited file). *Meanwhile:* each
+  such part sits alone in a named `row`, and the row is hidden.
+- **The regex JIT's stack (2026-12-08).** `(?:(?!-->)[\s\S])*` over a
+  300-line comment raised "regex: JIT stack limit reached", where PCRE2's
+  interpreter would have matched. A larger JIT stack
+  (`pcre2_jit_stack_create`), or a fall back to the interpreter on that
+  error, would stop an ordinary pattern failing on a large subject.
+  *Meanwhile:* `studio_xml`'s patterns are possessive (`[^-]++`, `*+`),
+  which keep no stack.
+
 - **A markdown block is drawn taller than its text (2026-12-08).** Seen in
   Studio's prose: a header-less paragraph block leaves space below its last
   line. To measure and send with the menu ask.
