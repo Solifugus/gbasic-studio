@@ -1724,6 +1724,8 @@ function _workflow_page()
                 bare("stretch"),
                 part("button", "wf_continue", { label: "Continue with the Assistant",
                      tip: "Hand this phase to the Assistant: it reads the workflow, does the phase's work, keeps the records, and asks for the gate when it is met." }) ]),
+            part("text", "wf_next_head", { label: "", bold: true }),
+            part("text", "wf_next", { label: "", wrap: true }),
             part("markdown", "wf_text", {}),
             part("text", "wf_needs_head", { label: "", bold: true }),
             part("text", "wf_summary", { label: "", wrap: true }),

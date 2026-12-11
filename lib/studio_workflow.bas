@@ -468,6 +468,7 @@ library studio_workflow
         inst.next_record = inst.next_record + 1
         inst.records = append(inst.records, d)
         inst.gate = nothing
+        inst["continued"] = ""
         done = false
         if approve then
             at = studio_workflow._phase_index(lp.pack, inst.phase)
@@ -488,6 +489,21 @@ library studio_workflow
         end if
         app = studio_workflow._save_inst(app, ws_id, inst)
         return { app: app, ok: true, why: "", phase: inst.phase, done: done }
+    end function
+
+    ' Continue was pressed: the phase in force has been handed to a worker.
+    ' Kept as `continued` (the phase's id) so the tab can tell "not started"
+    ' from "the Assistant has stopped"; a decision clears it.
+    function note_continued(app, ws_id, wf_id)
+        f = studio_workflow.lookup(app, ws_id, wf_id)
+        app = f.app
+        if not f.ok then
+            return app
+        end if
+        inst = f.inst
+        inst["continued"] = inst.phase
+        inst = studio_workflow._log(inst, "person", "sent to the Assistant")
+        return studio_workflow._save_inst(app, ws_id, inst)
     end function
 
     ' Every gate waiting on the person in this workspace.
@@ -518,29 +534,27 @@ library studio_workflow
             lines = append(lines, "")
             lines = append(lines, inst.objective)
         end if
-        strip = []
+        ' THE PHASES, each with what it is for: done ones ticked, the one in
+        ' force marked "now".
+        lines = append(lines, "")
         here = studio_workflow._phase_index(pack, inst.phase)
         i = 0
         for each ph in pack.phases
             if i < here or inst.state = "done" then
-                strip = append(strip, ph.name + " ✓")
+                lines = append(lines, string(i + 1) + ". " + ph.name + " ✓ -- " + ph.objective)
             else
                 if i = here then
-                    strip = append(strip, "**" + ph.name + "**")
+                    lines = append(lines, string(i + 1) + ". **" + ph.name + " -- now** -- " + ph.objective)
                 else
-                    strip = append(strip, ph.name)
+                    lines = append(lines, string(i + 1) + ". " + ph.name + " -- " + ph.objective)
                 end if
             end if
             i = i + 1
         end for
-        lines = append(lines, "")
-        lines = append(lines, join(strip, "  →  "))
         if inst.state != "done" then
             ph = studio_workflow.phase_of(pack, inst.phase)
             lines = append(lines, "")
             lines = append(lines, "## " + ph.name)
-            lines = append(lines, "")
-            lines = append(lines, ph.objective)
             lines = append(lines, "")
             lines = append(lines, "**Gate:** " + ph.gate.question)
             missing = studio_workflow.unmet(pack, inst)

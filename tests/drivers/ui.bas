@@ -359,6 +359,12 @@ function release_and_wait(app, gate, rid)
   return app
 end function
 
+' The Workflow tab's next step, in a line: head | text [the button lit].
+function next_step(app)
+  n = studio_ui.workflow_next(app)
+  return "next: " + n.head + " | " + n.text + " [" + n.press + "]"
+end function
+
 ' One workspace's conversation, a message a line: who, and what.
 function show_conv(app, ws_id)
   c = studio_assistant.conversation(app, ws_id)
@@ -4005,6 +4011,18 @@ program main(args)
     app = act("the same name again", r)
     print "the tab: open " + string(studio_ui.workflow_open(app)) + ", in front " + string(studio_ui.workflow_front(app))
     print studio_ui.workflow_view(app).text
+    print next_step(app)
+
+    banner("Continue: the Assistant working, then stopped")
+    gate = env("GBASIC_STUDIO_STUB_GATE")
+    persist.ensure_dir(gate)
+    r = studio_ui.workflow_continue(app)
+    app = act("Continue with the Assistant", r)
+    print next_step(app)
+    app = release_and_wait(app, gate, studio_assistant.pending(app, app.model.workspace.id)[0].id)
+    print next_step(app)
+    r = studio_ui.open_workflow(app)
+    app = r.app
 
     banner("the agent works Discovery")
     t = studio_ui.agent_workflow(app, "workflow", {})
@@ -4038,6 +4056,11 @@ program main(args)
     print "asked again: " + g.text
     v = studio_ui.workflow_view(app)
     print "the tab: waiting " + string(v.waiting) + ", needs " + string(v.needs) + ", summary: " + v.summary
+    print next_step(app)
+    r = studio_ui.open_assistant(app)
+    app = r.app
+    print "the gate asked with the Assistant in front: " + studio_ui.front_page(app).kind + ", then " + studio_ui.front_page(studio_ui.workflow_gate_asked(app)).kind
+    app = studio_ui.workflow_gate_asked(app)
     r = studio_ui.workflow_continue(app)
     app = act("Continue while the gate waits", r)
 
@@ -4046,12 +4069,14 @@ program main(args)
     app = act("Send Back with no reason", r)
     r = studio_ui.workflow_decide(app, false, "Name the people it is for more exactly.")
     app = act("Send Back", r)
+    print next_step(app)
     t = studio_ui.agent_workflow(app, "workflow", {})
     print "the next message carries the reason: " + string(find(t.text, "Name the people it is for more exactly.") != nothing)
     g = studio_ui.agent_workflow(app, "workflow_gate", { summary: "Stakeholders named." })
     app = g.app
     r = studio_ui.workflow_decide(app, true, "")
     app = act("Approve", r)
+    print next_step(app)
 
     banner("Scarecrow, then Evaluation")
     for each rec in [{ kind: "artifact", text: "animals/main.bas", detail: "gbasic main.bas" },
@@ -4086,6 +4111,7 @@ program main(args)
     r = studio_ui.workflow_continue(app)
     app = act("Continue a finished workflow", r)
     print studio_ui.workflow_view(app).text
+    print next_step(app)
 
     banner("kept across a relaunch")
     saved = studio.persist(app)

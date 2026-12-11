@@ -12,16 +12,21 @@ the tab: open true, in front true
 
 *Application Development*
 
-**Discovery**  →  Scarecrow  →  Evaluation
+1. **Discovery -- now** -- Understand the problem and what the application must live alongside, well enough to say what the scarecrow should show.
+2. Scarecrow -- Build a rough working prototype, end to end, that makes the idea concrete and exposes false assumptions -- not production quality.
+3. Evaluation -- Learn from people using the scarecrow: what to keep, change, drop or explore, turned into requirements and a first backlog.
 
 ## Discovery
-
-Understand the problem and what the application must live alongside, well enough to say what the scarecrow should show.
 
 **Gate:** Is the problem understood well enough to build a scarecrow?
 
 Still needed: a problem statement; a scarecrow objective.
 
+next: Step 1 of 3 -- Discovery | Understand the problem and what the application must live alongside, well enough to say what the scarecrow should show. Press Continue with the Assistant to start this phase. The Assistant does the work; you approve each phase before the next begins. [continue]
+== Continue: the Assistant working, then stopped ==
+-> Continue with the Assistant: workflow-continued Guess the Animal
+next: Step 1 of 3 -- Discovery: the Assistant is working | Follow it in the Assistant tab. When it thinks this phase is done it asks for your approval, and this tab comes forward. []
+next: Step 1 of 3 -- Discovery: the Assistant has stopped | It may be asking you something: read its last reply in the Assistant tab and answer there, or press Continue with the Assistant to have it carry on. [continue]
 == the agent works Discovery ==
 workflow tool: ok true, carries the phase's guidance: true
 gate asked too soon: the gate is not met yet; still missing: a problem statement; a scarecrow objective
@@ -36,12 +41,16 @@ gate asked too soon: the gate is not met yet; still missing: a problem statement
 gate: ok true
 asked again: the gate is already waiting for the person
 the tab: waiting true, needs 1, summary: The problem and a scarecrow objective are written down; one question answered.
+next: Your decision -- Step 1 of 3 -- Discovery | The Assistant says this phase is done. Read its summary below, then Approve to move on to Scarecrow, or write what is missing and Send Back. [approve]
+the gate asked with the Assistant in front: assistant, then workflow
 -> Continue while the gate waits: workflow-refused the gate is waiting for your decision first
 == the person decides ==
 -> Send Back with no reason: workflow-refused say why it goes back, so the work can follow it
 -> Send Back: workflow-sent-back Guess the Animal
+next: Step 1 of 3 -- Discovery: sent back | Press Continue with the Assistant so it takes up your reason. [continue]
 the next message carries the reason: true
 -> Approve: workflow-approved Guess the Animal -- now Scarecrow
+next: Step 2 of 3 -- Scarecrow | Build a rough working prototype, end to end, that makes the idea concrete and exposes false assumptions -- not production quality. Press Continue with the Assistant to start this phase. [continue]
 == Scarecrow, then Evaluation ==
 gate with only a failing check: the gate is not met yet; still missing: at least one passing smoke check
 -> Approve: workflow-approved Guess the Animal -- now Evaluation
@@ -52,7 +61,9 @@ gate with a question open: the gate is not met yet; still missing: no open quest
 
 *Application Development* -- complete
 
-Discovery ✓  →  Scarecrow ✓  →  Evaluation ✓
+1. Discovery ✓ -- Understand the problem and what the application must live alongside, well enough to say what the scarecrow should show.
+2. Scarecrow ✓ -- Build a rough working prototype, end to end, that makes the idea concrete and exposes false assumptions -- not production quality.
+3. Evaluation ✓ -- Learn from people using the scarecrow: what to keep, change, drop or explore, turned into requirements and a first backlog.
 
 ### Problem statements
 
@@ -108,10 +119,11 @@ Discovery ✓  →  Scarecrow ✓  →  Evaluation ✓
 - `r-15` Evaluation gate approved -- *made*  
   Requirements and a first backlog.
 
+next: Finished | Every phase of Guess the Animal is approved, and what was decided is kept below. Carry on with the Assistant as an ordinary conversation. []
 == kept across a relaunch ==
 -> Show Workflow: workflow-opened ws
 shown: Guess the Animal, done true
-its log, 23 entries, the last: Evaluation gate approved; this pack's last phase is complete
+its log, 24 entries, the last: Evaluation gate approved; this pack's last phase is complete
 == an agent's proposal, and two in progress ==
 proposed: ai-workflow-created -- {"created":"wf-2","title":"Weather Logger","workspace":"ws","next":"call workflow to read its first phase, and begin"}
   the ask says: An AI session in workspace "ws" proposes an Application Development workflow, "Another": x. It would start in Discovery, and every gate waits for you.

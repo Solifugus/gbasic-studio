@@ -715,6 +715,21 @@ and Evaluation, worked by the Assistant, to compare with plain chat.
 - `ui_workflow` (headless: every gate, refusal, send-back, relaunch,
   proposal, page), `qtview_workflow` (the tab's buttons, Continue to the
   Assistant), `qtview_bridge` (the tools through a real client).
+- **The next step, said (2026-12-10).** Matthew, running Terminal BBS
+  through it: "the user needs better hand-holding through the process".
+  The tab's top line is ONE thing to do now (`studio_ui.workflow_next`):
+  the phase to start (Step N of M, its purpose, press Continue), the
+  Assistant working, the Assistant STOPPED (it may be asking you
+  something), sent back (Continue takes up your reason), your decision
+  (Approve or Send Back), finished -- and the button it means is lit
+  with the teaching cues' `emphasis`. "Stopped" is told from "not
+  started" by `inst.continued`, the phase Continue was last pressed in
+  (`studio_workflow.note_continued`; a decision clears it). The phases
+  are a numbered list, each with its objective, the one in force marked
+  "now". When an AI session asks for a gate in the workspace in front,
+  the Workflow tab comes forward on that instance
+  (`workflow_gate_asked`); behind, the status line says which workspace
+  (`ai-workflow-gate-behind`). Continue stays a press (Matthew's choice).
 - **Not yet:** the comparison with plain chat (Matthew's to run); a
   Workflows heading in the Files pane; Needs You across workspaces;
   translating a phase's authority into the CLI's allowed tools; pack logic

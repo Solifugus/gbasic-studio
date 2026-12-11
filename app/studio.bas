@@ -2779,6 +2779,13 @@ function qt_ai_workflow(s, c)
             G.last_action = "ai-workflow-gate"
             G.last_detail = s.ws_name
             qt_note("agent_action", "workflow_gate", s.ws_name)
+            ' Its turn is the person's: the tab comes forward when the
+            ' workspace is in front, and the status line says where otherwise.
+            if G.app.model.workspace.id = s.ws_id then
+                G.app = studio_ui.workflow_gate_asked(G.app)
+            else
+                G.last_action = "ai-workflow-gate-behind"
+            end if
         end if
         z = qt_redraw()
     end if
@@ -2991,6 +2998,12 @@ function on_qt_asst_send()
         z = ui.write(G.win, "asst_input", "")
     end if
     return qt_took(r)
+end function
+
+' The Workflow tab's next step as a tier reads it: the head, the sentence,
+' and which button is lit.
+function qt_wf_next(win)
+    return "  next: " + ui.read(win, "wf_next_head", "text") + " | " + ui.read(win, "wf_next", "text") + " [Continue " + ui.read(win, "wf_continue", "emphasis") + ", Approve " + ui.read(win, "wf_approve", "emphasis") + "]"
 end function
 
 ' SIGN IN…: a terminal running the CLI's own sign-in (`studio_ui.
@@ -6243,6 +6256,7 @@ program main(args)
         print "  pages: " + string(ui.tabs(win, tabs)) + ", in front: " + string(ui.read(win, tabs, "index"))
         print qt_bar(qt_tail(ui.read(win, "wf_text", "text"), 4))
         print "  Needs You shown: " + string(ui.read(win, "wf_approve", "visible")) + ", Continue shown: " + string(ui.read(win, "wf_continue", "visible"))
+        print qt_wf_next(win)
         print "-- the agent's records and gate request --"
         for each rec in [{ kind: "problem", text: "A game that learns animals" },
                          { kind: "objective", text: "A console game that guesses, learns and remembers" }]
@@ -6254,6 +6268,7 @@ program main(args)
         z = qt_redraw()
         print "  Needs You: " + ui.read(win, "wf_needs_head", "text") + " -- " + ui.read(win, "wf_summary", "text")
         print "  shown: approve " + string(ui.read(win, "wf_approve", "visible")) + ", send back " + string(ui.read(win, "wf_back", "visible")) + ", Continue " + string(ui.read(win, "wf_continue", "visible"))
+        print qt_wf_next(win)
         print "-- Send Back with no reason, then with one --"
         z = ui.invoke(win, "wf_back", "press")
         print "  " + G.last_action + " -- " + studio_ui.action_notice(G.last_action, G.last_detail)
@@ -6267,12 +6282,14 @@ program main(args)
         z = qt_redraw()
         z = ui.invoke(win, "wf_approve", "press")
         print "  " + G.last_action + " -- " + studio_ui.action_notice(G.last_action, G.last_detail)
-        print "  now: " + string(find(ui.read(win, "wf_text", "text"), "**Scarecrow**") != nothing)
+        print "  now: " + string(find(ui.read(win, "wf_text", "text"), "**Scarecrow -- now**") != nothing)
+        print qt_wf_next(win)
         print "-- Continue with the Assistant --"
         z = ui.invoke(win, "wf_continue", "press")
         print "  " + G.last_action + " -- " + studio_ui.action_notice(G.last_action, G.last_detail)
         print "  in front: page " + string(ui.read(win, tabs, "index")) + " of " + string(ui.tabs(win, tabs))
         print "  the Assistant was given the phase: " + string(find(ui.read(win, "asst_log", "text"), "[Studio workflow wf-1: Guess the Animal") != nothing)
+        print qt_wf_next(win)
         z = ui.invoke(win, "asst_stop", "press")
         deadline = monotonic() + 20
         while count(studio_assistant.pending(G.app, "")) > 0 and monotonic() < deadline

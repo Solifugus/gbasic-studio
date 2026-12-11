@@ -1289,6 +1289,75 @@ library studio_ui
         return out
     end function
 
+    ' THE NEXT STEP (Matthew, 2026-12-10: "the user needs better
+    ' hand-holding through the process"): one thing to do now, as a bold
+    ' head and a sentence, and which button it means -- "continue",
+    ' "approve" or "" -- so the window can light it. Continue stays a press.
+    function workflow_next(app)
+        none = { app: app, head: "", text: "", press: "" }
+        ws = app.model.workspace
+        if ws = nothing then
+            return none
+        end if
+        sh = studio_ui._wf_shown(app)
+        app = sh.app
+        none.app = app
+        if not sh.ok then
+            return none
+        end if
+        inst = sh.inst
+        pack = sh.pack
+        n = count(pack.phases)
+        at = studio_workflow._phase_index(pack, inst.phase)
+        ph = pack.phases[at]
+        where_at = "Step " + string(at + 1) + " of " + string(n) + " -- " + ph.name
+        if inst.state = "done" then
+            return { app: app, head: "Finished", press: "",
+                     text: "Every phase of " + inst.title + " is approved, and what was decided is kept below. Carry on with the Assistant as an ordinary conversation." }
+        end if
+        if inst.state = "waiting" then
+            after = "finish the workflow"
+            if at + 1 < n then
+                after = "move on to " + pack.phases[at + 1].name
+            end if
+            return { app: app, head: "Your decision -- " + where_at, press: "approve",
+                     text: "The Assistant says this phase is done. Read its summary below, then Approve to " + after + ", or write what is missing and Send Back." }
+        end if
+        if count(studio_assistant.pending(app, ws.id)) > 0 then
+            return { app: app, head: where_at + ": the Assistant is working", press: "",
+                     text: "Follow it in the Assistant tab. When it thinks this phase is done it asks for your approval, and this tab comes forward." }
+        end if
+        if default(inst["sent_back"], "") != "" then
+            return { app: app, head: where_at + ": sent back", press: "continue",
+                     text: "Press Continue with the Assistant so it takes up your reason." }
+        end if
+        if default(inst["continued"], "") = inst.phase then
+            return { app: app, head: where_at + ": the Assistant has stopped", press: "continue",
+                     text: "It may be asking you something: read its last reply in the Assistant tab and answer there, or press Continue with the Assistant to have it carry on." }
+        end if
+        t = ph.objective + " Press Continue with the Assistant to start this phase."
+        if at = 0 then
+            t = t + " The Assistant does the work; you approve each phase before the next begins."
+        end if
+        return { app: app, head: where_at, press: "continue", text: t }
+    end function
+
+    ' AN AI SESSION ASKED FOR A GATE in the workspace in front: the Workflow
+    ' tab comes forward showing the instance that waits.
+    function workflow_gate_asked(app)
+        ws = app.model.workspace
+        if ws = nothing then
+            return app
+        end if
+        w = studio_workflow.waiting(app, ws.id)
+        app = w.app
+        if count(w.list) = 0 then
+            return app
+        end if
+        app = studio_ui._assistant_front(app, false)
+        return studio_ui._set_wf_tab(app, { open: true, front: true, shown: w.list[0].id })
+    end function
+
     ' The tab's picker chose instance `index`.
     function workflow_pick(app, index)
         ws = app.model.workspace
@@ -1349,6 +1418,7 @@ library studio_ui
         ws.assistant = { open: true, front: true }
         app = studio.set_workspace(app, ws)
         app = studio_ui._workflow_front(app, false)
+        app = studio_workflow.note_continued(app, ws.id, sh.inst.id)
         return { app: app, action: "workflow-continued", detail: sh.inst.title }
     end function
 
@@ -5590,6 +5660,9 @@ library studio_ui
         end if
         if action = "ai-workflow-gate" then
             return "Needs You: " + detail + " asks for your decision at its gate (the Workflow tab)"
+        end if
+        if action = "ai-workflow-gate-behind" then
+            return "Needs You: a workflow in " + detail + " is waiting for your decision -- switch to that workspace"
         end if
         if action = "ai-asks" then
             return "an AI session in " + detail + " asks to change its workspace -- answer in the window it opened"

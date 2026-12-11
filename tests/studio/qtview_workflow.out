@@ -2,14 +2,16 @@
   the box: ask -- A name for the new Application Development workflow:
   workflow-created -- workflow started: Guess the Animal -- in Discovery; Continue hands the phase to the Assistant
   pages: ["Workflow"], in front: 0
+    |3. Evaluation -- Learn from people using the scarecrow: what to keep, change, drop or explore, turned into requirements and a first backlog.
     |## Discovery
-    |Understand the problem and what the application must live alongside, well enough to say what the scarecrow should show.
     |**Gate:** Is the problem understood well enough to build a scarecrow?
     |Still needed: a problem statement; a scarecrow objective.
   Needs You shown: false, Continue shown: true
+  next: Step 1 of 3 -- Discovery | Understand the problem and what the application must live alongside, well enough to say what the scarecrow should show. Press Continue with the Assistant to start this phase. The Assistant does the work; you approve each phase before the next begins. [Continue outline, Approve none]
 -- the agent's records and gate request --
   Needs You: Needs you: decide this gate -- The problem and the scarecrow's objective.
   shown: approve true, send back true, Continue false
+  next: Your decision -- Step 1 of 3 -- Discovery | The Assistant says this phase is done. Read its summary below, then Approve to move on to Scarecrow, or write what is missing and Send Back. [Continue none, Approve outline]
 -- Send Back with no reason, then with one --
   workflow-refused -- workflow: say why it goes back, so the work can follow it
   workflow-sent-back, the reason box: [], Needs You shown: false
@@ -17,10 +19,12 @@
 -- asked again, and Approved --
   workflow-approved -- gate approved: Guess the Animal -- now Scarecrow
   now: true
+  next: Step 2 of 3 -- Scarecrow | Build a rough working prototype, end to end, that makes the idea concrete and exposes false assumptions -- not production quality. Press Continue with the Assistant to start this phase. [Continue outline, Approve none]
 -- Continue with the Assistant --
   workflow-continued -- Guess the Animal: the phase is with the Assistant
   in front: page 0 of ["Assistant","Workflow"]
   the Assistant was given the phase: true
+  next: Step 2 of 3 -- Scarecrow: the Assistant is working | Follow it in the Assistant tab. When it thinks this phase is done it asks for your approval, and this tab comes forward. [Continue none, Approve none]
 -- a second workflow, chosen in the picker --
   picker shown: true, on: Guess the Animal
   workflow-shown -- the tab: # Weather Logger
