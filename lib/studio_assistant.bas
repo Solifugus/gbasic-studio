@@ -280,9 +280,9 @@ library studio_assistant
     ' context Studio supplies. The message is in the conversation at once; the
     ' reply comes later, through `tick`. Answers { app, action, detail }.
     '
-    ' `o`: { backend, provider, ws_name, tools_ok } -- which backend answers,
-    ' and for Claude Code the workspace's name and whether Studio's tools may
-    ' reach it (Let AI Sessions Connect).
+    ' `o`: { backend, provider, ws_name, tools_ok, roots } -- which backend
+    ' answers, and for a CLI the workspace's name, whether Studio's tools may
+    ' reach it, and the workspace's folders it may change (`access_args`).
     function send(app, ws_id, text, cwd, context, o)
         tray = studio_assistant.tray(app, ws_id)
         if trim(text) = "" and count(tray) = 0 then
@@ -411,6 +411,31 @@ library studio_assistant
             return "Codex is not signed in. Run `codex login` in a terminal; Studio uses that same sign-in. Then send your message again."
         end if
         return text
+    end function
+
+    ' What the conversation's LAST reply was refused: the tools its CLI's
+    ' permissions denied, and its steps that ended REFUSED. [] when none.
+    function last_refusals(conv)
+        ms = default(conv["messages"], [])
+        if count(ms) = 0 then
+            return []
+        end if
+        m = ms[count(ms) - 1]
+        out = []
+        for each d in default(m["denied"], [])
+            if not contains(out, d) then
+                out = append(out, d)
+            end if
+        end for
+        for each st in default(m["steps"], [])
+            if starts_with(default(st["status"], ""), "REFUSED") then
+                t = default(st["tool"], "?")
+                if not contains(out, t) then
+                    out = append(out, t)
+                end if
+            end if
+        end for
+        return out
     end function
 
     ' ---- signing in, in a terminal (2026-12-08) -------------------------------
@@ -549,6 +574,33 @@ library studio_assistant
     ' `tool_timeout_sec`: Codex gives an MCP call 60 s by default, and
     ' new_project / add_folder may wait for the person to answer Studio's
     ' question (`qt_ai_ask`).
+    ' WHAT A CLI MAY CHANGE: the workspace's folders, and nothing else
+    ' (Matthew, 2026-12-10, after Codex, read-only by default under `exec`,
+    ' wrote a whole prototype into a workflow record and asked him to paste
+    ' it). Codex: its `workspace-write` sandbox with the folders as writable
+    ' roots, as `-c` overrides because `exec resume` takes no `--sandbox` or
+    ' `--add-dir` (measured: a new thread and a resumed one each wrote into
+    ' a folder given only this way). Claude Code: `--add-dir` per folder;
+    ' what it may do there is still its own permission mode's.
+    function access_args(backend, roots)
+        out = []
+        if backend = "codex" then
+            out = ["-c", "sandbox_mode=\"workspace-write\""]
+            if count(roots) > 0 then
+                quoted = []
+                for each r in roots
+                    quoted = append(quoted, studio_assistant._toml(r))
+                end for
+                out = append(append(out, "-c"), "sandbox_workspace_write.writable_roots=[" + join(quoted, ",") + "]")
+            end if
+            return out
+        end if
+        for each r in roots
+            out = append(append(out, "--add-dir"), r)
+        end for
+        return out
+    end function
+
     function codex_mcp_args(home, ws_id, key)
         args = ["bridge", home, "--workspace", ws_id, "--socket", studio_bridge.socket_path(home)]
         quoted = []
@@ -686,6 +738,9 @@ library studio_assistant
                 a = append(a, "resume")
             end if
             a = append(append(a, "--json"), "--skip-git-repo-check")
+            for each x in studio_assistant.access_args("codex", default(o["roots"], []))
+                a = append(a, x)
+            end for
             if tools_ok then
                 for each x in studio_assistant.codex_mcp_args(app.paths.home, ws_id, default(app["bridge_key"], ""))
                     a = append(a, x)
@@ -712,6 +767,9 @@ library studio_assistant
             if default(cli["model"], "") != "" then
                 a = append(append(a, "--model"), cli.model)
             end if
+            for each x in studio_assistant.access_args("claude-code", default(o["roots"], []))
+                a = append(a, x)
+            end for
             if tools_ok then
                 a = append(append(a, "--mcp-config"), studio_assistant.mcp_config(app.paths.home, ws_id, default(app["bridge_key"], "")))
                 a = append(append(a, "--allowedTools"), "mcp__studio")

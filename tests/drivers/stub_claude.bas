@@ -70,6 +70,10 @@ program main(args)
   end while
   said = last_line(prompt)
   gate = env("GBASIC_STUDIO_STUB_GATE")
+  ' The arguments it was started with, for a test to read: what Studio
+  ' let it change is in them.
+  la{file} = gate + "/last-args-claude"
+  write(la, join(args, "\n"))
   st{file} = gate + "/session-" + session + ".json"
   turns = []
   if exists(st) then

@@ -3970,6 +3970,10 @@ program main(args)
     else
       print "   the terminal was never started"
     end if
+    la{file} = gate + "/last-args-claude"
+    print "   Claude Code was started with --add-dir for the workspace's folder: " + string(contains(read(la), "--add-dir\n" + projdir))
+    print "   what each CLI may change: " + json_encode(studio_assistant.access_args("codex", ["/p/one", "/p/two \"q\""])) + " " + json_encode(studio_assistant.access_args("claude-code", ["/p/one", "/p/two"])) + " " + json_encode(studio_assistant.access_args("codex", []))
+    print "   refused in the last reply: " + json_encode(studio_assistant.last_refusals({ messages: [{ role: "assistant", denied: ["Write"], steps: [{ tool: "Bash", status: "REFUSED by Claude Code's permissions" }, { tool: "Read", status: "ran" }, { tool: "Write", status: "REFUSED by Claude Code's permissions" }] }] })) + ", none: " + json_encode(studio_assistant.last_refusals({ messages: [{ role: "assistant", steps: [] }] }))
     print "   how each terminal is told: " + json_encode(studio_assistant.terminal_args("konsole", ["claude"])) + " " + json_encode(studio_assistant.terminal_args("gnome-terminal", ["codex", "login"])) + " " + json_encode(studio_assistant.terminal_args("xfce4-terminal", ["claude"])) + " " + json_encode(studio_assistant.terminal_args("kitty", ["claude"]))
 
     r = studio_ui.set_assistant_backend(app, "codex")
@@ -4223,6 +4227,8 @@ program main(args)
     print "A's sessions: Claude Code " + string(studio_assistant.session_of(ca, "claude-code").session != "") + ", Codex " + xa.session + " in " + leafof(xa.cwd)
     print "B's sessions: Claude Code " + string(studio_assistant.session_of(cb, "claude-code").session != "") + ", Codex " + studio_assistant.session_of(cb, "codex").session + " in " + leafof(studio_assistant.session_of(cb, "codex").cwd)
     claude_a = studio_assistant.session_of(ca, "claude-code").session
+    la{file} = gate + "/last-args-codex"
+    print "Codex was started in workspace-write, with the workspace's folders writable: " + string(contains(read(la), "sandbox_mode=\"workspace-write\"")) + ", " + string(contains(read(la), "sandbox_workspace_write.writable_roots=["))
 
     banner("relaunched: Codex in A resumes its thread and still calls the Studio tool")
     saved = studio.persist(app)

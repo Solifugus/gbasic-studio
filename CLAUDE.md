@@ -856,6 +856,17 @@ stream-json --verbose --permission-prompts none` with the message on stdin
 - **The CLI's own permissions are left alone**: no `--permission-mode`; with
   nobody at a prompt, `--permission-prompts none` denies what would have
   asked, and `permission_denials` is shown under the reply.
+- **But the workspace's folders are given (2026-12-10)**, every one, by
+  `studio_assistant.access_args`: Claude Code an `--add-dir` each (what it
+  may do there is still its permission mode's), Codex its
+  `workspace-write` sandbox with them as writable roots -- see the Codex
+  section. A session starting with no file open starts in the
+  workspace's FIRST folder, not Studio's home (Matthew's Claude Code
+  session for a three-folder workspace had started in `~/.gbasic-studio`).
+  The stand-ins record their arguments (`last-args-claude`/`-codex` in
+  the gate folder) and `ui_astcli`/`ui_astcodex` check them. When the
+  Assistant's last reply was REFUSED something, the Workflow tab says so
+  instead of offering Continue (`studio_assistant.last_refusals`).
 - **ANTHROPIC_API_KEY is emptied in the child**, so the CLI uses the
   person's own sign-in: measured, with it set the CLI answered from that
   key's account ("Credit balance is too low").
@@ -1048,7 +1059,17 @@ started and what its stream says.
   REDUCED environment (measured: no XDG_RUNTIME_DIR), so a long home's
   bridge looked for its socket in /tmp and found nothing. Studio now passes
   the path it listens on, to both CLIs.
-- Codex's own sandbox and approvals are left as its config makes them.
+- **Codex writes in the workspace (2026-12-10, Matthew's choice; it was
+  left as Codex's config made it).** `codex exec` is READ-ONLY unless told
+  otherwise, and in Terminal BBS's Scarecrow Codex wrote the whole
+  prototype into a workflow record and asked Matthew to paste it -- each
+  Continue got the same answer, which looked like nothing happening. So
+  every run passes `-c sandbox_mode="workspace-write"` and
+  `-c sandbox_workspace_write.writable_roots=[<the workspace's folders>]`:
+  `-c` because `exec resume` takes no `--sandbox` or `--add-dir`.
+  Measured live on Codex 0.172.0: a new thread and a resumed one each
+  wrote into a folder given only that way. Its approvals are still its
+  config's.
 - `ui_astcodex` (stand-ins for both CLIs, `tests/drivers/stub_codex`);
   `tests/drivers/live_assistant.bas ... codex` is the live smoke test, run
   2026-12-07 on both sign-ins: Codex in A and B each answered its own

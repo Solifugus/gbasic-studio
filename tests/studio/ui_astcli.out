@@ -69,6 +69,9 @@ turn 3 in alpha; Studio workspace none; earlier: which model now?; you said: and
    the terminal was asked: -e
    the terminal was asked: <claude>
    the terminal was asked: ANTHROPIC_API_KEY=[] OPENAI_API_KEY=[]
+   Claude Code was started with --add-dir for the workspace's folder: true
+   what each CLI may change: ["-c","sandbox_mode=\"workspace-write\"","-c","sandbox_workspace_write.writable_roots=[\"/p/one\",\"/p/two \\\"q\\\"\"]"] ["--add-dir","/p/one","--add-dir","/p/two"] ["-c","sandbox_mode=\"workspace-write\""]
+   refused in the last reply: ["Write","Bash"], none: []
    how each terminal is told: ["-e","claude"] ["--","codex","login"] ["-x","claude"] ["claude"]
 -> Send /compact to Codex: assistant-codex-command compact
    Codex takes slash commands only in its own terminal, so /compact was not sent (Claude Code takes them here)

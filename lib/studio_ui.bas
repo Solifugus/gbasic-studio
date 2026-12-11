@@ -1332,6 +1332,13 @@ library studio_ui
                      text: "Press Continue with the Assistant so it takes up your reason." }
         end if
         if default(inst["continued"], "") = inst.phase then
+            c = studio_assistant.conversation(app, ws.id)
+            app = c.app
+            refused = studio_assistant.last_refusals(c.conv)
+            if count(refused) > 0 then
+                return { app: app, head: where_at + ": the Assistant was refused", press: "",
+                         text: "Its program's permissions refused " + join(refused, ", ") + ", so pressing Continue again will not get further. Read its last reply in the Assistant tab: do that part yourself, or allow it in that program's own settings, then press Continue." }
+            end if
             return { app: app, head: where_at + ": the Assistant has stopped", press: "continue",
                      text: "It may be asking you something: read its last reply in the Assistant tab and answer there, or press Continue with the Assistant to have it carry on." }
         end if
@@ -1521,11 +1528,20 @@ library studio_ui
             return { app: app, action: "no-workspace", detail: "" }
         end if
         cwd = studio_ui.work_dir(app)
+        ' With no file open, the workspace's first folder: Studio's own home
+        ' is no place for a CLI session to start (one did, 2026-12-10).
+        if cwd = "" and count(ws.projects) > 0 then
+            cwd = ws.projects[0].path
+        end if
         if cwd = "" then
             cwd = app.paths.home
         end if
+        roots = []
+        for each pr in ws.projects
+            roots = append(roots, pr.path)
+        end for
         o = { backend: studio_ui.assistant_backend(app), provider: "", ws_name: ws.name,
-              tools_ok: studio_ui.assistant_tools(app) }
+              tools_ok: studio_ui.assistant_tools(app), roots: roots }
         ' Claude Code keeps its conversation in the directory it started in.
         c = studio_assistant.conversation(app, ws.id)
         app = c.app

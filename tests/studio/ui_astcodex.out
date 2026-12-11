@@ -29,6 +29,7 @@ thinking about: report your workspace from B
     m-2 assistant: turn 1 in beta; Studio workspace ws-2; earlier: nothing; you said: report your workspace from B
 A's sessions: Claude Code true, Codex codex-thread-1 in ui_astcodex_proj
 B's sessions: Claude Code false, Codex codex-thread-2 in ui_astcodex_beta
+Codex was started in workspace-write, with the workspace's folders writable: true, true
 == relaunched: Codex in A resumes its thread and still calls the Studio tool ==
 backend: codex
 -> Send: assistant-sent ws-1-m-5

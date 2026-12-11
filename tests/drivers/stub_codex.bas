@@ -66,6 +66,10 @@ program main(args)
   end while
   said = last_line(prompt)
   gate = env("GBASIC_STUDIO_STUB_GATE")
+  ' The arguments it was started with, for a test to read: what Studio
+  ' let it change is in them.
+  la{file} = gate + "/last-args-codex"
+  write(la, join(args, "\n"))
   thread = ""
   if resume then
     thread = positional[count(positional) - 1]

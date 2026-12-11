@@ -59,6 +59,10 @@ The release is cut when that gBASIC is published.
   that workspace's conversation. Signed out of Claude Code or Codex, the
   Assistant says how to sign in again, and a Sign In… button opens a
   terminal running that program's sign-in.
+- Claude Code and Codex may change files in every folder of their
+  workspace, and nowhere else: Codex runs in its workspace-write sandbox
+  with those folders writable, and Claude Code is given them, its own
+  permission mode deciding what it may do there.
 - Workspace > Add Existing Project or Folder… (Ctrl+Shift+O) and Remove
   Folder from Workspace; File > Open File… (Ctrl+O). A file or folder named
   in the Assistant's transcript opens when its link is pressed.
