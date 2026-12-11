@@ -28,5 +28,12 @@
 -- a second workflow, chosen in the picker --
   picker shown: true, on: Guess the Animal
   workflow-shown -- the tab: # Weather Logger
+-- Continue with the Assistant tab CLOSED: it opens before the Workflow page --
+  workflow-continued, redrawn: true, pages: ["Assistant","Workflow"]
+  the Workflow tab again: true, picker on: Weather Logger
+-- a picker emptied under its signature (as a rebuilt page is): filled again --
+  redrawn: true, picker on: Guess the Animal, status: nothing selected
+-- closed and shown again before a redraw: the picker is a new one --
+  redrawn: true, picker on: Guess the Animal
 -- Close Workflow Tab --
   workflow-closed, pages: ["Assistant"]

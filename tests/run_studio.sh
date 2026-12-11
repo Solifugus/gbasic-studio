@@ -1301,7 +1301,7 @@ fi
         if env -u ANTHROPIC_API_KEY -u OPENAI_API_KEY -u GBASIC_STUDIO_SECRET_KEY \
                 QT_QPA_PLATFORM=offscreen \
                 GBASIC_SYNTAX_PATH="${GBASIC_SYNTAX_PATH:-$(dirname "$GBASIC_STDLIB")/editors/kate}" \
-                timeout 120 "$GBASIC" app/studio.bas "$mode" "$home" "$proj" "$@" \
+                timeout "${QT_TIER_TIMEOUT:-120}" "$GBASIC" app/studio.bas "$mode" "$home" "$proj" "$@" \
                 >"$stdout_file" 2>"$qt_err"; then
             if grep -q 'runtime error' "$qt_err"; then
                 grep 'runtime error' "$qt_err"; fail "$tier (a handler raised)"
@@ -1351,6 +1351,9 @@ fi
     printf 'name,qty\napple,3\npear,x,1\n' > "$qp/small.csv"
     timeout 60 "$GBASIC" tests/drivers/fwgen.bas 10000 "$qp/records.txt"
     timeout 60 "$GBASIC" tests/drivers/xmlgen.bas 2000 "$qp/orders.xml"
+    # 42-96 s alone, by the machine's load, since the XML view's checks;
+    # inside the suite it ran past 120 s once and was killed with no word.
+    QT_TIER_TIMEOUT=300 \
     qt_mode_tier qtview_data data "$qh" "$qp" "a large file opened, indexed, inspected, fixed, saved and searched"
 
     # STUDIO ON A SMALLER BACKEND (gBASIC 0.12.0's capability groups): Qt

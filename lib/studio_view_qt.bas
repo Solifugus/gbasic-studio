@@ -214,6 +214,12 @@ function render_workflow(win, app)
     z = ui.set(win, "wf_pick", "visible", count(v.names) > 1)
     if v.index >= 0 then
         if ui.read(win, "wf_pick", "index") != v.index then
+            ' THE LIST IS FILLED AGAIN FIRST: a picker can be a new, empty
+            ' one while the signature above says it was filled (Matthew,
+            ' 2026-12-10: "has no choice `Terminal BBS`", the raise leaving
+            ' every pane dead). Not reproduced; this cannot be wrong.
+            n = ui.options(win, "wf_pick", v.names)
+            app["qt_wf_sig"] = sig
             z = ui.write(win, "wf_pick", v.names[v.index])
         end if
     end if

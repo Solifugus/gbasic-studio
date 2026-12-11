@@ -88,7 +88,20 @@ function qt_redraw_saying(notice)
         G.armed_ws = ""
     end if
     nav = studio_ui.nav_rows(G.app)
+    ' A REDRAW THAT RAISES IS SAID, AND THE GUARD IS LET GO. Uncaught, the
+    ' raise abandoned this function with `G.redrawing` still true, and
+    ' every handler after it returned at its guard: a window that drew but
+    ' answered no click (Matthew, 2026-12-10). It is a defect either way;
+    ' this makes it one you are told about rather than a dead window.
+    on error goto next
     G.app = studio_view_qt.render(G.win, G.app, notice)
+    if error then
+        why = error.message
+        error.clear()
+        print to error "gBASIC Studio: a redraw failed: " + why
+        z = ui.set(G.win, studio_shell_qt.part_status(), "text", "Studio could not finish redrawing the window (" + why + ") -- please report it")
+    end if
+    on error stop
     G.mirrors = qt_live_mirrors()
     if studio_ui.clears_name(G.last_action) then
         z = ui.write(G.win, studio_shell_qt.part_name_field(), "")
@@ -6303,6 +6316,32 @@ program main(args)
         print "  picker shown: " + string(ui.read(win, "wf_pick", "visible")) + ", on: " + ui.read(win, "wf_pick")
         z = ui.write(win, "wf_pick", "Weather Logger")
         print "  " + G.last_action + " -- the tab: " + qt_first_line(win, "wf_text")
+        print "-- Continue with the Assistant tab CLOSED: it opens before the Workflow page --"
+        z = ui.invoke(win, qt_item("close-assistant"), "press")
+        z = ui.invoke(win, qt_item("open-workflow"), "press")
+        z = ui.invoke(win, "wf_continue", "press")
+        print "  " + G.last_action + ", redrawn: " + string(not G.redrawing) + ", pages: " + string(ui.tabs(win, tabs))
+        z = ui.invoke(win, "asst_stop", "press")
+        deadline = monotonic() + 20
+        while count(studio_assistant.pending(G.app, "")) > 0 and monotonic() < deadline
+            z = qt_assistant_tick()
+            sleep(0.05)
+        end while
+        z = ui.invoke(win, qt_item("open-workflow"), "press")
+        print "  the Workflow tab again: " + string(not G.redrawing) + ", picker on: " + ui.read(win, "wf_pick")
+        print "-- a picker emptied under its signature (as a rebuilt page is): filled again --"
+        z = ui.options(win, "wf_pick", [])
+        r = studio_ui.workflow_pick(G.app, 0)
+        G.app = r.app
+        z = qt_redraw()
+        print "  redrawn: " + string(not G.redrawing) + ", picker on: " + ui.read(win, "wf_pick") + ", status: " + ui.read(win, studio_shell_qt.part_status(), "text")
+        print "-- closed and shown again before a redraw: the picker is a new one --"
+        r = studio_ui.close_workflow(G.app)
+        G.app = r.app
+        r = studio_ui.open_workflow(G.app)
+        G.app = r.app
+        z = qt_redraw()
+        print "  redrawn: " + string(not G.redrawing) + ", picker on: " + ui.read(win, "wf_pick")
         print "-- Close Workflow Tab --"
         z = ui.invoke(win, qt_item("close-workflow"), "press")
         print "  " + G.last_action + ", pages: " + string(ui.tabs(win, tabs))
@@ -8460,7 +8499,15 @@ function qt_sync_caret(app)
     if doc = nothing then
         return app
     end if
+    ' A tick may come while a document's page is not built (a redraw that
+    ' failed): skip it, rather than end the program from its loop.
+    on error goto next
     c = ui.read(G.win, studio_shell_qt.part_editor(doc.id), "caret")
+    if error then
+        error.clear()
+        return app
+    end if
+    on error stop
     if is_unknown(c) then
         return app
     end if

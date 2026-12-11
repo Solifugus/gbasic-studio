@@ -730,6 +730,19 @@ and Evaluation, worked by the Assistant, to compare with plain chat.
   the Workflow tab comes forward on that instance
   (`workflow_gate_asked`); behind, the status line says which workspace
   (`ai-workflow-gate-behind`). Continue stays a press (Matthew's choice).
+- **A REDRAW THAT RAISED FROZE THE WINDOW (2026-12-10).** Matthew's
+  Studio stopped answering clicks, then died: the Workflow picker was an
+  empty list while `app.qt_wf_sig` said it was filled, so `ui.write`
+  raised ("has no choice `Terminal BBS`"), the raise left `qt_redraw`
+  with `G.redrawing` still true -- every handler then returns at its
+  guard -- and a half-done redraw left an editor unbuilt that the
+  caret poll then read, killing the loop. The way the picker emptied was
+  NOT reproduced. Now: the picker's list is filled again whenever it
+  does not show the instance (`render_workflow`); `qt_redraw` catches a
+  raise from `render`, says it on stderr and the status line, and lets
+  the guard go; the caret poll skips an editor that is not there.
+  `qtview_workflow` empties the picker under its signature and redraws,
+  red without the refill (and then the status line names the raise).
 - **Not yet:** the comparison with plain chat (Matthew's to run); a
   Workflows heading in the Files pane; Needs You across workspaces;
   translating a phase's authority into the CLI's allowed tools; pack logic
