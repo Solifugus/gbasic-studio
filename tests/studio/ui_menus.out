@@ -68,6 +68,9 @@ Assistant (assistant)
   attach-pick       Attach File…
   --
   clear-attachments Clear Attachments
+  --
+  show-sent         Show What Was Sent…
+  run-limit         Time Limit for a Run…
 Workflow (workflow)
   new-workflow      New Workflow…
   open-workflow     Show Workflow
@@ -100,7 +103,7 @@ Settings (settings)
 Help (help)
   about             About gBASIC Studio
 == every item has a label and a hint, and no two share a label ==
-items=70 problems=0
+items=72 problems=0
 == an item nobody declared ==
   unknown -> no-such-item
   hint    -> []

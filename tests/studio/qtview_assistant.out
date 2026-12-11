@@ -30,10 +30,17 @@
   the terminal ran: -e | <claude> | ANTHROPIC_API_KEY=[] OPENAI_API_KEY=[]
 -- Shift+Enter in the composer --
   took=true, the composer [first line\nx], nothing run: (nothing)
+-- Assistant > Time Limit for a Run…, the box answered --
+  run-limit-set -- a request in this workspace may now run for 20 minutes before Studio stops it
 -- a message from the composer, its reply held --
   assistant-sent, the composer is now []
   waiting for the reply   (you can go on working, and switch workspaces)
-  working: the busy bar shown true, the clock [working for m:ss]
+  working: the busy bar shown true, the clock [working for m:ss of 20:00]
+-- Assistant > Show What Was Sent… --
+  open: true, message: m-11  hello from the window
+  Sent to an API provider, working in <proj> | Size: N bytes, 9 lines, 0 attachment(s). | Cut to fit: nothing.
+  the text sent, its last line: hello from the window
+  closed: true
 -- New Workspace while it waits; its own composer --
   in front: Second, its conversation: *No conversation yet. Write below and press Send.*
   back in the first: the composer [], waiting for the reply   (you can go on working, and switch workspaces)

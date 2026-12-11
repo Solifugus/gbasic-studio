@@ -326,7 +326,8 @@ library studio_assistant
         s = studio_assistant.state(app)
         t0 = monotonic()
         s.requests = append(s.requests, { id: rid, ws_id: ws_id, cwd: cwd, handle: h,
-                                          out: "", err: "", file: rpath, began: t0, heard: t0 })
+                                          out: "", err: "", file: rpath, began: t0, heard: t0,
+                                          limit: default(o["limit_s"], 0) })
         app = studio_assistant._put(app, s)
         return { app: app, action: "assistant-sent", detail: rid }
     end function
@@ -800,7 +801,7 @@ library studio_assistant
                                           init: false, fresh: not resume, session: cli.session,
                                           tools_ok: tools_ok, studio_tools: "", last_text: "",
                                           steps: {}, log: [], now: "starting", mode: "",
-                                          began: monotonic(), heard: monotonic(),
+                                          began: monotonic(), heard: monotonic(), limit: default(o["limit_s"], 0),
                                           model_to: studio_assistant._model_wanted(text) })
         app = studio_assistant._put(app, s)
         return { app: app, action: "assistant-sent", detail: rid }
@@ -1297,6 +1298,20 @@ library studio_assistant
         return { app: app, stopped: n }
     end function
 
+    ' A limit in seconds, in words: "30 minutes", "90 seconds".
+    function _mins(secs)
+        if secs >= 60 and secs - floor(secs / 60) * 60 = 0 then
+            if secs = 60 then
+                return "1 minute"
+            end if
+            return string(secs / 60) + " minutes"
+        end if
+        if secs = 1 then
+            return "1 second"
+        end if
+        return string(secs) + " seconds"
+    end function
+
     ' The requests still waiting, for one workspace or ("") all.
     function pending(app, ws_id)
         out = []
@@ -1320,6 +1335,17 @@ library studio_assistant
         finished = []
         streamed = false
         for each r in s.requests
+            ' THE HOST'S OWN TIME LIMIT (the guide's PRN-23): one run of an
+            ' agent with a loop of its own takes as many steps as it likes,
+            ' so Studio bounds it by the clock, stopping it as Stop does.
+            lim = default(r["limit"], 0)
+            if lim > 0 and not default(r["stopped"], false) then
+                if monotonic() - default(r["began"], monotonic()) >= lim then
+                    st = process.stop(r.handle, { force_after: 1 })
+                    r["stopped"] = true
+                    r["limited"] = true
+                end if
+            end if
             c = process.read(r.handle)
             r.out = r.out + c.stdout
             r.err = r.err + c.stderr
@@ -1356,7 +1382,33 @@ library studio_assistant
             app = cv.app
             conv = cv.conv
             if default(r["stopped"], false) then
-                conv = studio_assistant._append(conv, { role: "stopped", text: "stopped", request: r.id, cwd: r.cwd })
+                sm = { role: "stopped", text: "stopped", request: r.id, cwd: r.cwd }
+                if default(r["limited"], false) then
+                    ' What happened to the work in flight: the steps it took,
+                    ' those still running marked interrupted, and what it had
+                    ' said so far.
+                    steps = []
+                    if contains(studio_assistant.cli_backends(), default(r["kind"], "")) then
+                        for each st in studio_assistant._steps_list(r)
+                            if starts_with(default(st["status"], ""), "running") then
+                                st.status = "interrupted"
+                            end if
+                            steps = append(steps, st)
+                        end for
+                    end if
+                    sm["limited"] = true
+                    sm["limit"] = r.limit
+                    sm["steps"] = steps
+                    said = []
+                    for each e in default(r["log"], [])
+                        if e.k = "text" then
+                            said = append(said, trim(e.t))
+                        end if
+                    end for
+                    sm["said"] = join(said, "\n\n")
+                    sm["backend"] = default(r["kind"], "")
+                end if
+                conv = studio_assistant._append(conv, sm)
                 if contains(studio_assistant.cli_backends(), default(r["kind"], "")) then
                     cli = studio_assistant.session_of(conv, r.kind)
                     if r.fresh and not r.init then
@@ -1542,7 +1594,18 @@ library studio_assistant
                 out = append(out, "**Studio** -- no reply: " + m.text)
             end if
             if m.role = "stopped" then
-                out = append(out, "*stopped -- no reply*")
+                if default(m["limited"], false) then
+                    out = append(out, "**Studio** -- stopped at this workspace's time limit for a run (" + studio_assistant._mins(m.limit) + "). Files it changed before then are not undone; Assistant > Time Limit for a Run… sets the limit.")
+                    if count(default(m["steps"], [])) > 0 then
+                        out = append(out, studio_assistant._steps_md(m.steps))
+                    end if
+                    if default(m["said"], "") != "" then
+                        out = append(out, "*what it had said so far:*")
+                        out = append(out, studio_assistant.line_links(m.said, here))
+                    end if
+                else
+                    out = append(out, "*stopped -- no reply*")
+                end if
             end if
         end for
         for each r in waiting

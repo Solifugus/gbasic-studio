@@ -19,7 +19,7 @@
   File: ["Open File…",unknown,"New File","New Folder","Open Data File…",unknown,"Rename Selected","Delete Selected",unknown,"Add .gstudio.json to Folder",unknown,"Reload Changed Files","Close Tab",unknown,"Export as Markdown","Export as Measured Program"]
   Search: ["Find…","Replace…","Find in Files…",unknown,"Find Next","Find Previous",unknown,"Clear Marks"]
   Run: ["Run Section","Run Section and Go to the Next","Run All",unknown,"Stop","Force Stop",unknown,"Live","Restart Session"]
-  Assistant: ["Open Assistant","Close Assistant Tab",unknown,"Answer with an API Provider","Answer with Claude Code","Answer with Codex",unknown,"Attach Active File","Attach This Section's Result","Attach File…",unknown,"Clear Attachments"]
+  Assistant: ["Open Assistant","Close Assistant Tab",unknown,"Answer with an API Provider","Answer with Claude Code","Answer with Codex",unknown,"Attach Active File","Attach This Section's Result","Attach File…",unknown,"Clear Attachments",unknown,"Show What Was Sent…","Time Limit for a Run…"]
   Workflow: ["New Workflow…","Show Workflow","Close Workflow Tab"]
   Lesson: ["Check Lesson","Export Student Edition"]
   Settings: ["Follow the desktop","Dark",unknown,"Bigger editor text","Smaller editor text","Reset editor text size",unknown,"Bigger window text","Smaller window text","Reset window text size",unknown,"Show invisible characters","Show results under sections","Show documentation comments as prose",unknown,"Let AI Sessions Connect","Let AI Change the Workspace","Connected AI Sessions…",unknown,"Default Project Folder…","Reopen last session on start"]

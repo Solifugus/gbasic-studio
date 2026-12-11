@@ -3019,6 +3019,73 @@ function qt_wf_next(win)
     return "  next: " + ui.read(win, "wf_next_head", "text") + " | " + ui.read(win, "wf_next", "text") + " [Continue " + ui.read(win, "wf_continue", "emphasis") + ", Approve " + ui.read(win, "wf_approve", "emphasis") + "]"
 end function
 
+' SHOW WHAT WAS SENT…: this workspace's messages in a picker, the chosen
+' one's facts and its text exactly as sent (`studio_ui.sent_view`).
+function on_qt_show_sent()
+    rows = studio_ui.sent_list(G.app)
+    if count(rows) = 0 then
+        G.last_action = "no-sent"
+        G.last_detail = ""
+        return qt_redraw()
+    end if
+    G.sent_rows = rows
+    if G.sentwin != nothing then
+        if ui.is_open(G.sentwin) then
+            z = ui.close(G.sentwin)
+        end if
+    end if
+    w = studio_shell_qt.sent_window()
+    w = qt_on(w, "sent_pick", "changed", on_qt_sent_pick)
+    w = qt_on(w, "sent_close", "pressed", on_qt_sent_close)
+    G.sentwin = w
+    z = ui.open(G.sentwin)
+    labels = []
+    for each r in rows
+        labels = append(labels, r.label)
+    end for
+    G.redrawing = true
+    z = ui.options(G.sentwin, "sent_pick", labels)
+    z = ui.write(G.sentwin, "sent_pick", labels[0])
+    G.redrawing = false
+    return qt_sent_fill(0)
+end function
+
+function qt_sent_fill(k)
+    if k < 0 or k >= count(G.sent_rows) then
+        return nothing
+    end if
+    v = studio_ui.sent_view(G.app, G.sent_rows[k].index)
+    z = ui.set(G.sentwin, "sent_head", "text", join(v.head, chr(10)))
+    z = ui.write(G.sentwin, "sent_text", v.text)
+    return nothing
+end function
+
+function on_qt_sent_pick()
+    if G.redrawing or G.sentwin = nothing then
+        return nothing
+    end if
+    return qt_sent_fill(ui.read(G.sentwin, "sent_pick", "index"))
+end function
+
+function on_qt_sent_close()
+    if G.sentwin != nothing then
+        if ui.is_open(G.sentwin) then
+            z = ui.close(G.sentwin)
+        end if
+    end if
+    return nothing
+end function
+
+' TIME LIMIT FOR A RUN…: minutes, asked; this workspace's.
+function on_qt_run_limit()
+    now_s = studio_ui.run_limit_s(G.app)
+    text = ui.ask(G.win, "How many minutes may one Assistant request in this workspace run before Studio stops it?", string(floor(now_s / 60)))
+    if is_unknown(text) then
+        return nothing
+    end if
+    return qt_took(studio_ui.set_run_limit(G.app, text))
+end function
+
 ' SIGN IN…: a terminal running the CLI's own sign-in (`studio_ui.
 ' assistant_signin`); the status line says what to do there.
 function on_qt_asst_signin()
@@ -4857,6 +4924,7 @@ function on_qt_closed()
     ' About, likewise: left open it would keep the loop alive.
     z = on_qt_about_close()
     z = on_qt_ais_close()
+    z = on_qt_sent_close()
     w = ui.read(G.win, studio_shell_qt.window_name(), "width")
     h = ui.read(G.win, studio_shell_qt.window_name(), "height")
     session = G.app.model.session
@@ -4992,6 +5060,8 @@ function qt_wire(win)
     win = qt_on(win, qt_item("ai-connect"), "pressed", on_qt_ai_connect)
     win = qt_on(win, qt_item("ai-change"), "pressed", on_qt_ai_change)
     win = qt_on(win, qt_item("ai-sessions"), "pressed", on_qt_ai_sessions)
+    win = qt_on(win, qt_item("show-sent"), "pressed", on_qt_show_sent)
+    win = qt_on(win, qt_item("run-limit"), "pressed", on_qt_run_limit)
     win = qt_on(win, qt_item("projects-dir"), "pressed", on_qt_projects_dir)
     win = qt_on(win, qt_item("show-inline"), "pressed", on_qt_inline)
     win = qt_on(win, qt_item("show-prose"), "pressed", on_qt_prose)
@@ -5149,6 +5219,8 @@ program main(args)
           ' Help > About's window, while it is open.
           aboutwin: nothing,
           aisesswin: nothing,
+          sentwin: nothing,
+          sent_rows: [],
           ' Cells a fetched table under its section was asked for.
           block_asks: 0,
           ' AI sessions through `./studio bridge`: the listener, and each
@@ -5688,13 +5760,40 @@ program main(args)
         took = ui.key(win, "asst_input", "Shift+Return")
         z = ui.key(win, "asst_input", "x")
         print "  took=" + string(took) + ", the composer [" + replace(ui.read(win, "asst_input", "text"), chr(10), "\\n") + "], nothing run: " + G.last_action
+        print "-- Assistant > Time Limit for a Run…, the box answered --"
+        answering = timer.every(0.05)
+        watch(timer.ticks)
+            while count(timer.ticks) > 0
+                ev = take_first(timer.ticks)
+                z = qt_answer_dialog()
+            end while
+        end watch
+        G.answer = "20"
+        z = ui.invoke(win, qt_item("run-limit"), "press")
+        x = timer.stop(answering)
+        print "  " + G.last_action + " -- " + studio_ui.action_notice(G.last_action, G.last_detail)
         print "-- a message from the composer, its reply held --"
         z = ui.write(win, "asst_input", "hello from the window")
         z = ui.invoke(win, "asst_send", "press")
         sent = G.last_detail
         print "  " + G.last_action + ", the composer is now [" + ui.read(win, "asst_input", "text") + "]"
         print "  " + ui.read(win, "asst_state", "text")
-        print "  working: the busy bar shown " + string(ui.read(win, "asst_busy", "visible")) + ", the clock [" + replace(replace(ui.read(win, "asst_clock", "text"), "0:00", "m:ss"), "0:01", "m:ss") + "]"
+        print "  working: the busy bar shown " + string(ui.read(win, "asst_busy", "visible")) + ", the clock [" + replace(replace(ui.read(win, "asst_clock", "text"), "0:00 of", "m:ss of"), "0:01 of", "m:ss of") + "]"
+        print "-- Assistant > Show What Was Sent… --"
+        z = ui.invoke(win, qt_item("show-sent"), "press")
+        print "  open: " + string(ui.is_open(G.sentwin)) + ", message: " + ui.read(G.sentwin, "sent_pick")
+        hl = split(ui.read(G.sentwin, "sent_head", "text"), chr(10))
+        ' The size counts the project's path, which is the machine's.
+        szl = hl[1]
+        sz = match(szl, "^Size: [0-9]+ bytes")
+        if not is_unknown(sz) then
+            szl = replace(szl, sz.text, "Size: N bytes")
+        end if
+        print "  " + replace(hl[0], args[2], "<proj>") + " | " + szl + " | " + hl[2]
+        tl = split(trim(ui.read(G.sentwin, "sent_text", "text")), chr(10))
+        print "  the text sent, its last line: " + tl[count(tl) - 1]
+        z = ui.invoke(G.sentwin, "sent_close", "press")
+        print "  closed: " + string(not ui.is_open(G.sentwin))
         print "-- New Workspace while it waits; its own composer --"
         answering = timer.every(0.05)
         watch(timer.ticks)

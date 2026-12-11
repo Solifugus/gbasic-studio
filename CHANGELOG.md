@@ -59,6 +59,14 @@ The release is cut when that gBASIC is published.
   that workspace's conversation. Signed out of Claude Code or Codex, the
   Assistant says how to sign in again, and a Sign In… button opens a
   terminal running that program's sign-in.
+- A time limit for each Assistant request (Assistant > Time Limit for a
+  Run…, 30 minutes unless you change it, per workspace): a request still
+  running at the limit is stopped, and the conversation shows the steps it
+  took, which were interrupted, and what it had said. The clock shows the
+  limit beside the time worked.
+- Assistant > Show What Was Sent… shows exactly what Studio sent with each
+  message: to which program, how large, what was cut to fit, Studio's own
+  instructions that went with it, and what Studio cannot see.
 - Claude Code and Codex may change files in every folder of their
   workspace, and nowhere else: Codex runs in its workspace-write sandbox
   with those folders writable, and Claude Code is given them, its own

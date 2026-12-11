@@ -72,6 +72,29 @@ turn 3 in alpha; Studio workspace none; earlier: which model now?; you said: and
    Claude Code was started with --add-dir for the workspace's folder: true
    what each CLI may change: ["-c","sandbox_mode=\"workspace-write\"","-c","sandbox_workspace_write.writable_roots=[\"/p/one\",\"/p/two \\\"q\\\"\"]"] ["--add-dir","/p/one","--add-dir","/p/two"] ["-c","sandbox_mode=\"workspace-write\""]
    refused in the last reply: ["Write","Bash"], none: []
+== a time limit for a run: the host's own bound ==
+   "0": run-limit-bad -- a time limit is a whole number of minutes from 1 to 1440, not "0"
+   "abc": run-limit-bad -- a time limit is a whole number of minutes from 1 to 1440, not "abc"
+   "2000": run-limit-bad -- a time limit is a whole number of minutes from 1 to 1440, not "2000"
+   " 45 ": run-limit-set -- a request in this workspace may now run for 45 minutes before Studio stops it
+   now: 2700 s; the clock: working for 1:23 of 45:00 -- nothing new for 1:23
+-> Send, with a 1-second limit: assistant-sent ws-1-m-27
+please run a shell command and wait
+**Studio** -- stopped at this workspace's time limit for a run (1 second). Files it changed before then are not undone; Assistant > Time Limit for a Run… sets the limit.
+- `Bash` `ls -la src` -- interrupted
+*what it had said so far:*
+thinking about: please run a shell command and wait
+== what was sent ==
+-> Send with an attachment: assistant-sent ws-1-m-29
+   messages listed: 15, newest: m-29  what is in big.txt?
+   | Sent to Claude Code, session <id>, working in <proj>
+   | Size: N bytes, 16 lines, 1 attachment(s).
+   | Cut to fit: <proj>/big.txt (cut at 65536 of 70000 bytes).
+   | Studio's own instructions went with it, as Claude Code's appended system prompt: You are the Assistant inside gBASIC Studio, an IDE for the gBASIC language, wor
+   | Not visible to Studio: Claude Code's own system prompt, its tool definitions, and the earlier conversation it keeps for this session.
+   | Before it, Claude Code compacted its conversation: Compacted: 22818 tokens of conversation summarised to 6611.
+   the text sent starts: "[Studio context]\nWorkspace: ws\nFolders:\n  Alpha -- <proj>\n  ", ends: " <proj>/big.txt ---\n\nwhat is in big.txt?"
+   a command: A command, sent exactly as typed: no context and no attachments went with it.
    how each terminal is told: ["-e","claude"] ["--","codex","login"] ["-x","claude"] ["claude"]
 -> Send /compact to Codex: assistant-codex-command compact
    Codex takes slash commands only in its own terminal, so /compact was not sent (Claude Code takes them here)

@@ -928,6 +928,38 @@ highlight a line or section of code for me to see?" Two ways now:
 - `ui_showcode` decides it headlessly; `qtview_bridge` shows into a
   workspace behind and one in front.
 
+### A time limit for a run, and what was sent (2026-12-11)
+
+From the Collaborative AI Integration Guide v0.4 (Matthew's,
+`~/development/Collaborative-AI-Integration-Guide-v0.4.md`), PRN-23 and
+PAT-25, built the same day.
+
+- **Studio bounds each request by the clock.** It never retried or
+  continued by itself, but one Claude Code or Codex run took as many
+  internal steps, for as long, as it liked until Stop. Each request now
+  carries the workspace's limit (`ws.run_limit_s`, default 30 minutes,
+  `studio_ui.run_limit_s`, guarded; Assistant > Time Limit for a Run…
+  asks minutes, 1-1440, `set_run_limit`), and `studio_assistant.tick`
+  stops one past it exactly as Stop does. It is filed as `stopped` with
+  `limited`: the steps it took (those still running marked
+  `interrupted`), what it had said so far, and that files it changed are
+  not undone. The clock reads "working for 1:23 of 30:00". No
+  executor-native limit is set: neither CLI has a turn limit; Claude
+  Code's `--max-budget-usd` bounds API spending only and is not used.
+- **Assistant > Show What Was Sent…** (`studio_ui.sent_list` /
+  `sent_view`, `studio_shell_qt.sent_window`): this workspace's messages,
+  newest first; for the one chosen, the program it went to, the session
+  and folder, its size, what was cut to fit (an attachment's own "cut at
+  N bytes of M" note), Studio's own instructions that went with it, any
+  compaction the CLI reported before it, a command sent exactly as typed
+  -- and what Studio cannot see (the CLI's own prompt, tools and kept
+  conversation). The text is each message's `sent`, which was always
+  stored. Codex's first-message instructions are shown from
+  `claude_system`, as they are prepended at send.
+- `ui_astcli` stops a stand-in run at a 1-second limit while its Bash
+  step runs, and reads a sent view with a capped attachment;
+  `qtview_assistant` answers the limit's box and opens the window.
+
 ### Is it still working? (2026-12-08)
 
 Matthew: "It's hard to know ... if the assistant is still working except

@@ -1541,7 +1541,8 @@ library studio_ui
             roots = append(roots, pr.path)
         end for
         o = { backend: studio_ui.assistant_backend(app), provider: "", ws_name: ws.name,
-              tools_ok: studio_ui.assistant_tools(app), roots: roots }
+              tools_ok: studio_ui.assistant_tools(app), roots: roots,
+              limit_s: studio_ui.run_limit_s(app) }
         ' Claude Code keeps its conversation in the directory it started in.
         c = studio_assistant.conversation(app, ws.id)
         app = c.app
@@ -1658,6 +1659,153 @@ library studio_ui
         return { app: app, action: "signin-opened", detail: r.detail }
     end function
 
+    ' THE TIME LIMIT FOR A RUN (the guide's PRN-23), per workspace, in
+    ' seconds: how long one request may run before Studio stops it. 30
+    ' minutes unless the workspace says otherwise; guarded, being a file a
+    ' person can edit. Never unlimited.
+    function run_limit_default()
+        return 1800
+    end function
+
+    function run_limit_s(app)
+        ws = app.model.workspace
+        if ws = nothing then
+            return studio_ui.run_limit_default()
+        end if
+        v = ws["run_limit_s"]
+        if is_number(v) then
+            if v >= 1 and v <= 86400 then
+                return floor(v)
+            end if
+        end if
+        return studio_ui.run_limit_default()
+    end function
+
+    ' Set from the menu's box: a whole number of minutes, 1 to 1440.
+    function set_run_limit(app, text)
+        ws = app.model.workspace
+        if ws = nothing then
+            return { app: app, action: "no-workspace", detail: "" }
+        end if
+        t = trim(default(text, ""))
+        if is_unknown(match(t, "^[0-9]+$")) then
+            return { app: app, action: "run-limit-bad", detail: t }
+        end if
+        m = number(t)
+        if m < 1 or m > 1440 then
+            return { app: app, action: "run-limit-bad", detail: t }
+        end if
+        return studio_ui.set_run_limit_s(app, m * 60)
+    end function
+
+    function set_run_limit_s(app, secs)
+        ws = app.model.workspace
+        ws["run_limit_s"] = secs
+        app = studio.set_workspace(app, ws)
+        return { app: app, action: "run-limit-set", detail: studio_assistant._mins(secs) }
+    end function
+
+    ' ---- what was sent (the guide's PAT-25) ----------------------------------
+    '
+    ' This workspace's messages, newest first, as the window lists them:
+    ' { index (in the conversation), label }.
+    function sent_list(app)
+        ws = app.model.workspace
+        if ws = nothing then
+            return []
+        end if
+        c = studio_assistant.conversation(app, ws.id)
+        out = []
+        i = count(c.conv.messages) - 1
+        while i >= 0
+            m = c.conv.messages[i]
+            if m.role = "user" then
+                first = trim(split(default(m["text"], ""), "\n")[0])
+                if len(first) > 60 then
+                    first = left(first, 57) + "..."
+                end if
+                if first = "" then
+                    first = "(attachments only)"
+                end if
+                out = append(out, { index: i, label: m.id + "  " + first })
+            end if
+            i = i - 1
+        end while
+        return out
+    end function
+
+    ' One message as it was sent: { head (lines), text }. What Studio knows:
+    ' the program it went to, the folder, the size, what was cut to fit,
+    ' Studio's own instructions with it, compactions before it -- and what
+    ' it cannot see.
+    function sent_view(app, index)
+        ws = app.model.workspace
+        if ws = nothing then
+            return { head: [], text: "" }
+        end if
+        c = studio_assistant.conversation(app, ws.id)
+        ms = c.conv.messages
+        if index < 0 or index >= count(ms) then
+            return { head: ["(no such message)"], text: "" }
+        end if
+        m = ms[index]
+        b = default(m["backend"], "provider")
+        sent = default(m["sent"], default(m["text"], ""))
+        head = []
+        whom = "Sent to " + studio_assistant.backend_label(b)
+        sess = ""
+        j = index + 1
+        while j < count(ms) and sess = ""
+            if ms[j].role = "user" then
+                break
+            end if
+            sess = default(ms[j]["session"], "")
+            j = j + 1
+        end while
+        if sess != "" then
+            whom = whom + ", session " + left(sess, 8)
+        end if
+        if default(m["cwd"], "") != "" then
+            whom = whom + ", working in " + m.cwd
+        end if
+        head = append(head, whom)
+        nl = count(split(sent, "\n"))
+        head = append(head, "Size: " + string(byte_count(sent)) + " bytes, " + string(nl) + " lines, " + string(count(default(m["attachments"], []))) + " attachment(s).")
+        cut = []
+        for each a in default(m["attachments"], [])
+            mm = match(default(a["text"], ""), "\\(attachment cut at ([0-9]+) bytes of ([0-9]+)\\)$")
+            if not is_unknown(mm) then
+                cut = append(cut, a.label + " (cut at " + mm.groups[0] + " of " + mm.groups[1] + " bytes)")
+            end if
+        end for
+        if count(cut) > 0 then
+            head = append(head, "Cut to fit: " + join(cut, "; ") + ".")
+        else
+            head = append(head, "Cut to fit: nothing.")
+        end if
+        if studio_assistant.slash_command(default(m["text"], "")) != "" then
+            head = append(head, "A command, sent exactly as typed: no context and no attachments went with it.")
+        end if
+        if b = "claude-code" then
+            head = append(head, "Studio's own instructions went with it, as Claude Code's appended system prompt: " + studio_assistant.claude_system(ws.name))
+            head = append(head, "Not visible to Studio: Claude Code's own system prompt, its tool definitions, and the earlier conversation it keeps for this session.")
+        else if b = "codex" then
+            head = append(head, "Studio's own instructions went with the session's first message: " + studio_assistant.claude_system(ws.name))
+            head = append(head, "Not visible to Studio: Codex's own instructions, its tool definitions, and the earlier conversation it keeps for this thread.")
+        else
+            head = append(head, "Sent with the conversation before it, and Studio's system prompt: " + studio_assistant.system_prompt())
+        end if
+        k = 0
+        while k < index
+            t = default(ms[k]["text"], "")
+            if starts_with(t, "*Compacted: ") then
+                head = append(head, "Before it, " + studio_assistant.backend_label(b) + " compacted its conversation: " + replace(t, "*", ""))
+            end if
+            k = k + 1
+        end while
+        return { head: head, text: sent }
+    end function
+
     ' The button's words for a CLI.
     function signin_label(kind)
         return "Sign In to " + studio_assistant.backend_label(kind) + "…"
@@ -1676,6 +1824,9 @@ library studio_ui
         began = default(r["began"], t)
         heard = default(r["heard"], began)
         line = "working for " + studio_ui.clock_text(t - began)
+        if default(r["limit"], 0) > 0 then
+            line = line + " of " + studio_ui.clock_text(r.limit)
+        end if
         quiet = floor(t - heard)
         if quiet >= 5 then
             line = line + " -- nothing new for " + studio_ui.clock_text(quiet)
@@ -4533,7 +4684,8 @@ library studio_ui
                             items: ["open-assistant", "close-assistant", "-",
                                     "backend-provider", "backend-claude", "backend-codex", "-",
                                     "attach-active", "attach-result", "attach-pick", "-",
-                                    "clear-attachments"] })
+                                    "clear-attachments", "-",
+                                    "show-sent", "run-limit"] })
         ' WORKFLOWS (docs/workflow_engine.md): longer work in phases, with
         ' records and gates you decide, carried on by the Assistant.
         out = append(out, { id: "workflow", label: "Workflow",
@@ -4649,6 +4801,12 @@ library studio_ui
         end if
         if action = "clear-attachments" then
             return "Clear Attachments"
+        end if
+        if action = "show-sent" then
+            return "Show What Was Sent…"
+        end if
+        if action = "run-limit" then
+            return "Time Limit for a Run…"
         end if
         if action = "rename-workspace" then
             return "Rename Workspace…"
@@ -4967,6 +5125,12 @@ library studio_ui
         end if
         if action = "clear-attachments" then
             return "Take every attachment off the next message."
+        end if
+        if action = "show-sent" then
+            return "See exactly what Studio sent with each of this workspace's messages -- to which program, how large, what was cut to fit, and what Studio cannot see."
+        end if
+        if action = "run-limit" then
+            return "How long one Assistant request in this workspace may run before Studio stops it. An agent like Claude Code or Codex takes as many steps as it likes within one request; this is the bound."
         end if
         if action = "new-workspace" then
             return "Start an empty workspace -- you are asked for its name -- and switch to it. The one you leave keeps its folders, its tabs and your place in each file. The + beside the workspace list does the same."
@@ -5727,6 +5891,15 @@ library studio_ui
         end if
         if action = "signin-none" then
             return "nothing here needs signing in"
+        end if
+        if action = "run-limit-set" then
+            return "a request in this workspace may now run for " + detail + " before Studio stops it"
+        end if
+        if action = "run-limit-bad" then
+            return "a time limit is a whole number of minutes from 1 to 1440, not \"" + detail + "\""
+        end if
+        if action = "no-sent" then
+            return "nothing has been sent from this workspace yet"
         end if
         if action = "ai-dropped" then
             return "disconnected the AI session working in " + detail

@@ -801,6 +801,28 @@ function ai_ask_window(text)
                      part("button", "ask_once", { label: "Allow" }) ]) ]) ] }
 end function
 
+' WHAT WAS SENT (the guide's PAT-25): a message of this workspace chosen,
+' what Studio knows about how it was sent, and the text exactly as sent.
+function sent_window_name()
+    return "sentwin"
+end function
+
+function sent_window()
+    u = studio_style.unit()
+    return { kind: "window", name: studio_shell_qt.sent_window_name(),
+             options: { title: "gBASIC Studio — what was sent", width: 760, height: 560 },
+             items: [ box("column", { margin: u * 2, spacing: u }, [
+                 box("row", { margin: 0, spacing: u }, [
+                     part("text", "sent_label", { label: "Message", wrap: false }),
+                     part("choice", "sent_pick", { tip: "This workspace's messages, newest first" }),
+                     bare("stretch") ]),
+                 part("text", "sent_head", { label: "", wrap: true }),
+                 part("source", "sent_text", { read_only: true, grow: 1 }),
+                 box("row", { margin: 0, spacing: u }, [
+                     bare("stretch"),
+                     part("button", "sent_close", { label: "Close" }) ]) ]) ] }
+end function
+
 ' CONNECTED AI SESSIONS: one row a session, and Disconnect for the one
 ' chosen. An ordinary window, like the asking one.
 function ai_sessions_window_name()

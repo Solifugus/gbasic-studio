@@ -3974,6 +3974,59 @@ program main(args)
     print "   Claude Code was started with --add-dir for the workspace's folder: " + string(contains(read(la), "--add-dir\n" + projdir))
     print "   what each CLI may change: " + json_encode(studio_assistant.access_args("codex", ["/p/one", "/p/two \"q\""])) + " " + json_encode(studio_assistant.access_args("claude-code", ["/p/one", "/p/two"])) + " " + json_encode(studio_assistant.access_args("codex", []))
     print "   refused in the last reply: " + json_encode(studio_assistant.last_refusals({ messages: [{ role: "assistant", denied: ["Write"], steps: [{ tool: "Bash", status: "REFUSED by Claude Code's permissions" }, { tool: "Read", status: "ran" }, { tool: "Write", status: "REFUSED by Claude Code's permissions" }] }] })) + ", none: " + json_encode(studio_assistant.last_refusals({ messages: [{ role: "assistant", steps: [] }] }))
+    banner("a time limit for a run: the host's own bound")
+    for each v in ["0", "abc", "2000", " 45 "]
+      r = studio_ui.set_run_limit(app, v)
+      app = r.app
+      print "   " + json_encode(v) + ": " + r.action + " -- " + studio_ui.action_notice(r.action, r.detail)
+    end for
+    print "   now: " + string(studio_ui.run_limit_s(app)) + " s; the clock: " + studio_ui.assistant_clock([{ began: 100, heard: 100, limit: 2700 }], 183)
+    r = studio_ui.set_run_limit_s(app, 1)
+    app = r.app
+    r = studio_ui.assistant_send(app, "please run a shell command and wait")
+    app = act("Send, with a 1-second limit", r)
+    deadline = monotonic() + 30
+    while count(studio_assistant.pending(app, "ws-1")) > 0 and monotonic() < deadline
+      t = studio_ui.assistant_tick(app)
+      app = t.app
+      sleep(0.05)
+    end while
+    print replace(qt_tail_lines(studio_ui.assistant_view(app).transcript, 5), projdir, "<proj>")
+    r = studio_ui.set_run_limit_s(app, 1800)
+    app = r.app
+
+    banner("what was sent")
+    bigf{file} = projdir + "/big.txt"
+    write(bigf, repeat("0123456789", 7000))
+    r = studio_ui.attach_file(app, projdir + "/big.txt")
+    app = r.app
+    r = studio_ui.assistant_send(app, "what is in big.txt?")
+    app = act("Send with an attachment", r)
+    app = release_cli(app, gate, "ws-1")
+    rows = studio_ui.sent_list(app)
+    print "   messages listed: " + string(count(rows)) + ", newest: " + rows[0].label
+    v = studio_ui.sent_view(app, rows[0].index)
+    for each l in v.head
+      l = replace(l, projdir, "<proj>")
+      ' The size counts the project's path, which is the machine's.
+      sz = match(l, "^Size: [0-9]+ bytes")
+      if not is_unknown(sz) then
+        l = replace(l, sz.text, "Size: N bytes")
+      end if
+      m = match(l, "session [0-9a-f-]{8}")
+      if not is_unknown(m) then
+        l = replace(l, m.text, "session <id>")
+      end if
+      print "   | " + left(l, 160)
+    end for
+    print "   the text sent starts: " + json_encode(left(replace(v.text, projdir, "<proj>"), 60)) + ", ends: " + json_encode(right(replace(v.text, projdir, "<proj>"), 40))
+    for each rw in rows
+      if find(rw.label, "/model") != nothing then
+        print "   a command: " + studio_ui.sent_view(app, rw.index).head[3]
+        break
+      end if
+    end for
+
     print "   how each terminal is told: " + json_encode(studio_assistant.terminal_args("konsole", ["claude"])) + " " + json_encode(studio_assistant.terminal_args("gnome-terminal", ["codex", "login"])) + " " + json_encode(studio_assistant.terminal_args("xfce4-terminal", ["claude"])) + " " + json_encode(studio_assistant.terminal_args("kitty", ["claude"]))
 
     r = studio_ui.set_assistant_backend(app, "codex")
