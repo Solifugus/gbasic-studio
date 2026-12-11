@@ -2,6 +2,7 @@
 appdev: true, Application Development 0.1.0: Discovery, Scarecrow, Evaluation
 no such pack: no pack nope (missing)
 a gate naming an undeclared kind: phase p's gate names an undeclared kind: nope
+an access that is not a level: phase p's access is not read, edit, run or network
 == New Workflow ==
 -> Show Workflow, none yet: no-workflow
 -> New Workflow with no name: workflow-refused a workflow needs a name
@@ -49,7 +50,14 @@ the gate asked with the Assistant in front: assistant, then workflow
 -> Send Back: workflow-sent-back Guess the Animal
 next: Step 1 of 3 -- Discovery: sent back | Press Continue with the Assistant so it takes up your reason. [continue]
 the next message carries the reason: true
+Discovery holds the AI to: read (this workspace allows run)
 -> Approve: workflow-approved Guess the Animal -- now Scarecrow
+next: Step 2 of 3 -- Scarecrow | Build a rough working prototype, end to end, that makes the idea concrete and exposes false assumptions -- not production quality. Press Continue with the Assistant to start this phase. [continue]
+== AI access: Scarecrow needs Edit and run ==
+-> AI Access: Read Only: access-set Read only
+next: Step 2 of 3 -- Scarecrow: needs more AI access | This phase needs Edit and run -- it may change files in the workspace's folders and run programs and commands there; its web tools are off, but Studio cannot keep a command itself off the network. This workspace allows Read only, so the Assistant could not do the phase's work. Raise it in Assistant > AI Access, or do that part yourself and tell the Assistant in its tab. []
+-> AI Access: Also the Network: access-set Also the network
+AI access: Edit and run (the Scarecrow phase of Guess the Animal; this workspace allows Also the network) -- it may change files in the workspace's folders and run programs and commands there; its web tools are off, but Studio cannot keep a command itself off the network
 next: Step 2 of 3 -- Scarecrow | Build a rough working prototype, end to end, that makes the idea concrete and exposes false assumptions -- not production quality. Press Continue with the Assistant to start this phase. [continue]
 == Scarecrow, then Evaluation ==
 gate with only a failing check: the gate is not met yet; still missing: at least one passing smoke check

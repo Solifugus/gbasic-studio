@@ -866,9 +866,11 @@ stream-json --verbose --permission-prompts none` with the message on stdin
   refused by name. `ui_astcli` and `qtview_assistant` press it against
   `tests/drivers/stub_terminal`, which records what it was asked to run.
   NOT YET TRIED with a real terminal on a desktop.
-- **The CLI's own permissions are left alone**: no `--permission-mode`; with
-  nobody at a prompt, `--permission-prompts none` denies what would have
-  asked, and `permission_denials` is shown under the reply.
+- **(History) The CLI's own permissions were left alone** until AI access
+  (2026-12-11, below): now `--permission-mode acceptEdits` and the tools
+  by level. With nobody at a prompt, `--permission-prompts none` still
+  denies what would have asked, and `permission_denials` is shown under
+  the reply.
 - **But the workspace's folders are given (2026-12-10)**, every one, by
   `studio_assistant.access_args`: Claude Code an `--add-dir` each (what it
   may do there is still its permission mode's), Codex its
@@ -959,6 +961,55 @@ PAT-25, built the same day.
 - `ui_astcli` stops a stand-in run at a 1-second limit while its Bash
   step runs, and reads a sent view with a capped attachment;
   `qtview_assistant` answers the limit's box and opens the window.
+
+### AI access: what a CLI run may do (2026-12-11)
+
+Matthew chose candidate 2 of the guide's next items (PRN-15, PRN-21,
+PAT-22): four levels and Studio SETTING each CLI's permissions from them,
+overriding his own `~/.claude/settings.json` mode for runs Studio starts.
+
+- **The levels** (`studio_assistant.access_levels`): read, edit (files
+  in the workspace's folders), run (programs and commands there; the
+  default, which is what both CLIs had before), network. Per workspace,
+  `ws.ai_access`, guarded by `studio_ui.ai_access`; Assistant > AI
+  Access: … (four checkable items, `set_ai_access`). No tool of the
+  agent's changes it.
+- **Measured before building** (Claude Code 2.1.307, Codex 0.172.0, in a
+  scratch folder): Claude Code under `acceptEdits` with a tool in
+  `--disallowedTools` has no such tool and says so; `--allowedTools Bash`
+  runs a command with nobody asked; `plan` mode was tried for read and
+  REJECTED -- it wrote a plan file into `~/.claude/plans`;
+  `--strict-mcp-config` keeps every MCP server but Studio's away,
+  claude.ai connectors included. Codex `read-only` refuses writes;
+  `workspace-write` keeps a command off the network (DNS fails) until
+  `sandbox_workspace_write.network_access=true`; with its shell off
+  (`features.shell_tool`/`unified_exec`) it cannot READ a file, so its
+  patches failed -- its edit level keeps the shell, in the sandbox.
+- **What is not enforced is SAID** (`access_says`, in the agent line, the
+  message's context and the menu's hints): Claude Code's own commands can
+  reach the network below "network" (curl fetched a page; its sandbox
+  would hold it and failed to start in the session's environment);
+  Codex's edit level runs commands. Below network both lose web tools
+  (Codex `web_search="disabled"`).
+- **A workflow phase holds it lower**: `access` in a pack's phase
+  (`check_pack` refuses anything but the four); appdev's Discovery and
+  Evaluation are `read`, Scarecrow `run`. `studio_ui.ai_access_now` is
+  the workspace's level held to the phase of the workflow the Workflow tab
+  shows, unless it is finished. When the phase needs MORE than the
+  workspace allows (`short`), the tab's next step says so instead of
+  offering Continue (PRN-15: E-09's read-only Codex, in advance).
+- **Each request records its level** (`msg.access`, the request's
+  `access`): Show What Was Sent… says it. **Lowering** the level stops
+  this workspace's run that was given more (`studio_assistant.
+  stop_above`, PRN-21: a CLI run cannot be narrowed once started); it is
+  filed like the time limit's stop -- steps, interrupted ones marked,
+  what it had said -- with its own words.
+- The agent line no longer shows the CLI's own permission mode: Studio
+  sets it now (`acceptEdits`, the tools by level).
+- `ui_astcli` (every level's arguments for both CLIs, the menu marks, a
+  network run stopped by lowering to read, a read-only send's arguments
+  and context), `ui_workflow` (a bad `access`, Discovery held to read,
+  Scarecrow's shortfall at Read only, the cap under Also the network).
 
 ### Is it still working? (2026-12-08)
 

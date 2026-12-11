@@ -2992,6 +2992,24 @@ function on_qt_backend_codex()
     return qt_took(studio_ui.set_assistant_backend(G.app, "codex"))
 end function
 
+' AI ACCESS: the workspace's level (`studio_ui.set_ai_access`); a lower one
+' stops a run that was given more.
+function on_qt_access_read()
+    return qt_took(studio_ui.set_ai_access(G.app, "read"))
+end function
+
+function on_qt_access_edit()
+    return qt_took(studio_ui.set_ai_access(G.app, "edit"))
+end function
+
+function on_qt_access_run()
+    return qt_took(studio_ui.set_ai_access(G.app, "run"))
+end function
+
+function on_qt_access_network()
+    return qt_took(studio_ui.set_ai_access(G.app, "network"))
+end function
+
 function on_qt_open_assistant()
     return qt_took(studio_ui.open_assistant(G.app))
 end function
@@ -5062,6 +5080,10 @@ function qt_wire(win)
     win = qt_on(win, qt_item("ai-sessions"), "pressed", on_qt_ai_sessions)
     win = qt_on(win, qt_item("show-sent"), "pressed", on_qt_show_sent)
     win = qt_on(win, qt_item("run-limit"), "pressed", on_qt_run_limit)
+    win = qt_on(win, qt_item("access-read"), "pressed", on_qt_access_read)
+    win = qt_on(win, qt_item("access-edit"), "pressed", on_qt_access_edit)
+    win = qt_on(win, qt_item("access-run"), "pressed", on_qt_access_run)
+    win = qt_on(win, qt_item("access-network"), "pressed", on_qt_access_network)
     win = qt_on(win, qt_item("projects-dir"), "pressed", on_qt_projects_dir)
     win = qt_on(win, qt_item("show-inline"), "pressed", on_qt_inline)
     win = qt_on(win, qt_item("show-prose"), "pressed", on_qt_prose)

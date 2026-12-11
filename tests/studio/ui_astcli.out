@@ -1,7 +1,7 @@
 -> Answer with Claude Code: backend-set claude-code
 -> Let AI Sessions Connect: ai-connect-on
 == A asks; the reply streams and is held ==
-Answering: Claude Code, for workspace ws, starts in <alpha>. Studio's tools: on -- they read, and add a project or folder to this workspace once you allow it. Its own file and shell permissions are Claude Code's.
+Answering: Claude Code, for workspace ws, starts in <alpha>. Studio's tools: on -- they read, and add a project or folder to this workspace once you allow it. AI access: Edit and run -- it may change files in the workspace's folders and run programs and commands there; its web tools are off, but Studio cannot keep a command itself off the network (Assistant > AI Access).
 -> Send: assistant-sent ws-1-m-1
 **Claude Code** *-- answering...*
 thinking about: report your workspace
@@ -10,7 +10,7 @@ thinking about: report your workspace
 -> Send: assistant-sent ws-2-m-1
 -> Send again while B answers: assistant-busy
    this workspace's Assistant is still answering -- wait for it, or ask in another workspace
-Answering: Claude Code, for workspace B, in <beta> -- session <ws-2's claude-code session>. Studio's tools: on -- they read, and add a project or folder to this workspace once you allow it. Its own file and shell permissions are Claude Code's (permission mode: auto, from its settings; what would ask you is refused).
+Answering: Claude Code, for workspace B, in <beta> -- session <ws-2's claude-code session>. Studio's tools: on -- they read, and add a project or folder to this workspace once you allow it. AI access: Edit and run -- it may change files in the workspace's folders and run programs and commands there; its web tools are off, but Studio cannot keep a command itself off the network (Assistant > AI Access).
 **Claude Code** *-- answering...*
 thinking about: report your workspace from B
 - `mcp__studio__workspace` -- ran
@@ -25,14 +25,14 @@ in front: B; still answering in B: 1
 two CLI conversations: true; A's in ui_astcli_proj, B's in ui_astcli_beta
 == relaunched: a follow-up in A, its active file now in beta ==
 the active file's folder: ui_astcli_beta
-Answering: Claude Code, for workspace ws, in <alpha> -- session <ws-1's claude-code session>. Studio's tools: on -- they read, and add a project or folder to this workspace once you allow it. Its own file and shell permissions are Claude Code's (permission mode: auto, from its settings; what would ask you is refused).
+Answering: Claude Code, for workspace ws, in <alpha> -- session <ws-1's claude-code session>. Studio's tools: on -- they read, and add a project or folder to this workspace once you allow it. AI access: Edit and run -- it may change files in the workspace's folders and run programs and commands there; its web tools are off, but Studio cannot keep a command itself off the network (Assistant > AI Access).
 -> Send: assistant-sent ws-1-m-3
 - `mcp__studio__workspace` -- ran
 turn 2 in alpha; Studio workspace ws-1; earlier: report your workspace; you said: what did I ask you before?
 the same CLI conversation: true
 == Let AI Sessions Connect off: no Studio tools reach it ==
 -> Let AI Sessions Connect: ai-connect-off
-Answering: Claude Code, for workspace ws, in <alpha> -- session <ws-1's claude-code session>. Studio's tools: off (Settings > Let AI Sessions Connect). Its own file and shell permissions are Claude Code's (permission mode: auto, from its settings; what would ask you is refused).
+Answering: Claude Code, for workspace ws, in <alpha> -- session <ws-1's claude-code session>. Studio's tools: off (Settings > Let AI Sessions Connect). AI access: Edit and run -- it may change files in the workspace's folders and run programs and commands there; its web tools are off, but Studio cannot keep a command itself off the network (Assistant > AI Access).
 -> Send: assistant-sent ws-1-m-5
 turn 3 in alpha; Studio workspace none; earlier: what did I ask you before?; you said: report your workspace again
 == an operation Claude Code's own permissions deny ==
@@ -55,7 +55,7 @@ turn 1 in alpha; Studio workspace none; earlier: nothing; you said: what did I a
 Set model to `sonnet` for this session only
 -> Send which model now?: assistant-sent ws-1-m-19
 turn 2 in alpha; Studio workspace none; earlier: what did I ask you before?; you said: which model now? (on model sonnet)
-Answering: Claude Code, for workspace ws, in <alpha> -- session <ws-1's claude-code session>, model sonnet (from /model). Studio's tools: off (Settings > Let AI Sessions Connect). Its own file and shell permissions are Claude Code's (permission mode: auto, from its settings; what would ask you is refused).
+Answering: Claude Code, for workspace ws, in <alpha> -- session <ws-1's claude-code session>, model sonnet (from /model). Studio's tools: off (Settings > Let AI Sessions Connect). AI access: Edit and run -- it may change files in the workspace's folders and run programs and commands there; its web tools are off, but Studio cannot keep a command itself off the network (Assistant > AI Access).
 -> Send /model default: assistant-sent ws-1-m-21
 Set model to `default` for this session only
 -> Send and now?: assistant-sent ws-1-m-23
@@ -70,7 +70,7 @@ turn 3 in alpha; Studio workspace none; earlier: which model now?; you said: and
    the terminal was asked: <claude>
    the terminal was asked: ANTHROPIC_API_KEY=[] OPENAI_API_KEY=[]
    Claude Code was started with --add-dir for the workspace's folder: true
-   what each CLI may change: ["-c","sandbox_mode=\"workspace-write\"","-c","sandbox_workspace_write.writable_roots=[\"/p/one\",\"/p/two \\\"q\\\"\"]"] ["--add-dir","/p/one","--add-dir","/p/two"] ["-c","sandbox_mode=\"workspace-write\""]
+   what each CLI may change: ["-c","sandbox_mode=\"workspace-write\"","-c","sandbox_workspace_write.writable_roots=[\"/p/one\",\"/p/two \\\"q\\\"\"]","-c","web_search=\"disabled\""] ["--permission-mode","acceptEdits","--add-dir","/p/one","--add-dir","/p/two","--allowedTools","Edit,Write,NotebookEdit,Bash","--disallowedTools","WebFetch,WebSearch","--strict-mcp-config"] ["-c","sandbox_mode=\"workspace-write\"","-c","web_search=\"disabled\""]
    refused in the last reply: ["Write","Bash"], none: []
 == a time limit for a run: the host's own bound ==
    "0": run-limit-bad -- a time limit is a whole number of minutes from 1 to 1440, not "0"
@@ -84,12 +84,41 @@ please run a shell command and wait
 - `Bash` `ls -la src` -- interrupted
 *what it had said so far:*
 thinking about: please run a shell command and wait
+== AI access: what each level gives each CLI, set from the menu ==
+   read, Claude Code: ["--permission-mode","acceptEdits","--add-dir","/p/one","--allowedTools","mcp__studio","--disallowedTools","Edit,Write,NotebookEdit,Bash,WebFetch,WebSearch","--strict-mcp-config"]
+   read, Codex: ["-c","sandbox_mode=\"read-only\"","-c","web_search=\"disabled\""]
+   edit, Claude Code: ["--permission-mode","acceptEdits","--add-dir","/p/one","--allowedTools","Edit,Write,NotebookEdit,mcp__studio","--disallowedTools","Bash,WebFetch,WebSearch","--strict-mcp-config"]
+   edit, Codex: ["-c","sandbox_mode=\"workspace-write\"","-c","sandbox_workspace_write.writable_roots=[\"/p/one\"]","-c","web_search=\"disabled\""]
+   run, Claude Code: ["--permission-mode","acceptEdits","--add-dir","/p/one","--allowedTools","Edit,Write,NotebookEdit,Bash,mcp__studio","--disallowedTools","WebFetch,WebSearch","--strict-mcp-config"]
+   run, Codex: ["-c","sandbox_mode=\"workspace-write\"","-c","sandbox_workspace_write.writable_roots=[\"/p/one\"]","-c","web_search=\"disabled\""]
+   network, Claude Code: ["--permission-mode","acceptEdits","--add-dir","/p/one","--allowedTools","Edit,Write,NotebookEdit,Bash,WebFetch,WebSearch,mcp__studio"]
+   network, Codex: ["-c","sandbox_mode=\"workspace-write\"","-c","sandbox_workspace_write.writable_roots=[\"/p/one\"]","-c","sandbox_workspace_write.network_access=true"]
+   before any choice: run; AI access: Edit and run -- it may change files in the workspace's folders and run programs and commands there; its web tools are off, but Studio cannot keep a command itself off the network
+   network: access-set -- the AI in this workspace now has Also the network access, from its next message
+   network: access-same -- the AI in this workspace already has Also the network access
+   bogus: none -- nothing selected
+   AI Access: Read Only checked: false
+   AI Access: Edit Files checked: false
+   AI Access: Edit and Run checked: false
+   AI Access: Also the Network checked: true
+-> Send, with Also the Network: assistant-sent ws-1-m-29
+   started with the web tools allowed: true, and the person's MCP servers: true
+   lowered to read while it runs: access-stopped -- the AI in this workspace now has Read only access; its run had more, so Studio stopped it
+**Studio** -- stopped: this workspace's AI access was lowered to Read only while it ran, and a run cannot be narrowed once started. Files it changed before then are not undone.
+- `Bash` `ls -la src` -- interrupted
+*what it had said so far:*
+thinking about: please run a shell command and wait
+-> Send, Read only: assistant-sent ws-1-m-31
+   started with every changing tool taken away: true, only Studio's MCP server: true
+   the message's context says so: true
+   the agent line: AI access: Read only -- it may read the workspace's folders and answer; it may not change files or run commands (Assistant > AI Access).
 == what was sent ==
--> Send with an attachment: assistant-sent ws-1-m-29
-   messages listed: 15, newest: m-29  what is in big.txt?
+-> Send with an attachment: assistant-sent ws-1-m-33
+   messages listed: 17, newest: m-33  what is in big.txt?
    | Sent to Claude Code, session <id>, working in <proj>
-   | Size: N bytes, 16 lines, 1 attachment(s).
+   | Size: N bytes, 17 lines, 1 attachment(s).
    | Cut to fit: <proj>/big.txt (cut at 65536 of 70000 bytes).
+   | AI access: Edit and run -- it may change files in the workspace's folders and run programs and commands there; its web tools are off, but Studio cannot keep a c
    | Studio's own instructions went with it, as Claude Code's appended system prompt: You are the Assistant inside gBASIC Studio, an IDE for the gBASIC language, wor
    | Not visible to Studio: Claude Code's own system prompt, its tool definitions, and the earlier conversation it keeps for this session.
    | Before it, Claude Code compacted its conversation: Compacted: 22818 tokens of conversation summarised to 6611.

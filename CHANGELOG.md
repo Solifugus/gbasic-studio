@@ -67,10 +67,17 @@ The release is cut when that gBASIC is published.
 - Assistant > Show What Was Sent… shows exactly what Studio sent with each
   message: to which program, how large, what was cut to fit, Studio's own
   instructions that went with it, and what Studio cannot see.
-- Claude Code and Codex may change files in every folder of their
-  workspace, and nowhere else: Codex runs in its workspace-write sandbox
-  with those folders writable, and Claude Code is given them, its own
-  permission mode deciding what it may do there.
+- AI access, per workspace (Assistant > AI Access): Read only, Edit
+  files, Edit and run (the default), or Also the network. Studio sets
+  Claude Code's and Codex's own permissions from it for every run it
+  starts, in every folder of the workspace and nowhere else, and says what
+  each level cannot hold a program to (Claude Code's commands can still
+  reach the network below Also the network; Codex reads files with
+  commands, so it runs them under Edit files, inside its sandbox). A
+  workflow phase holds the access lower -- Discovery and Evaluation are
+  read only -- and the Workflow tab says when a phase needs more than the
+  workspace allows. Lowering the access while the Assistant works stops
+  that run.
 - Workspace > Add Existing Project or Folder… (Ctrl+Shift+O) and Remove
   Folder from Workspace; File > Open File… (Ctrl+O). A file or folder named
   in the Assistant's transcript opens when its link is pressed.

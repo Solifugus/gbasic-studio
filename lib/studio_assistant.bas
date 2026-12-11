@@ -575,30 +575,144 @@ library studio_assistant
     ' `tool_timeout_sec`: Codex gives an MCP call 60 s by default, and
     ' new_project / add_folder may wait for the person to answer Studio's
     ' question (`qt_ai_ask`).
-    ' WHAT A CLI MAY CHANGE: the workspace's folders, and nothing else
-    ' (Matthew, 2026-12-10, after Codex, read-only by default under `exec`,
-    ' wrote a whole prototype into a workflow record and asked him to paste
-    ' it). Codex: its `workspace-write` sandbox with the folders as writable
-    ' roots, as `-c` overrides because `exec resume` takes no `--sandbox` or
-    ' `--add-dir` (measured: a new thread and a resumed one each wrote into
-    ' a folder given only this way). Claude Code: `--add-dir` per folder;
-    ' what it may do there is still its own permission mode's.
-    function access_args(backend, roots)
+    ' AI ACCESS (the guide's PRN-15 and PRN-21; Matthew, 2026-12-11): what
+    ' a CLI run may do, as four levels, each holding the ones before it --
+    ' read, edit (files in the workspace's folders), run (programs and
+    ' commands there), network. A workspace has one (`studio_ui.
+    ' ai_access`); a workflow phase can hold it lower. Studio SETS each
+    ' CLI's flags from it (Matthew's choice), overriding the person's own
+    ' CLI settings for the runs Studio starts. MEASURED on Claude Code
+    ' 2.1.307 and Codex 0.172.0 before building:
+    ' - Claude Code: `acceptEdits` with a tool in `--disallowedTools` takes
+    '   the tool away (it says it has none); `--allowedTools Bash` runs a
+    '   command with nobody asked. `plan` was tried for read and dropped:
+    '   it wrote a plan file into ~/.claude/plans. Below network,
+    '   `--strict-mcp-config` keeps every MCP server but Studio's away --
+    '   the person's claude.ai connectors (Docs, Gmail) included, measured.
+    '   NOT enforced: a command's own network at the run level (curl
+    '   fetched a page); Claude Code's sandbox could, and failed to start
+    '   here.
+    ' - Codex: `read-only` refuses a write and a command's write;
+    '   `workspace-write` keeps a command off the network (DNS fails) until
+    '   `network_access=true`. With its shell off (`features.shell_tool`,
+    '   `unified_exec`) it cannot READ a file to change it -- its patch
+    '   failed on every guess -- so its edit level keeps the shell, in the
+    '   sandbox, and says so.
+    ' MCP servers are Studio's tools, read and add-a-folder only, at every
+    ' level. Codex and Claude Code: the workspace's folders are the
+    ' writable ones (`--add-dir`, `writable_roots`: `exec resume` takes no
+    ' `--sandbox` or `--add-dir`, so `-c`).
+    function access_levels()
+        return ["read", "edit", "run", "network"]
+    end function
+
+    function access_rank(level)
+        i = 0
+        for each l in studio_assistant.access_levels()
+            if l = level then
+                return i
+            end if
+            i = i + 1
+        end for
+        return -1
+    end function
+
+    function access_label(level)
+        if level = "read" then
+            return "Read only"
+        else if level = "edit" then
+            return "Edit files"
+        else if level = "network" then
+            return "Also the network"
+        end if
+        return "Edit and run"
+    end function
+
+    ' The lower of two levels.
+    function access_min(a, b)
+        if studio_assistant.access_rank(b) < studio_assistant.access_rank(a) then
+            return b
+        end if
+        return a
+    end function
+
+    ' What the level lets this backend do, in words, with what Studio
+    ' cannot hold it to.
+    function access_says(backend, level)
+        t = ""
+        if level = "read" then
+            t = "it may read the workspace's folders and answer; it may not change files or run commands"
+        else if level = "edit" then
+            t = "it may change files in the workspace's folders; it may not run commands or reach the network"
+            if backend = "codex" then
+                t = "it may change files in the workspace's folders; Codex reads files with commands, so it may run them, kept by its sandbox inside those folders and off the network"
+            end if
+        else if level = "network" then
+            t = "it may change files in the workspace's folders, run programs and commands, and reach the network"
+        else
+            t = "it may change files in the workspace's folders and run programs and commands there; not the network"
+            if backend = "claude-code" then
+                t = "it may change files in the workspace's folders and run programs and commands there; its web tools are off, but Studio cannot keep a command itself off the network"
+            end if
+        end if
+        return t
+    end function
+
+    function access_args(backend, roots, level, tools_ok)
+        r = studio_assistant.access_rank(level)
+        if r < 0 then
+            r = studio_assistant.access_rank("run")
+        end if
         out = []
         if backend = "codex" then
+            if r = 0 then
+                return ["-c", "sandbox_mode=\"read-only\"", "-c", "web_search=\"disabled\""]
+            end if
             out = ["-c", "sandbox_mode=\"workspace-write\""]
             if count(roots) > 0 then
                 quoted = []
-                for each r in roots
-                    quoted = append(quoted, studio_assistant._toml(r))
+                for each x in roots
+                    quoted = append(quoted, studio_assistant._toml(x))
                 end for
                 out = append(append(out, "-c"), "sandbox_workspace_write.writable_roots=[" + join(quoted, ",") + "]")
             end if
+            if r = 3 then
+                out = append(append(out, "-c"), "sandbox_workspace_write.network_access=true")
+            else
+                out = append(append(out, "-c"), "web_search=\"disabled\"")
+            end if
             return out
         end if
-        for each r in roots
-            out = append(append(out, "--add-dir"), r)
+        out = ["--permission-mode", "acceptEdits"]
+        for each x in roots
+            out = append(append(out, "--add-dir"), x)
         end for
+        allow = []
+        deny = []
+        groups = [["Edit", "Write", "NotebookEdit"], ["Bash"], ["WebFetch", "WebSearch"]]
+        g = 0
+        for each grp in groups
+            for each t in grp
+                if g < r then
+                    allow = append(allow, t)
+                else
+                    deny = append(deny, t)
+                end if
+            end for
+            g = g + 1
+        end for
+        if tools_ok then
+            allow = append(allow, "mcp__studio")
+        end if
+        if count(allow) > 0 then
+            out = append(append(out, "--allowedTools"), join(allow, ","))
+        end if
+        if count(deny) > 0 then
+            out = append(append(out, "--disallowedTools"), join(deny, ","))
+        end if
+        if r < 3 then
+            out = append(out, "--strict-mcp-config")
+        end if
         return out
     end function
 
@@ -725,7 +839,8 @@ library studio_assistant
             sent = trim(text)
             tray = []
         end if
-        msg = { role: "user", text: text, attachments: tray, cwd: cwd, backend: b, sent: sent }
+        level = default(o["access"], "run")
+        msg = { role: "user", text: text, attachments: tray, cwd: cwd, backend: b, sent: sent, access: level }
         conv = studio_assistant._append(conv, msg)
         rid = ws_id + "-" + conv.messages[count(conv.messages) - 1].id
         if command = "" then
@@ -739,7 +854,7 @@ library studio_assistant
                 a = append(a, "resume")
             end if
             a = append(append(a, "--json"), "--skip-git-repo-check")
-            for each x in studio_assistant.access_args("codex", default(o["roots"], []))
+            for each x in studio_assistant.access_args("codex", default(o["roots"], []), level, tools_ok)
                 a = append(a, x)
             end for
             if tools_ok then
@@ -768,12 +883,11 @@ library studio_assistant
             if default(cli["model"], "") != "" then
                 a = append(append(a, "--model"), cli.model)
             end if
-            for each x in studio_assistant.access_args("claude-code", default(o["roots"], []))
+            for each x in studio_assistant.access_args("claude-code", default(o["roots"], []), level, tools_ok)
                 a = append(a, x)
             end for
             if tools_ok then
                 a = append(append(a, "--mcp-config"), studio_assistant.mcp_config(app.paths.home, ws_id, default(app["bridge_key"], "")))
-                a = append(append(a, "--allowedTools"), "mcp__studio")
             end if
             envs = { ANTHROPIC_API_KEY: "" }
         end if
@@ -798,7 +912,7 @@ library studio_assistant
         s = studio_assistant.state(app)
         s.requests = append(s.requests, { id: rid, ws_id: ws_id, cwd: cwd, handle: h, out: "", err: "",
                                           kind: b, buf: "", live: "", tools: [], result: nothing,
-                                          init: false, fresh: not resume, session: cli.session,
+                                          init: false, fresh: not resume, session: cli.session, access: level,
                                           tools_ok: tools_ok, studio_tools: "", last_text: "",
                                           steps: {}, log: [], now: "starting", mode: "",
                                           began: monotonic(), heard: monotonic(), limit: default(o["limit_s"], 0),
@@ -1298,6 +1412,29 @@ library studio_assistant
         return { app: app, stopped: n }
     end function
 
+    ' THE ACCESS WAS LOWERED (PRN-21: narrowing takes effect before the next
+    ' covered action): a CLI run cannot be narrowed once started, so one
+    ' given more than `level` is stopped, and says why when it is filed.
+    function stop_above(app, ws_id, level)
+        s = studio_assistant.state(app)
+        out = []
+        n = 0
+        for each r in s.requests
+            if r.ws_id = ws_id and not default(r["stopped"], false) then
+                if studio_assistant.access_rank(default(r["access"], "run")) > studio_assistant.access_rank(level) then
+                    st = process.stop(r.handle, { force_after: 1 })
+                    r["stopped"] = true
+                    r["narrowed"] = level
+                    n = n + 1
+                end if
+            end if
+            out = append(out, r)
+        end for
+        s.requests = out
+        app = studio_assistant._put(app, s)
+        return { app: app, stopped: n }
+    end function
+
     ' A limit in seconds, in words: "30 minutes", "90 seconds".
     function _mins(secs)
         if secs >= 60 and secs - floor(secs / 60) * 60 = 0 then
@@ -1383,7 +1520,7 @@ library studio_assistant
             conv = cv.conv
             if default(r["stopped"], false) then
                 sm = { role: "stopped", text: "stopped", request: r.id, cwd: r.cwd }
-                if default(r["limited"], false) then
+                if default(r["limited"], false) or default(r["narrowed"], "") != "" then
                     ' What happened to the work in flight: the steps it took,
                     ' those still running marked interrupted, and what it had
                     ' said so far.
@@ -1396,8 +1533,12 @@ library studio_assistant
                             steps = append(steps, st)
                         end for
                     end if
-                    sm["limited"] = true
-                    sm["limit"] = r.limit
+                    if default(r["limited"], false) then
+                        sm["limited"] = true
+                        sm["limit"] = r.limit
+                    else
+                        sm["narrowed"] = r.narrowed
+                    end if
                     sm["steps"] = steps
                     said = []
                     for each e in default(r["log"], [])
@@ -1594,8 +1735,12 @@ library studio_assistant
                 out = append(out, "**Studio** -- no reply: " + m.text)
             end if
             if m.role = "stopped" then
-                if default(m["limited"], false) then
-                    out = append(out, "**Studio** -- stopped at this workspace's time limit for a run (" + studio_assistant._mins(m.limit) + "). Files it changed before then are not undone; Assistant > Time Limit for a Run… sets the limit.")
+                if default(m["limited"], false) or default(m["narrowed"], "") != "" then
+                    if default(m["limited"], false) then
+                        out = append(out, "**Studio** -- stopped at this workspace's time limit for a run (" + studio_assistant._mins(m.limit) + "). Files it changed before then are not undone; Assistant > Time Limit for a Run… sets the limit.")
+                    else
+                        out = append(out, "**Studio** -- stopped: this workspace's AI access was lowered to " + studio_assistant.access_label(m.narrowed) + " while it ran, and a run cannot be narrowed once started. Files it changed before then are not undone.")
+                    end if
                     if count(default(m["steps"], [])) > 0 then
                         out = append(out, studio_assistant._steps_md(m.steps))
                     end if

@@ -28,6 +28,7 @@
       "objective": "Understand the problem and what the application must live alongside, well enough to say what the scarecrow should show.",
       "guidance": "Work from conversation and from what is in the workspace. Find who it is for, what they need, how they work now, constraints, existing systems and known risks. Record each as you learn it: the problem statement, stakeholders, findings, assumptions, open questions. Something you inferred stays 'proposed' until the person confirms it. Ask the person what only they can answer, a few questions at a time, rather than guessing at what changes scope. End with a proposed scarecrow objective: the smallest thing worth building to learn from. Do not build anything yet.",
       "authority": "Collaborative: gather and organise on your own; the person confirms the framing.",
+      "access": "read",
       "gate": {
         "question": "Is the problem understood well enough to build a scarecrow?",
         "requires": [
@@ -42,6 +43,7 @@
       "objective": "Build a rough working prototype, end to end, that makes the idea concrete and exposes false assumptions -- not production quality.",
       "guidance": "Build the smallest coherent thing a person can try: the essential path, representative data, enough interface to show behaviour. Stubs, simple storage and synthetic data are fine when recorded as assumptions. Do not stop to ask about every unknown: record an assumption and go on. Loop: plan, build, run, read the failures, repair, until it runs and passes its smoke checks. Record the prototype as an artifact (where it is and how to run it), each smoke check with its result, and every assumption and known limitation. Then ask for the gate with a short review summary: what to try, what it assumes, what it does not do.",
       "authority": "Delegated within the workspace and outside production. Messages to other people, purchases, production access and destructive actions are not part of this phase.",
+      "access": "run",
       "gate": {
         "question": "Is the scarecrow ready for people to try?",
         "requires": [
@@ -57,6 +59,7 @@
       "objective": "Learn from people using the scarecrow: what to keep, change, drop or explore, turned into requirements and a first backlog.",
       "guidance": "Help the person try the scarecrow and record their reactions as feedback. Keep requests apart from approved requirements. Mark each assumption confirmed or wrong as you learn. Name conflicts, dependencies and open decisions. Draft requirements with acceptance criteria and a prioritised backlog, as proposals: the person decides the product's direction. If the idea itself turned out wrong, say so -- going back to Scarecrow is a valid outcome.",
       "authority": "The person decides. Facilitate, draft and trace; never settle direction quietly.",
+      "access": "read",
       "gate": {
         "question": "Are the direction, requirements and first backlog approved?",
         "requires": [

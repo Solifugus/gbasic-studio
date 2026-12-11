@@ -1323,6 +1323,11 @@ library studio_ui
             return { app: app, head: "Your decision -- " + where_at, press: "approve",
                      text: "The Assistant says this phase is done. Read its summary below, then Approve to " + after + ", or write what is missing and Send Back." }
         end if
+        acc = studio_ui.ai_access_now(app)
+        if acc.short and contains(studio_assistant.cli_backends(), studio_ui.assistant_backend(app)) then
+            return { app: app, head: where_at + ": needs more AI access", press: "",
+                     text: "This phase needs " + studio_assistant.access_label(acc.phase_level) + " -- " + studio_assistant.access_says(studio_ui.assistant_backend(app), acc.phase_level) + ". This workspace allows " + studio_assistant.access_label(acc.own) + ", so the Assistant could not do the phase's work. Raise it in Assistant > AI Access, or do that part yourself and tell the Assistant in its tab." }
+        end if
         if count(studio_assistant.pending(app, ws.id)) > 0 then
             return { app: app, head: where_at + ": the Assistant is working", press: "",
                      text: "Follow it in the Assistant tab. When it thinks this phase is done it asks for your approval, and this tab comes forward." }
@@ -1516,6 +1521,9 @@ library studio_ui
             end for
         end if
         lines = append(lines, "Working directory: " + cwd)
+        if contains(studio_assistant.cli_backends(), studio_ui.assistant_backend(app)) then
+            lines = append(lines, studio_ui.access_line(app))
+        end if
         return join(lines, "\n")
     end function
 
@@ -1542,7 +1550,7 @@ library studio_ui
         end for
         o = { backend: studio_ui.assistant_backend(app), provider: "", ws_name: ws.name,
               tools_ok: studio_ui.assistant_tools(app), roots: roots,
-              limit_s: studio_ui.run_limit_s(app) }
+              limit_s: studio_ui.run_limit_s(app), access: studio_ui.ai_access_now(app).level }
         ' Claude Code keeps its conversation in the directory it started in.
         c = studio_assistant.conversation(app, ws.id)
         app = c.app
@@ -1705,6 +1713,95 @@ library studio_ui
         return { app: app, action: "run-limit-set", detail: studio_assistant._mins(secs) }
     end function
 
+    ' ---- AI access (the guide's PRN-15, PRN-21, PAT-22) ----------------------
+    '
+    ' What a CLI run in this workspace may do: read, edit, run or network
+    ' (`studio_assistant.access_levels`), "run" unless the workspace says
+    ' otherwise -- what Studio gave both CLIs before there was a choice.
+    ' Guarded: a file a person can edit. Set only from the Assistant menu;
+    ' no tool of the agent's can change it.
+    function ai_access(app)
+        ws = app.model.workspace
+        if ws = nothing then
+            return "run"
+        end if
+        v = ws["ai_access"]
+        if is_string(v) then
+            if studio_assistant.access_rank(v) >= 0 then
+                return v
+            end if
+        end if
+        return "run"
+    end function
+
+    ' What a request sent now is given: the workspace's level, held lower
+    ' by the phase of the workflow the Workflow tab shows (its pack's
+    ' `access`), unless that workflow is finished. `short` is true when the
+    ' phase needs more than the workspace allows (PRN-15: say so rather
+    ' than hand it work it cannot do).
+    function ai_access_now(app)
+        own = studio_ui.ai_access(app)
+        out = { level: own, own: own, phase: "", phase_level: "", title: "", short: false }
+        ws = app.model.workspace
+        if ws = nothing then
+            return out
+        end if
+        if count(studio_workflow.instances(app, ws.id).list) = 0 then
+            return out
+        end if
+        sh = studio_ui._wf_shown(app)
+        if not sh.ok then
+            return out
+        end if
+        if sh.inst.state = "done" then
+            return out
+        end if
+        ph = studio_workflow.phase_of(sh.pack, sh.inst.phase)
+        pl = default(ph["access"], "")
+        if pl = "" then
+            return out
+        end if
+        out.phase = ph.name
+        out.phase_level = pl
+        out.title = sh.inst.title
+        out.level = studio_assistant.access_min(own, pl)
+        out.short = studio_assistant.access_rank(pl) > studio_assistant.access_rank(own)
+        return out
+    end function
+
+    ' The access in words, for the agent line and the message's context.
+    function access_line(app)
+        a = studio_ui.ai_access_now(app)
+        b = studio_ui.assistant_backend(app)
+        t = "AI access: " + studio_assistant.access_label(a.level)
+        if a.phase != "" and a.level != a.own then
+            t = t + " (the " + a.phase + " phase of " + a.title + "; this workspace allows " + studio_assistant.access_label(a.own) + ")"
+        end if
+        return t + " -- " + studio_assistant.access_says(b, a.level)
+    end function
+
+    ' The menu's press. A LOWER level stops this workspace's run that was
+    ' given more (PRN-21): a CLI run cannot be narrowed once started.
+    function set_ai_access(app, level)
+        ws = app.model.workspace
+        if ws = nothing then
+            return { app: app, action: "no-workspace", detail: "" }
+        end if
+        if studio_assistant.access_rank(level) < 0 then
+            return { app: app, action: "none", detail: "" }
+        end if
+        if studio_ui.ai_access(app) = level then
+            return { app: app, action: "access-same", detail: studio_assistant.access_label(level) }
+        end if
+        ws["ai_access"] = level
+        app = studio.set_workspace(app, ws)
+        r = studio_assistant.stop_above(app, ws.id, studio_ui.ai_access_now(app).level)
+        if r.stopped > 0 then
+            return { app: r.app, action: "access-stopped", detail: studio_assistant.access_label(level) }
+        end if
+        return { app: r.app, action: "access-set", detail: studio_assistant.access_label(level) }
+    end function
+
     ' ---- what was sent (the guide's PAT-25) ----------------------------------
     '
     ' This workspace's messages, newest first, as the window lists them:
@@ -1782,6 +1879,14 @@ library studio_ui
             head = append(head, "Cut to fit: " + join(cut, "; ") + ".")
         else
             head = append(head, "Cut to fit: nothing.")
+        end if
+        if contains(studio_assistant.cli_backends(), b) then
+            lv = default(m["access"], "")
+            if lv = "" then
+                head = append(head, "AI access: not recorded (sent before Studio set it).")
+            else
+                head = append(head, "AI access: " + studio_assistant.access_label(lv) + " -- " + studio_assistant.access_says(b, lv) + ".")
+            end if
         end if
         if studio_assistant.slash_command(default(m["text"], "")) != "" then
             head = append(head, "A command, sent exactly as typed: no context and no attachments went with it.")
@@ -1879,11 +1984,7 @@ library studio_ui
             end if
         end if
         name = studio_assistant.backend_label(b)
-        perms = "Its own file and shell permissions are " + name + "'s"
-        if mode != "" then
-            perms = perms + " (permission mode: " + mode + ", from its settings; what would ask you is refused)"
-        end if
-        return "Answering: " + name + ", for workspace " + ws.name + ", " + where + ". " + tools + ". " + perms + "."
+        return "Answering: " + name + ", for workspace " + ws.name + ", " + where + ". " + tools + ". " + studio_ui.access_line(app) + " (Assistant > AI Access)."
     end function
 
     ' ---- Attach to Assistant ------------------------------------------------
@@ -4685,7 +4786,8 @@ library studio_ui
                                     "backend-provider", "backend-claude", "backend-codex", "-",
                                     "attach-active", "attach-result", "attach-pick", "-",
                                     "clear-attachments", "-",
-                                    "show-sent", "run-limit"] })
+                                    "show-sent", "run-limit", "-",
+                                    "access-read", "access-edit", "access-run", "access-network"] })
         ' WORKFLOWS (docs/workflow_engine.md): longer work in phases, with
         ' records and gates you decide, carried on by the Assistant.
         out = append(out, { id: "workflow", label: "Workflow",
@@ -4786,6 +4888,18 @@ library studio_ui
         end if
         if action = "backend-codex" then
             return "Answer with Codex"
+        end if
+        if action = "access-read" then
+            return "AI Access: Read Only"
+        end if
+        if action = "access-edit" then
+            return "AI Access: Edit Files"
+        end if
+        if action = "access-run" then
+            return "AI Access: Edit and Run"
+        end if
+        if action = "access-network" then
+            return "AI Access: Also the Network"
         end if
         if action = "close-assistant" then
             return "Close Assistant Tab"
@@ -5008,6 +5122,9 @@ library studio_ui
         if action = "backend-provider" or action = "backend-claude" or action = "backend-codex" then
             return true
         end if
+        if starts_with(action, "access-") then
+            return true
+        end if
         return false
     end function
 
@@ -5048,6 +5165,9 @@ library studio_ui
         end if
         if action = "backend-codex" then
             return studio_ui.assistant_backend(app) = "codex"
+        end if
+        if starts_with(action, "access-") then
+            return ("access-" + studio_ui.ai_access(app)) = action
         end if
         return false
     end function
@@ -5094,10 +5214,10 @@ library studio_ui
             return "The Assistant asks an API provider (a key in Studio's secret store or the environment), one request at a time."
         end if
         if action = "backend-codex" then
-            return "The Assistant is the Codex CLI, on your own sign-in: one conversation per workspace, kept by Codex apart from Claude Code's, resumed after a relaunch, in the folder it started in. Studio's tools reach it when Let AI Sessions Connect is on; its own sandbox and approvals are Codex's."
+            return "The Assistant is the Codex CLI, on your own sign-in: one conversation per workspace, kept by Codex apart from Claude Code's, resumed after a relaunch, in the folder it started in. Studio's tools always reach it; what it may do in the workspace's folders is set by Assistant > AI Access."
         end if
         if action = "backend-claude" then
-            return "The Assistant is the Claude Code CLI, on your own sign-in: one conversation per workspace, kept by the CLI and resumed after a relaunch, in the folder it started in. Studio's tools always reach it; its own file and shell permissions are its own."
+            return "The Assistant is the Claude Code CLI, on your own sign-in: one conversation per workspace, kept by the CLI and resumed after a relaunch, in the folder it started in. Studio's tools always reach it; what it may do in the workspace's folders is set by Assistant > AI Access."
         end if
         if action = "new-workflow" then
             return "Start an Application Development workflow in this workspace: Discovery, then a Scarecrow (a rough working prototype), then Evaluation. You are asked for its name; the Assistant does the work of each phase, keeps its records, and every gate waits for your decision."
@@ -5128,6 +5248,18 @@ library studio_ui
         end if
         if action = "show-sent" then
             return "See exactly what Studio sent with each of this workspace's messages -- to which program, how large, what was cut to fit, and what Studio cannot see."
+        end if
+        if action = "access-read" then
+            return "Claude Code or Codex may read this workspace's folders and answer, but not change a file or run a command. Studio's own tools still work. A workflow phase can hold the access lower than this, never higher."
+        end if
+        if action = "access-edit" then
+            return "Claude Code or Codex may also change files in this workspace's folders, and run no commands (Codex reads files with commands, so it still runs them, kept by its sandbox in those folders and off the network)."
+        end if
+        if action = "access-run" then
+            return "Claude Code or Codex may also run programs and commands in this workspace's folders, but not use the network (Codex's sandbox keeps a command off it; for Claude Code only its web tools are off). The default."
+        end if
+        if action = "access-network" then
+            return "Claude Code or Codex may also reach the network: web fetches, installs, git push, and your own MCP servers and connectors. Lowering the access while it works stops the run."
         end if
         if action = "run-limit" then
             return "How long one Assistant request in this workspace may run before Studio stops it. An agent like Claude Code or Codex takes as many steps as it likes within one request; this is the bound."
@@ -5891,6 +6023,15 @@ library studio_ui
         end if
         if action = "signin-none" then
             return "nothing here needs signing in"
+        end if
+        if action = "access-set" then
+            return "the AI in this workspace now has " + detail + " access, from its next message"
+        end if
+        if action = "access-same" then
+            return "the AI in this workspace already has " + detail + " access"
+        end if
+        if action = "access-stopped" then
+            return "the AI in this workspace now has " + detail + " access; its run had more, so Studio stopped it"
         end if
         if action = "run-limit-set" then
             return "a request in this workspace may now run for " + detail + " before Studio stops it"

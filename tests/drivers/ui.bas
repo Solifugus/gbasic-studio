@@ -3972,7 +3972,7 @@ program main(args)
     end if
     la{file} = gate + "/last-args-claude"
     print "   Claude Code was started with --add-dir for the workspace's folder: " + string(contains(read(la), "--add-dir\n" + projdir))
-    print "   what each CLI may change: " + json_encode(studio_assistant.access_args("codex", ["/p/one", "/p/two \"q\""])) + " " + json_encode(studio_assistant.access_args("claude-code", ["/p/one", "/p/two"])) + " " + json_encode(studio_assistant.access_args("codex", []))
+    print "   what each CLI may change: " + json_encode(studio_assistant.access_args("codex", ["/p/one", "/p/two \"q\""], "run", false)) + " " + json_encode(studio_assistant.access_args("claude-code", ["/p/one", "/p/two"], "run", false)) + " " + json_encode(studio_assistant.access_args("codex", [], "run", false))
     print "   refused in the last reply: " + json_encode(studio_assistant.last_refusals({ messages: [{ role: "assistant", denied: ["Write"], steps: [{ tool: "Bash", status: "REFUSED by Claude Code's permissions" }, { tool: "Read", status: "ran" }, { tool: "Write", status: "REFUSED by Claude Code's permissions" }] }] })) + ", none: " + json_encode(studio_assistant.last_refusals({ messages: [{ role: "assistant", steps: [] }] }))
     banner("a time limit for a run: the host's own bound")
     for each v in ["0", "abc", "2000", " 45 "]
@@ -3993,6 +3993,47 @@ program main(args)
     end while
     print replace(qt_tail_lines(studio_ui.assistant_view(app).transcript, 5), projdir, "<proj>")
     r = studio_ui.set_run_limit_s(app, 1800)
+    app = r.app
+
+    banner("AI access: what each level gives each CLI, set from the menu")
+    for each lv in studio_assistant.access_levels()
+      print "   " + lv + ", Claude Code: " + json_encode(studio_assistant.access_args("claude-code", ["/p/one"], lv, true))
+      print "   " + lv + ", Codex: " + json_encode(studio_assistant.access_args("codex", ["/p/one"], lv, false))
+    end for
+    print "   before any choice: " + studio_ui.ai_access(app) + "; " + studio_ui.access_line(app)
+    for each lv in ["network", "network", "bogus"]
+      r = studio_ui.set_ai_access(app, lv)
+      app = r.app
+      print "   " + lv + ": " + r.action + " -- " + studio_ui.action_notice(r.action, r.detail)
+    end for
+    for each it in ["access-read", "access-edit", "access-run", "access-network"]
+      print "   " + studio_ui.menu_label(it) + " checked: " + string(studio_ui.menu_checked(app, it))
+    end for
+    r = studio_ui.assistant_send(app, "please run a shell command and wait")
+    app = act("Send, with Also the Network", r)
+    app = until_streamed(app, "ws-1")
+    la{file} = gate + "/last-args-claude"
+    print "   started with the web tools allowed: " + string(contains(read(la), "--allowedTools\nEdit,Write,NotebookEdit,Bash,WebFetch,WebSearch") and not contains(read(la), "--disallowedTools")) + ", and the person's MCP servers: " + string(not contains(read(la), "--strict-mcp-config"))
+    r = studio_ui.set_ai_access(app, "read")
+    app = r.app
+    print "   lowered to read while it runs: " + r.action + " -- " + studio_ui.action_notice(r.action, r.detail)
+    deadline = monotonic() + 30
+    while count(studio_assistant.pending(app, "ws-1")) > 0 and monotonic() < deadline
+      t = studio_ui.assistant_tick(app)
+      app = t.app
+      sleep(0.05)
+    end while
+    print replace(qt_tail_lines(studio_ui.assistant_view(app).transcript, 4), projdir, "<proj>")
+    r = studio_ui.assistant_send(app, "what is in this folder?")
+    app = act("Send, Read only", r)
+    app = until_streamed(app, "ws-1")
+    print "   started with every changing tool taken away: " + string(contains(read(la), "--disallowedTools\nEdit,Write,NotebookEdit,Bash,WebFetch,WebSearch")) + ", only Studio's MCP server: " + string(contains(read(la), "--strict-mcp-config"))
+    lastm = studio_assistant.conversation(app, "ws-1").conv.messages
+    print "   the message's context says so: " + string(contains(lastm[count(lastm) - 1].sent, "AI access: Read only -- it may read"))
+    app = release_cli(app, gate, "ws-1")
+    agl = studio_ui.assistant_agent_line(app, studio_assistant.conversation(app, "ws-1").conv)
+    print "   the agent line: " + mid(agl, find(agl, "AI access:"), 200)
+    r = studio_ui.set_ai_access(app, "run")
     app = r.app
 
     banner("what was sent")
@@ -4022,7 +4063,7 @@ program main(args)
     print "   the text sent starts: " + json_encode(left(replace(v.text, projdir, "<proj>"), 60)) + ", ends: " + json_encode(right(replace(v.text, projdir, "<proj>"), 40))
     for each rw in rows
       if find(rw.label, "/model") != nothing then
-        print "   a command: " + studio_ui.sent_view(app, rw.index).head[3]
+        print "   a command: " + studio_ui.sent_view(app, rw.index).head[4]
         break
       end if
     end for
@@ -4056,6 +4097,10 @@ program main(args)
                                        phases: [{ id: "p", name: "P", objective: "o", guidance: "g",
                                                   gate: { question: "q", requires: [{ kind: "nope", min: 1 }] } }] })
     print "a gate naming an undeclared kind: " + bad.why
+    bad = studio_workflow.check_pack({ id: "x", name: "x", version: "1", record_kinds: { a: { statuses: ["s"] } },
+                                       phases: [{ id: "p", name: "P", objective: "o", guidance: "g", access: "everything",
+                                                  gate: { question: "q", requires: [] } }] })
+    print "an access that is not a level: " + bad.why
 
     banner("New Workflow")
     r = studio_ui.open_workflow(app)
@@ -4129,11 +4174,27 @@ program main(args)
     print next_step(app)
     t = studio_ui.agent_workflow(app, "workflow", {})
     print "the next message carries the reason: " + string(find(t.text, "Name the people it is for more exactly.") != nothing)
+    print "Discovery holds the AI to: " + studio_ui.ai_access_now(app).level + " (this workspace allows " + studio_ui.ai_access(app) + ")"
     g = studio_ui.agent_workflow(app, "workflow_gate", { summary: "Stakeholders named." })
     app = g.app
     r = studio_ui.workflow_decide(app, true, "")
     app = act("Approve", r)
     print next_step(app)
+
+    banner("AI access: Scarecrow needs Edit and run")
+    r = studio_ui.set_assistant_backend(app, "claude-code")
+    app = r.app
+    r = studio_ui.set_ai_access(app, "read")
+    app = act("AI Access: Read Only", r)
+    print next_step(app)
+    r = studio_ui.set_ai_access(app, "network")
+    app = act("AI Access: Also the Network", r)
+    print studio_ui.access_line(app)
+    print next_step(app)
+    r = studio_ui.set_ai_access(app, "run")
+    app = r.app
+    r = studio_ui.set_assistant_backend(app, "provider")
+    app = r.app
 
     banner("Scarecrow, then Evaluation")
     for each rec in [{ kind: "artifact", text: "animals/main.bas", detail: "gbasic main.bas" },

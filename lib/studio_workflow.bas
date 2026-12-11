@@ -100,6 +100,13 @@ library studio_workflow
                     return { ok: false, pack: nothing, why: "a phase has no " + f }
                 end if
             end for
+            ' `access`, optional: the most AI access the phase is given, and
+            ' what its work needs (studio_assistant's levels).
+            if not is_unknown(ph["access"]) then
+                if not contains(["read", "edit", "run", "network"], ph["access"]) then
+                    return { ok: false, pack: nothing, why: "phase " + ph.id + "'s access is not read, edit, run or network" }
+                end if
+            end if
             g = ph["gate"]
             if not is_record(g) then
                 return { ok: false, pack: nothing, why: "phase " + ph.id + " has no gate" }
