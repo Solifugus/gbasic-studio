@@ -35,5 +35,13 @@
   redrawn: true, picker on: Guess the Animal, status: nothing selected
 -- closed and shown again before a redraw: the picker is a new one --
   redrawn: true, picker on: Guess the Animal
+-- the last gate says it finishes; Finished offers the next round --
+  Scarecrow's gate: the button reads Approve
+  Evaluation's gate with no feedback: the gate is not met yet; still missing: feedback from someone who tried the scarecrow
+  Evaluation's gate: the button reads Approve and Finish
+  next: Your decision -- Step 3 of 3 -- Evaluation, the LAST phase | The Assistant says this phase is done. Read its summary below. Approve and Finish ends the workflow -- there is no phase after this one -- or write what is missing and Send Back to keep working on it. [Continue none, Approve outline]
+  workflow-done -- next round shown: true, lit: outline, Continue shown: false
+  next: Finished -- Guess the Animal | Every phase of Guess the Animal is approved, so this workflow is complete and Continue has nothing left to do. What came out of it -- Artifacts: animals/main.bas. Checks: guesses a dog. Requirements: LIST shows what it knows. Backlog: LIST command. Start the Next Round to take what it left (its backlog, what it built) into a new workflow, or carry on with the Assistant in its tab as an ordinary conversation. [Continue none, Approve none]
+  workflow-created -- workflow started: Guess the Animal (round 2) -- in Discovery; Continue hands the phase to the Assistant; picker on: Guess the Animal (round 2), next round shown: false
 -- Close Workflow Tab --
   workflow-closed, pages: ["Assistant"]

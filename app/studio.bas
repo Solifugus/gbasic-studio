@@ -4526,6 +4526,10 @@ function on_qt_wf_continue()
     return qt_took(studio_ui.workflow_continue(G.app))
 end function
 
+function on_qt_wf_next_round()
+    return qt_took(studio_ui.workflow_next_round(G.app))
+end function
+
 function on_qt_wf_approve()
     return qt_wf_decide(true)
 end function
@@ -5379,6 +5383,7 @@ program main(args)
     G.app["qt_workflow_handlers"] = [ { target: "wf_pick", event: "changed", handler: on_qt_wf_pick },
                                       { target: "wf_continue", event: "pressed", handler: on_qt_wf_continue },
                                       { target: "wf_approve", event: "pressed", handler: on_qt_wf_approve },
+                                      { target: "wf_next_round", event: "pressed", handler: on_qt_wf_next_round },
                                       { target: "wf_back", event: "pressed", handler: on_qt_wf_back } ]
     G.app["qt_editor_handlers"] = [ { event: "wheel", handler: on_qt_editor_wheel },
                                     { event: "gutter", handler: on_qt_editor_gutter },
@@ -6463,6 +6468,39 @@ program main(args)
         G.app = r.app
         z = qt_redraw()
         print "  redrawn: " + string(not G.redrawing) + ", picker on: " + ui.read(win, "wf_pick")
+        print "-- the last gate says it finishes; Finished offers the next round --"
+        r = studio_ui.workflow_pick(G.app, 0)
+        G.app = r.app
+        for each rec in [{ kind: "artifact", text: "animals/main.bas" }, { kind: "check", text: "guesses a dog", status: "passed" },
+                         { kind: "assumption", text: "yes/no questions" }]
+            rec["workflow"] = "wf-1"
+            w = studio_ui.agent_workflow(G.app, "workflow_record", rec)
+            G.app = w.app
+        end for
+        w = studio_ui.agent_workflow(G.app, "workflow_gate", { workflow: "wf-1", summary: "Try it." })
+        G.app = w.app
+        z = qt_redraw()
+        print "  Scarecrow's gate: the button reads " + ui.read(win, "wf_approve", "text")
+        z = ui.invoke(win, "wf_approve", "press")
+        for each rec in [{ kind: "requirement", text: "LIST shows what it knows" }, { kind: "backlog", text: "LIST command" }]
+            rec["workflow"] = "wf-1"
+            w = studio_ui.agent_workflow(G.app, "workflow_record", rec)
+            G.app = w.app
+        end for
+        w = studio_ui.agent_workflow(G.app, "workflow_gate", { workflow: "wf-1", summary: "Drafted." })
+        print "  Evaluation's gate with no feedback: " + w.text
+        w = studio_ui.agent_workflow(G.app, "workflow_record", { workflow: "wf-1", kind: "feedback", text: "Matthew: wants a LIST command" })
+        G.app = w.app
+        w = studio_ui.agent_workflow(G.app, "workflow_gate", { workflow: "wf-1", summary: "Drafted, with his feedback." })
+        G.app = w.app
+        z = qt_redraw()
+        print "  Evaluation's gate: the button reads " + ui.read(win, "wf_approve", "text")
+        print qt_wf_next(win)
+        z = ui.invoke(win, "wf_approve", "press")
+        print "  " + G.last_action + " -- next round shown: " + string(ui.read(win, "wf_next_round", "visible")) + ", lit: " + ui.read(win, "wf_next_round", "emphasis") + ", Continue shown: " + string(ui.read(win, "wf_continue", "visible"))
+        print qt_wf_next(win)
+        z = ui.invoke(win, "wf_next_round", "press")
+        print "  " + G.last_action + " -- " + studio_ui.action_notice(G.last_action, G.last_detail) + "; picker on: " + ui.read(win, "wf_pick") + ", next round shown: " + string(ui.read(win, "wf_next_round", "visible"))
         print "-- Close Workflow Tab --"
         z = ui.invoke(win, qt_item("close-workflow"), "press")
         print "  " + G.last_action + ", pages: " + string(ui.tabs(win, tabs))

@@ -63,6 +63,8 @@ next: Step 2 of 3 -- Scarecrow | Build a rough working prototype, end to end, th
 gate with only a failing check: the gate is not met yet; still missing: at least one passing smoke check
 -> Approve: workflow-approved Guess the Animal -- now Evaluation
 gate with a question open: the gate is not met yet; still missing: no open questions (1 now)
+the last gate's button: Approve and Finish
+next: Your decision -- Step 3 of 3 -- Evaluation, the LAST phase | The Assistant says this phase is done. Read its summary below. Approve and Finish ends the workflow -- there is no phase after this one -- or write what is missing and Send Back to keep working on it. [approve]
 -> Approve: workflow-done Guess the Animal
 -> Continue a finished workflow: workflow-refused Guess the Animal is complete
 # Guess the Animal
@@ -127,7 +129,7 @@ gate with a question open: the gate is not met yet; still missing: no open quest
 - `r-15` Evaluation gate approved -- *made*  
   Requirements and a first backlog.
 
-next: Finished | Every phase of Guess the Animal is approved, and what was decided is kept below. Carry on with the Assistant as an ordinary conversation. []
+next: Finished -- Guess the Animal | Every phase of Guess the Animal is approved, so this workflow is complete and Continue has nothing left to do. What came out of it -- Artifacts: animals/main.bas. Checks: teach a dog, then guess it. Requirements: LIST shows what it knows. Backlog: LIST command. Start the Next Round to take what it left (its backlog, what it built) into a new workflow, or carry on with the Assistant in its tab as an ordinary conversation. [next-round]
 == kept across a relaunch ==
 -> Show Workflow: workflow-opened ws
 shown: Guess the Animal, done true
@@ -145,3 +147,11 @@ after Open Assistant: assistant at 1
 -> page 0: select doc-1
   front: doc; the tabs stay open: true
 -> Close Workflow Tab: workflow-closed
+== Start the Next Round ==
+-> pick the finished one: workflow-shown Guess the Animal
+next: Finished -- Guess the Animal | Every phase of Guess the Animal is approved, so this workflow is complete and Continue has nothing left to do. What came out of it -- Artifacts: animals/main.bas. Checks: teach a dog, then guess it. Requirements: LIST shows what it knows. Backlog: LIST command. Start the Next Round to take what it left (its backlog, what it built) into a new workflow, or carry on with the Assistant in its tab as an ordinary conversation. [next-round]
+-> Start the Next Round: workflow-created Guess the Animal (round 2)
+the new one: Guess the Animal (round 2), discovery, active
+its idea: The last round (Guess the Animal) built: animals/main.bas. This round starts from its backlog: LIST command.
+next: Step 1 of 3 -- Discovery | Understand the problem and what the application must live alongside, well enough to say what the scarecrow should show. Press Continue with the Assistant to start this phase. The Assistant does the work; you approve each phase before the next begins. [continue]
+-> Start the Next Round of an unfinished one: workflow-refused Guess the Animal (round 2) is not finished yet

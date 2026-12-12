@@ -1311,17 +1311,25 @@ library studio_ui
         at = studio_workflow._phase_index(pack, inst.phase)
         ph = pack.phases[at]
         where_at = "Step " + string(at + 1) + " of " + string(n) + " -- " + ph.name
+        ' FINISHED: what came out of it, and the two ways on (Matthew,
+        ' 2026-12-11: it "came to a stop but I am not sure why or what the
+        ' status is" -- the last Approve had ended it, and nothing said so).
         if inst.state = "done" then
-            return { app: app, head: "Finished", press: "",
-                     text: "Every phase of " + inst.title + " is approved, and what was decided is kept below. Carry on with the Assistant as an ordinary conversation." }
+            t = "Every phase of " + inst.title + " is approved, so this workflow is complete and Continue has nothing left to do."
+            got = studio_workflow.outcome(pack, inst)
+            if count(got) > 0 then
+                t = t + " What came out of it -- " + join(got, ". ") + "."
+            end if
+            t = t + " Start the Next Round to take what it left (its backlog, what it built) into a new workflow, or carry on with the Assistant in its tab as an ordinary conversation."
+            return { app: app, head: "Finished -- " + inst.title, press: "next-round", text: t }
         end if
         if inst.state = "waiting" then
-            after = "finish the workflow"
             if at + 1 < n then
-                after = "move on to " + pack.phases[at + 1].name
+                return { app: app, head: "Your decision -- " + where_at, press: "approve",
+                         text: "The Assistant says this phase is done. Read its summary below, then Approve to move on to " + pack.phases[at + 1].name + ", or write what is missing and Send Back." }
             end if
-            return { app: app, head: "Your decision -- " + where_at, press: "approve",
-                     text: "The Assistant says this phase is done. Read its summary below, then Approve to " + after + ", or write what is missing and Send Back." }
+            return { app: app, head: "Your decision -- " + where_at + ", the LAST phase", press: "approve",
+                     text: "The Assistant says this phase is done. Read its summary below. Approve and Finish ends the workflow -- there is no phase after this one -- or write what is missing and Send Back to keep working on it." }
         end if
         acc = studio_ui.ai_access_now(app)
         if acc.short and contains(studio_assistant.cli_backends(), studio_ui.assistant_backend(app)) then
@@ -1368,6 +1376,65 @@ library studio_ui
         end if
         app = studio_ui._assistant_front(app, false)
         return studio_ui._set_wf_tab(app, { open: true, front: true, shown: w.list[0].id })
+    end function
+
+    ' The Workflow tab's Approve button's words: "Approve and Finish" at
+    ' the last phase's gate, so the press that ends it says so.
+    function workflow_approve_label(app)
+        sh = studio_ui._wf_shown(app)
+        if sh.ok then
+            if studio_workflow._phase_index(sh.pack, sh.inst.phase) + 1 >= count(sh.pack.phases) then
+                return { app: sh.app, label: "Approve and Finish" }
+            end if
+        end if
+        return { app: sh.app, label: "Approve" }
+    end function
+
+    ' START THE NEXT ROUND: a new workflow of the same pack, carrying the
+    ' finished one's idea, its backlog and what it built as the new one's
+    ' starting point, named "<title> (round N)".
+    function workflow_next_round(app)
+        sh = studio_ui._wf_shown(app)
+        app = sh.app
+        if not sh.ok then
+            return { app: app, action: "workflow-refused", detail: sh.why }
+        end if
+        if sh.inst.state != "done" then
+            return { app: app, action: "workflow-refused", detail: sh.inst.title + " is not finished yet" }
+        end if
+        ws = app.model.workspace
+        base = sh.inst.title
+        n = 2
+        m = match(base, "^(.*) \\(round ([0-9]+)\\)$")
+        if is_record(m) then
+            base = m.groups[0]
+            n = number(m.groups[1]) + 1
+        end if
+        names = []
+        for each x in studio_workflow.instances(app, ws.id).list
+            names = append(names, x.title)
+        end for
+        title = base + " (round " + string(n) + ")"
+        while contains(names, title)
+            n = n + 1
+            title = base + " (round " + string(n) + ")"
+        end while
+        obj = sh.inst.objective
+        built = studio_workflow.texts_of(sh.inst, "artifact")
+        if count(built) > 0 then
+            obj = trim(obj + " The last round (" + sh.inst.title + ") built: " + join(built, "; ") + ".")
+        end if
+        backlog = studio_workflow.texts_of(sh.inst, "backlog")
+        if count(backlog) > 0 then
+            obj = trim(obj + " This round starts from its backlog: " + join(backlog, "; ") + ".")
+        end if
+        c = studio_workflow.create(app, ws.id, sh.inst.pack, title, obj, "person")
+        if not c.ok then
+            return { app: c.app, action: "workflow-refused", detail: c.why }
+        end if
+        app = studio_ui._assistant_front(c.app, false)
+        app = studio_ui._set_wf_tab(app, { open: true, front: true, shown: c.id })
+        return { app: app, action: "workflow-created", detail: title }
     end function
 
     ' The tab's picker chose instance `index`.

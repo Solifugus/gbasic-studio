@@ -597,6 +597,53 @@ library studio_workflow
         return join(lines, "\n") + "\n"
     end function
 
+    ' WHAT CAME OUT of an instance, for the Finished step: each kind's
+    ' records that were not dropped (decisions are the gates themselves, so
+    ' left out), named when there are few, counted otherwise.
+    function outcome(pack, inst)
+        ' A pack names the kinds worth saying (`outcome`); else every kind.
+        kinds = pack["outcome"]
+        if not is_array(kinds) then
+            kinds = studio_workflow._kinds_in_order(pack)
+        end if
+        parts = []
+        for each k in kinds
+            if k = "decision" or is_unknown(pack.record_kinds[k]) then
+                continue
+            end if
+            texts = []
+            for each r in inst.records
+                if r.kind = k and r.status != "dropped" then
+                    t = trim(r.text)
+                    if ends_with(t, ".") then
+                        t = left(t, len(t) - 1)
+                    end if
+                    texts = append(texts, t)
+                end if
+            end for
+            if count(texts) > 0 then
+                name = default(pack.record_kinds[k]["plural"], pack.record_kinds[k].label)
+                if count(texts) <= 2 then
+                    parts = append(parts, name + ": " + join(texts, "; "))
+                else
+                    parts = append(parts, name + ": " + string(count(texts)))
+                end if
+            end if
+        end for
+        return parts
+    end function
+
+    ' The live records of one kind, their texts.
+    function texts_of(inst, kind)
+        out = []
+        for each r in inst.records
+            if r.kind = kind and r.status != "dropped" then
+                out = append(out, r.text)
+            end if
+        end for
+        return out
+    end function
+
     function _state_word(inst)
         if inst.state = "waiting" then
             return " -- waiting for your decision"

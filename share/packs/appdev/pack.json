@@ -21,6 +21,7 @@
     "decision":    { "label": "Decision", "plural": "Decisions", "statuses": ["made"] },
     "risk":        { "label": "Risk", "plural": "Risks", "statuses": ["open", "accepted", "resolved"] }
   },
+  "outcome": ["artifact", "check", "requirement", "backlog"],
   "phases": [
     {
       "id": "discovery",
@@ -57,12 +58,13 @@
       "id": "evaluation",
       "name": "Evaluation",
       "objective": "Learn from people using the scarecrow: what to keep, change, drop or explore, turned into requirements and a first backlog.",
-      "guidance": "Help the person try the scarecrow and record their reactions as feedback. Keep requests apart from approved requirements. Mark each assumption confirmed or wrong as you learn. Name conflicts, dependencies and open decisions. Draft requirements with acceptance criteria and a prioritised backlog, as proposals: the person decides the product's direction. If the idea itself turned out wrong, say so -- going back to Scarecrow is a valid outcome.",
+      "guidance": "Help the person try the scarecrow and record their reactions as feedback: only what the person said or did when trying it, never your own view of the prototype -- if they have not tried it yet, tell them how and wait. Keep requests apart from approved requirements. Mark each assumption confirmed or wrong as you learn. Name conflicts, dependencies and open decisions. Draft requirements with acceptance criteria and a prioritised backlog, as proposals: the person decides the product's direction. If the idea itself turned out wrong, say so -- going back to Scarecrow is a valid outcome.",
       "authority": "The person decides. Facilitate, draft and trace; never settle direction quietly.",
       "access": "read",
       "gate": {
         "question": "Are the direction, requirements and first backlog approved?",
         "requires": [
+          { "kind": "feedback", "min": 1, "why": "feedback from someone who tried the scarecrow" },
           { "kind": "requirement", "min": 1, "why": "at least one requirement" },
           { "kind": "backlog", "min": 1, "why": "a first backlog item" },
           { "kind": "question", "max": 0, "status": "open", "why": "no open questions" }

@@ -4224,13 +4224,14 @@ program main(args)
     app = w.app
     g = studio_ui.agent_workflow(app, "workflow_gate", { summary: "Requirements and a first backlog." })
     app = g.app
+    print "the last gate's button: " + studio_ui.workflow_approve_label(app).label
+    print next_step(app)
     r = studio_ui.workflow_decide(app, true, "")
     app = act("Approve", r)
     r = studio_ui.workflow_continue(app)
     app = act("Continue a finished workflow", r)
     print studio_ui.workflow_view(app).text
     print next_step(app)
-
     banner("kept across a relaunch")
     saved = studio.persist(app)
     app = studio.launch(home)
@@ -4269,6 +4270,19 @@ program main(args)
     print "  front: " + studio_ui.front_page(app).kind + "; the tabs stay open: " + string(studio_ui.assistant_open(app) and studio_ui.workflow_open(app))
     r = studio_ui.close_workflow(app)
     app = act("Close Workflow Tab", r)
+
+    banner("Start the Next Round")
+    r = studio_ui.workflow_pick(app, 0)
+    app = act("pick the finished one", r)
+    print next_step(app)
+    r = studio_ui.workflow_next_round(app)
+    app = act("Start the Next Round", r)
+    sh = studio_ui._wf_shown(app)
+    print "the new one: " + sh.inst.title + ", " + sh.inst.phase + ", " + sh.inst.state
+    print "its idea: " + sh.inst.objective
+    print next_step(app)
+    r = studio_ui.workflow_next_round(app)
+    app = act("Start the Next Round of an unfinished one", r)
   end if
 
   ' ---- astcodex: Codex beside Claude Code, sessions kept apart --------------

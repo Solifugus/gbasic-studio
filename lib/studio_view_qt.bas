@@ -236,13 +236,20 @@ function render_workflow(win, app)
         z = ui.set(win, p, "visible", v.waiting)
     end for
     z = ui.set(win, "wf_continue", "visible", count(v.names) > 0 and not v.waiting and not v.done)
+    z = ui.set(win, "wf_next_round", "visible", v.done)
+    al = studio_ui.workflow_approve_label(app)
+    app = al.app
+    if ui.read(win, "wf_approve", "text") != al.label then
+        z = ui.set(win, "wf_approve", "text", al.label)
+    end if
     ' THE NEXT STEP, and the button it means lit as the teaching cues light
     ' theirs.
     nx = studio_ui.workflow_next(app)
     app = nx.app
     z = ui.set(win, "wf_next_head", "text", nx.head)
     z = ui.set(win, "wf_next", "text", nx.text)
-    for each b in [{ part: "wf_continue", press: "continue" }, { part: "wf_approve", press: "approve" }]
+    for each b in [{ part: "wf_continue", press: "continue" }, { part: "wf_approve", press: "approve" },
+                   { part: "wf_next_round", press: "next-round" }]
         em = "none"
         if nx.press = b.press then
             em = "outline"

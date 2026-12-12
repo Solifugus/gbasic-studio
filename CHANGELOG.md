@@ -53,6 +53,11 @@ The release is cut when that gBASIC is published.
   Workflow tab. The tab's top line always says what to do next, and lights
   the button it means; the phases are listed with what each is for; and
   when the Assistant asks for your decision, the tab comes forward.
+- A workflow's last gate says Approve and Finish; a finished workflow
+  says what came out of it and offers Start the Next Round, which starts
+  a new one from what it built and its backlog. Evaluation needs
+  feedback from someone who tried the scarecrow before it can be
+  approved.
 - Claude Code's own commands work from the Assistant tab: `/compact`,
   `/clear`, `/context`, `/usage`, `/model sonnet`, and your own commands
   are sent exactly as typed. A model chosen with `/model` stays chosen for

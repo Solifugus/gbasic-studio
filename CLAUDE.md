@@ -730,6 +730,19 @@ and Evaluation, worked by the Assistant, to compare with plain chat.
   the Workflow tab comes forward on that instance
   (`workflow_gate_asked`); behind, the status line says which workspace
   (`ai-workflow-gate-behind`). Continue stays a press (Matthew's choice).
+- **The end said (2026-12-11).** Matthew, after Terminal BBS's
+  Evaluation: it "came to a stop but I am not sure why or what the
+  status is" -- his Approve at the last gate had finished the workflow,
+  three seconds after Codex asked, and nothing said that. Now the last
+  gate's button reads **Approve and Finish** (`workflow_approve_label`)
+  and its step says there is no phase after it; Finished lists what came
+  out (`studio_workflow.outcome`, the kinds a pack names in `outcome`)
+  and lights **Start the Next Round** (`workflow_next_round`): a new
+  instance of the pack, "<title> (round N)", its idea carrying what the
+  last built and its backlog. And Codex had drafted Evaluation's backlog
+  with "no hands-on feedback recorded yet": appdev's Evaluation gate now
+  requires a `feedback` record, and its guidance says feedback is only
+  what the person said or did. `ui_workflow`, `qtview_workflow`.
 - **A REDRAW THAT RAISED FROZE THE WINDOW (2026-12-10).** Matthew's
   Studio stopped answering clicks, then died: the Workflow picker was an
   empty list while `app.qt_wf_sig` said it was filled, so `ui.write`
