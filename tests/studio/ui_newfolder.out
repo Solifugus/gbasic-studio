@@ -21,17 +21,17 @@ nav rows=7
 selected=
 tabs=0
 -> activate new-folder-1: expand new-folder-1
--> New File: created untitled-1.bas doc-1
+-> New File: created untitled-1.gbas doc-1
 == clicking the folder first is what puts the file inside it ==
 nav rows=8
   [project] ▾ Alpha
   [dir]   ▸ docs
   [dir]   ▾ new-folder-1
-  [file]       untitled-1.bas
+  [file]       untitled-1.gbas
   [dir]   ▸ new-folder-2
   [dir]   ▸ src
   [file]     README.md
   [file]     main.bas
-selected=untitled-1.bas
+selected=untitled-1.gbas
 tabs=1
-  * doc-1 untitled-1.bas
+  * doc-1 untitled-1.gbas

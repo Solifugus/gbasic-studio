@@ -383,7 +383,7 @@ library studio_mcp
     ' Listed either way, so an agent knows what to ask for.
     function _change_tools()
         return [ { name: "new_project", tier: "local",
-                   description: "Make a new gBASIC project folder (main.bas, and a README or a git repository if asked) and add it to THIS session's workspace in gBASIC Studio, so the person sees it on the left. Use this rather than making a project folder yourself. Unless the person has Settings > Let AI Change the Workspace on, Studio asks them first and this call waits for their answer.",
+                   description: "Make a new gBASIC project folder (main.gbas, and a README or a git repository if asked) and add it to THIS session's workspace in gBASIC Studio, so the person sees it on the left. Use this rather than making a project folder yourself. Unless the person has Settings > Let AI Change the Workspace on, Studio asks them first and this call waits for their answer.",
                    schema: { type: "object",
                              properties: { name: { type: "string", description: "The project's name; its folder is a slug of it." },
                                            location: { type: "string", description: "The folder to make it in. Default: the person's Default Project Folder." },

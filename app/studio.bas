@@ -3452,7 +3452,7 @@ function on_qt_open_samples()
     if r.action = "samples-opened" then
         qt_note("project_opened", r.detail, "samples")
         rows = studio_ui.nav_rows(r.app)
-        at = studio_qt_row_index(rows, "file", "01_sections.bas")
+        at = studio_qt_row_index(rows, "file", "01_sections.gbas")
         if at >= 0 then
             o = studio_ui.activate_row(r.app, rows, at)
             r.app = o.app
@@ -6068,7 +6068,7 @@ program main(args)
             end if
         end if
         z = ui.invoke(win, qt_item("open-samples"), "press")
-        sfile = "01_sections.bas"
+        sfile = "01_sections.gbas"
         if count(args) > 3 then
             sfile = args[3]
         end if
@@ -6169,8 +6169,8 @@ program main(args)
         print "Open Samples: " + G.last_action + ", on top: " + studio_docs.active_doc(G.app.dm).display_name
         print qt_indent(join(qt_nav_cells(win), chr(10)))
 
-        print "== 01_sections.bas"
-        ed = qt_sample_open("01_sections.bas")
+        print "== 01_sections.gbas"
+        ed = qt_sample_open("01_sections.gbas")
         z = qt_sample_caret(ed, "greeting =")
         print "  " + ui.read(win, "run_section", "text")
         z = qt_sample_run()
@@ -6181,8 +6181,8 @@ program main(args)
         print "  prefix: <" + ui.read(win, "prefix_body", "text") + ">"
         print "  target: <" + ui.read(win, "target_body", "text") + ">"
 
-        print "== 02_tables.bas"
-        ed = qt_sample_open("02_tables.bas")
+        print "== 02_tables.gbas"
+        ed = qt_sample_open("02_tables.gbas")
         z = qt_sample_caret(ed, "sales = []")
         z = qt_sample_run()
         print "  tables under the section: " + join(qt_table_blocks(win), " | ")
@@ -6194,8 +6194,8 @@ program main(args)
         print "  Fetch all rows: " + went + " -- " + ui.read(G.tablewin, "grid_caption", "text")
         z = ui.close(G.tablewin)
 
-        print "== 03_errors.bas"
-        ed = qt_sample_open("03_errors.bas")
+        print "== 03_errors.gbas"
+        ed = qt_sample_open("03_errors.gbas")
         z = qt_sample_caret(ed, "print describe")
         z = qt_sample_run()
         print "  " + ui.read(win, "err_head", "text") + ": " + studio_qt_first_line(ui.read(win, "err_body", "text"))
@@ -6209,14 +6209,14 @@ program main(args)
         z = ui.invoke(win, "run_btn", "press")
         print "  Run Section: " + G.last_action + " -- " + ui.read(win, studio_shell_qt.part_status(), "text")
 
-        print "== 04_records.bas"
-        ed = qt_sample_open("04_records.bas")
+        print "== 04_records.gbas"
+        ed = qt_sample_open("04_records.gbas")
         z = qt_sample_caret(ed, "book =")
         z = qt_sample_run()
         print qt_indent(ui.read(win, "results_body", "text"))
 
-        print "== 05_branches.bas"
-        ed = qt_sample_open("05_branches.bas")
+        print "== 05_branches.gbas"
+        ed = qt_sample_open("05_branches.gbas")
         z = qt_sample_caret(ed, "print string(passing")
         z = qt_sample_run()
         print "  baseline: " + ui.read(win, "target_body", "text")
@@ -6232,8 +6232,8 @@ program main(args)
         z = ui.select(win, studio_shell_qt.part_branches(), 0)
         print "  " + G.last_action + ", and the file still says: " + string(contains(ui.read(win, ed, "text"), "threshold = 0.5"))
 
-        print "== 06_overlays.bas"
-        ed = qt_sample_open("06_overlays.bas")
+        print "== 06_overlays.gbas"
+        ed = qt_sample_open("06_overlays.gbas")
         z = qt_sample_caret(ed, "multiplier = 2")
         z = ui.write(win, studio_shell_qt.part_name_field(), "Squared")
         z = ui.select(win, studio_shell_qt.part_branches(), count(qt_branch_cells(win)) - 1)
@@ -6268,8 +6268,8 @@ program main(args)
         print "  Schema… finds: " + join(names, ", ") + " -- asked: " + ui.read(G.schemawin, "sc_asked", "text")
         z = ui.close(G.schemawin)
 
-        print "== 08_lesson.bas"
-        ed = qt_sample_open("08_lesson.bas")
+        print "== 08_lesson.gbas"
+        ed = qt_sample_open("08_lesson.gbas")
         z = ui.invoke(win, qt_item("check-lesson"), "press")
         print "  Check Lesson: " + studio_ui.action_notice(G.last_action, G.last_detail)
         z = qt_lesson_notes(ed)

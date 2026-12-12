@@ -11,6 +11,10 @@ The release is cut when that gBASIC is published.
 
 ### The editor and the window
 
+- `.gbas` is gBASIC's own extension (gBASIC 1.0). Studio recognises
+  `.gbas`, `.bas` and `.gb`, and what it makes is `.gbas`: New File, New
+  Project's `main.gbas`, and the samples.
+
 - Settings > Bigger window text, Smaller window text and Reset window text
   size: the rest of the window (panes, menus, buttons, Studio's other
   windows) gets larger or smaller, apart from the code, which keeps its own

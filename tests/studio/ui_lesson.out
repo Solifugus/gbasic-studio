@@ -108,3 +108,4 @@
   own.student.bas, Check Lesson: lesson-none: this file has no lesson markers — a lesson starts with a line like '' @exercise mean "The mean"
   own.student.bas, Export Student Edition: lesson-none: this file has no lesson markers — a lesson starts with a line like '' @exercise mean "The mean"
   student path of a.b.bas: a.b.student.bas
+  student path of stats.gbas: stats.student.gbas, of old.gb: old.student.gb

@@ -30,7 +30,7 @@ program main(args)
     "# a figure" + nl + nl +
     "{\"tool\": \"frame\", \"args\": {\"width\": 900, \"theme\": \"system\", \"zoom\": 1.15}}" + nl +
     "{\"tool\": \"open_samples\"}" + nl +
-    "{\"tool\": \"open_document\", \"args\": {\"path\": \"02_tables.bas\"}}" + nl +
+    "{\"tool\": \"open_document\", \"args\": {\"path\": \"02_tables.gbas\"}}" + nl +
     "{\"tool\": \"caret_to\", \"args\": {\"text\": \"sales = []\"}}" + nl +
     "{\"tool\": \"execute_section\"}" + nl +
     "{\"tool\": \"list_sections\"}" + nl +

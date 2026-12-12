@@ -1039,7 +1039,7 @@ function find_window()
                          [ part("field", "folder", { label: "Folder",
                                 tip: "Where to look: a path (~ and relative work), or empty for the active project." }) ],
                          [ part("field", "filters", { label: "Filters",
-                                tip: "Names to search, separated by spaces or ;  -- *.bas *.md, and !test_* to leave some out. Empty is every file." }) ] ]),
+                                tip: "Names to search, separated by spaces or ;  -- *.gbas *.md, and !test_* to leave some out. Empty is every file." }) ] ]),
                      box("row", { margin: 0, spacing: u }, [
                          part("check", "subfolders", { label: "In all sub-folders" }),
                          part("check", "hidden", { label: "In hidden folders and files" }),
@@ -1143,7 +1143,7 @@ function new_project_window(opts, license_ids)
                      ' is the behaviour that file exists to avoid. A box you
                      ' had to untick is not consent.
                      part("check", "main",
-                          { label: "main.bas — a file you can run straight away" }),
+                          { label: "main.gbas — a file you can run straight away" }),
                      part("check", "readme", { label: "README.md" }),
                      part("check", "projfile",
                           { label: ".gstudio.json — a stable id, an ignore list, an interpreter pin" }),

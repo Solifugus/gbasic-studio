@@ -15,4 +15,4 @@ pressing Create, with the window's defaults
   action=project-created, window closed=true
 -- after New Project --
   0 ▾ Project 1
-  1   main.bas
+  1   main.gbas

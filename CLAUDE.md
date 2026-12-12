@@ -608,7 +608,7 @@ over every root and the drop-down come next.
   (polled for 15 s: never viewable). So the list's scrolling on a real
   screen is a person's check; offscreen, the keys (F4 opens it; Home, End,
   arrows step through 42) are asserted. `./studio showcase <home> ""
-  01_sections.bas "" workspaces` sets up 41 workspaces and opens the list a
+  01_sections.gbas "" workspaces` sets up 41 workspaces and opens the list a
   second after the loop starts (`G.list_in`).
 - **Not yet:** Find's "all open files" still means every buffer, not this
   workspace's tabs (Matthew: leave it; a "current workspace tabs" scope is
@@ -2715,7 +2715,7 @@ and tutor notes parsed and kept, not yet given to the assistant).
 `lib/studio_lesson.bas` is the markers, the edition and the check program,
 toolkit-free; `studio_ui.check_lesson` / `export_student` / `lesson_plan` are
 what the presses mean; `ui_lesson` asserts all of it headlessly against the
-SHIPPED lesson, `share/samples/08_lesson.bas`, and `qtview_samples` performs
+SHIPPED lesson, `share/samples/08_lesson.gbas`, and `qtview_samples` performs
 its "Try this" through the window.
 
 - **Markers are found by LINE TEXT** (`' @` or `'' @` first on the line). A
@@ -4702,9 +4702,18 @@ none of them is about SQL.
   the gutter. `studio_ui.is_gbasic` gates the refresh; an unrefreshed state is
   valid and empty, which is the truth. `run_section` refuses first, by NAME
   (`not-gbasic`), before deriving anything.
-- `studio_ui.gbasic_suffixes` is `.bas` / `.gb` — the extensions gBASIC's own
-  syntax definition claims, so "is this gBASIC" has one answer and not two
-  that drift. Suffix and case-insensitive: `notes.bas.txt`
+- `studio_ui.gbasic_suffixes` is `.gbas` / `.bas` / `.gb` — the extensions
+  gBASIC's own syntax definition claims, so "is this gBASIC" has one answer
+  and not two that drift. **`.gbas` is gBASIC's own since 2026-12-12**
+  (Matthew, for 1.0; gBASIC's `include/source_ext.h`): `.bas` is shared
+  with VB, QB64 and FreeBASIC, and is still read for good. What Studio
+  MAKES is `.gbas` (`gbasic_ext`, `main_file`): New File's `untitled-N`,
+  New Project's `main.gbas`, and the samples (renamed; a home that already
+  has its copies keeps them, being copied once). A student edition keeps
+  its lesson's extension. Studio's OWN source stays `.bas` until a gBASIC
+  whose loader finds `.gbas` libraries is the floor (measured: 0.12.0 runs
+  a `.gbas` program and does not find `load util` in `util.gbas`), and so
+  do its internal scratch programs. Suffix and case-insensitive: `notes.bas.txt`
   and `dialect.basic` are the two ways a looser check goes wrong, and
   `README.BAS` is still gBASIC.
 - **Studio decides every editor's language** (`studio_ui.highlight_language`):

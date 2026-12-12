@@ -44,7 +44,7 @@
   | # recorded by ./studio mcp -- replay with: ./studio shoot <this file> <out-dir>
   | {"tool":"frame","args":{"width":1200,"height":800,"theme":"dark","zoom":1,"whitespace":false}}
   | {"tool":"open_samples"}
-  | {"tool":"open_document","args":{"path":"02_tables.bas"}}
+  | {"tool":"open_document","args":{"path":"02_tables.gbas"}}
   | {"tool":"caret_to","args":{"text":"sales = []"}}
   | {"tool":"execute_section"}
   | # save_document was called here; a figure does not change the project, so it is left out

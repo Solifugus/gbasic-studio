@@ -3,7 +3,7 @@
 # layout and the fonts, so the runner masks it; a whole window's is asserted.
 {"tool": "frame", "args": {"width": 1000, "height": 700, "theme": "dark", "whitespace": true}}
 {"tool": "open_samples"}
-{"tool": "open_document", "args": {"path": "02_tables.bas"}}
+{"tool": "open_document", "args": {"path": "02_tables.gbas"}}
 {"tool": "caret_to", "args": {"text": "sales = []"}}
 {"tool": "execute_section"}
 {"tool": "section_at_cursor"}

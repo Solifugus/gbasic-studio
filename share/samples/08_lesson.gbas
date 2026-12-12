@@ -16,7 +16,7 @@
 ' Try this:
 '   1. Lesson > Check Lesson. A note appears under each exercise: the
 '      solution passes its checks, and the student edition still fails them.
-'   2. Lesson > Export Student Edition. 08_lesson.student.bas opens: the
+'   2. Lesson > Export Student Edition. 08_lesson.student.gbas opens: the
 '      solutions are replaced by starter code, and the private checks are
 '      not in it at all.
 '   3. In the student edition, Lesson > Check Lesson. Nothing is done yet.

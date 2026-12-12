@@ -3,5 +3,5 @@
 # (share/org.kde.syntax-highlighting/themes/studio-print.theme).
 {"tool": "frame", "args": {"width": 1000, "height": 700, "theme": "print"}}
 {"tool": "open_samples"}
-{"tool": "open_document", "args": {"path": "03_errors.bas"}}
+{"tool": "open_document", "args": {"path": "03_errors.gbas"}}
 {"tool": "capture", "args": {"part": "editor", "file": "part-editor.png", "scale": 1}}

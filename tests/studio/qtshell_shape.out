@@ -252,7 +252,7 @@ window studio
   /studio/mi_export_measured                          label=Export as Measured Program tip=Run the whole file twice, alone in an empty folder, and write it beside itself as one measured-program block with its output and exit status, which the book's check-measured.py re-runs against its pinned gBASIC. The block opens in a tab.
   /studio/mi_find                                     label=Find… shortcut=Ctrl+F tip=Open Find and Replace, with the selected text to find. Normal, Extended (\n, \t, \x41) or Regular expression.
   /studio/mi_replace                                  label=Replace… shortcut=Ctrl+H tip=Open Find and Replace with the caret in Replace with. Every replace is one step Ctrl+Z takes back.
-  /studio/mi_find_in_files                            label=Find in Files… shortcut=Ctrl+Shift+F tip=Open Find and Replace at the folder: search every file under it (the project when it is empty), with filters like *.bas !test_*.
+  /studio/mi_find_in_files                            label=Find in Files… shortcut=Ctrl+Shift+F tip=Open Find and Replace at the folder: search every file under it (the project when it is empty), with filters like *.gbas !test_*.
   /studio/mi_find_next                                label=Find Next shortcut=F3 tip=Find the next match of the last search, without the window.
   /studio/mi_find_prev                                label=Find Previous shortcut=Shift+F3 tip=Find the previous match of the last search, without the window.
   /studio/mi_clear_marks                              label=Clear Marks tip=Take away the highlights Mark All put on the editor.

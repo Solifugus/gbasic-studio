@@ -4,7 +4,7 @@
 # gBASIC's `theme:` cannot yet replace (see studio_style.print_palette).
 {"tool": "frame", "args": {"width": 1000, "height": 700, "theme": "print"}}
 {"tool": "open_samples"}
-{"tool": "open_document", "args": {"path": "02_tables.bas"}}
+{"tool": "open_document", "args": {"path": "02_tables.gbas"}}
 {"tool": "capture", "args": {"part": "files", "file": "part-files.png", "scale": 1}}
 {"tool": "capture", "args": {"part": "toolbar", "file": "part-toolbar.png", "scale": 1}}
 {"tool": "open_window", "args": {"window": "newproject"}}

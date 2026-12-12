@@ -27,7 +27,7 @@
   asked: true
   Allow -- add_folder beta into A, with B in front: {"added":"<beta>","workspace":"A"}
   asked: An AI session in workspace "A" wants to make a new project, "Gamma", in <home>/made, and add it to that workspace.
-  Always Allow -- new_project Gamma: true, into A, Gamma — main.bas
+  Always Allow -- new_project Gamma: true, into A, Gamma — main.gbas
   new_project with no name: refused: give the project a name
 -- a workflow, through the bridge (its change already allowed) --
   propose_workflow: {"created":"wf-1","title":"Guess the Animal","workspace":"A","next":"call workflow to read its first phase, and begin"}

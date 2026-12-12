@@ -3,7 +3,7 @@
   "templates": [
     {
       "id": "project.main",
-      "name": "main.bas",
+      "name": "main.gbas",
       "description": "The runnable starting point New Project writes",
       "fields": [
         { "name": "project", "label": "Project name", "required": true }

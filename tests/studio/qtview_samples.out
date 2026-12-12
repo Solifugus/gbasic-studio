@@ -1,16 +1,16 @@
-Open Samples: samples-opened, on top: 01_sections.bas
+Open Samples: samples-opened, on top: 01_sections.gbas
   0 ▾ Studio samples
   1   .gstudio.json
-  1   01_sections.bas
-  1   02_tables.bas
-  1   03_errors.bas
-  1   04_records.bas
-  1   05_branches.bas
-  1   06_overlays.bas
+  1   01_sections.gbas
+  1   02_tables.gbas
+  1   03_errors.gbas
+  1   04_records.gbas
+  1   05_branches.gbas
+  1   06_overlays.gbas
   1   07_sql.sql
-  1   08_lesson.bas
+  1   08_lesson.gbas
   1   README.md
-== 01_sections.bas
+== 01_sections.gbas
   section: sec-1 statements
   target: <hello from section one
 >
@@ -19,18 +19,18 @@ Open Samples: samples-opened, on top: 01_sections.bas
 >
   target: <HELLO FROM SECTION ONE!
 >
-== 02_tables.bas
+== 02_tables.gbas
   tables under the section: res-sec-1-sales | res-sec-1-summary
   sales: 50 of 1200 rows (sampled — the run that made them has ended)
   in the order the run made them: 1
   Fetch all rows: ran -- sales: 1200 rows
-== 03_errors.bas
+== 03_errors.gbas
   Errors (1): target [sec-3] 23:32  undefined function: count_of -- no function, library function or builtin of that name is in scope at this call (has_builtin("count_of") asks without raising)
   the failing line in the file: 23
   step 3, the then deleted: a syntax error is marked before anything runs
   marked: [17] (the if is line 17)
   Run Section: refused -- will not run it — the document does not parse; fix the errors first
-== 04_records.bas
+== 04_records.gbas
   Results — sec-1  (1 run(s))
   latest: res-1  finished exit 0  at 1969-12-31 19:16:40  0s
     output: <the oldest is The Art of Computer Programming (1968)>
@@ -55,7 +55,7 @@ Open Samples: samples-opened, on top: 01_sections.bas
           Structure and Interpretation | 1985 | 657
           The Art of Computer Programming | 1968 | 672
           Compilers | 1986 | 796
-== 05_branches.bas
+== 05_branches.gbas
   baseline: 4 of 5 pass at 0.5
 
   branched -- branch: Strict
@@ -63,7 +63,7 @@ Open Samples: samples-opened, on top: 01_sections.bas
   on Strict: 1 of 5 pass at 0.9
 
   baseline, and the file still says: true
-== 06_overlays.bas
+== 06_overlays.gbas
   branched
   overlay-began
   overlay-saved
@@ -79,13 +79,13 @@ Open Samples: samples-opened, on top: 01_sections.bas
   Run All: ran
   tables under the select: res-sec-4-rows
   Schema… finds: planets -- asked: pragma table_info("planets")
-== 08_lesson.bas
+== 08_lesson.gbas
   Check Lesson: checked 3 exercise(s): the solutions pass 3 of 3, and none is already done in the student edition
     line 54: **Solution passes** its 3 check(s). The student edition fails 2 of its 2 public check(s), as it should until the student does the exercise.
     line 84: **Solution passes** its 3 check(s). The student edition fails 2 of its 2 public check(s), as it should until the student does the exercise.
     line 113: **Solution passes** its 2 check(s). The student edition fails 1 of its 1 public check(s), as it should until the student does the exercise.
-  Export Student Edition: wrote 08_lesson.student.bas with 3 exercise(s); no solution or private check is in it
-  the active tab: 08_lesson.student.bas; a solution line in it: false; a private check in it: false
+  Export Student Edition: wrote 08_lesson.student.gbas with 3 exercise(s); no solution or private check is in it
+  the active tab: 08_lesson.student.gbas; a solution line in it: false; a private check in it: false
   Check Lesson there: 0 of 3 exercise(s) done — the notes are under each exercise
   average written, checked again: 1 of 3 exercise(s) done — the notes are under each exercise
     line 41: **Done.** The mean: all 2 check(s) pass.

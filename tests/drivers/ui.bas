@@ -2348,7 +2348,7 @@ program main(args)
   end if
 
   if mode = "lesson" then
-    lesson_src = read_file_text(env("GBASIC_STUDIO_SHARE") + "/samples/08_lesson.bas")
+    lesson_src = read_file_text(env("GBASIC_STUDIO_SHARE") + "/samples/08_lesson.gbas")
     lf{file} = projdir + "/lesson.bas"
     write(lf, lesson_src)
 
@@ -2496,6 +2496,7 @@ program main(args)
     print "  own.student.bas untouched: " + string(read_file_text(projdir + "/own.student.bas") = "' mine\n")
     app = open_and_lesson(app, "own.student.bas")
     print "  student path of a.b.bas: " + studio_ui._leaf(studio_ui.student_path("/x/a.b.bas"))
+    print "  student path of stats.gbas: " + studio_ui._leaf(studio_ui.student_path("/x/stats.gbas")) + ", of old.gb: " + studio_ui._leaf(studio_ui.student_path("/x/old.gb"))
   end if
 
   if mode = "measured" then
@@ -3106,8 +3107,8 @@ program main(args)
     app = act("Create", r)
     show(app)
     print "on disk: " + join(dirlist(where + "/my-thing"), " ")
-    print "-- main.bas --"
-    print read_file_text(where + "/my-thing/main.bas")
+    print "-- main.gbas --"
+    print read_file_text(where + "/my-thing/main.gbas")
     print "-- README.md --"
     print read_file_text(where + "/my-thing/README.md")
     print "-- LICENSE, first three lines --"
@@ -5814,7 +5815,10 @@ program main(args)
     print "-- what counts as gBASIC --"
     ' The suffixes are gbasic.lang's own globs, so the thing Studio runs and the
     ' thing the editor highlights cannot drift apart.
+    print "  main.gbas       -> " + studio_ui.is_gbasic("main.gbas")
     print "  main.bas        -> " + studio_ui.is_gbasic("main.bas")
+    print "  OLD.GBAS        -> " + studio_ui.is_gbasic("OLD.GBAS")
+    print "  what Studio makes: " + studio_ui.gbasic_ext() + ", New Project's file: " + studio_ui.main_file()
     print "  lib/thing.gb    -> " + studio_ui.is_gbasic("lib/thing.gb")
     ' Case-insensitive: the only thing a case-sensitive check would decide is
     ' whether Studio can run README.BAS, and it can.

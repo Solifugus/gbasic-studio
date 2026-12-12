@@ -1,5 +1,8 @@
 -- what counts as gBASIC --
+  main.gbas       -> true
   main.bas        -> true
+  OLD.GBAS        -> true
+  what Studio makes: .gbas, New Project's file: main.gbas
   lib/thing.gb    -> true
   SHOUT.BAS       -> true
   README.md       -> false
@@ -12,7 +15,7 @@ heading: Errors
 errors:  <(none)>
 gutter:  error marks= section marks=
 -> Run: not-gbasic
-   status: NOTES.md is not a gBASIC or SQL file — Run Section needs .bas, .gb or .sql
+   status: NOTES.md is not a gBASIC or SQL file — Run Section needs .gbas, .bas, .gb or .sql
 == editing and saving one works exactly as before ==
 dirty=1
 save: saved dirty=0

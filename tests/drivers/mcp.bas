@@ -95,7 +95,7 @@ program main(args)
     print "== a session, recorded and handed back as a script"
     steps = []
     for each st in [{ t: "list_sections", a: {} }, { t: "open_samples", a: {} },
-                    { t: "open_document", a: { path: "02_tables.bas" } },
+                    { t: "open_document", a: { path: "02_tables.gbas" } },
                     { t: "caret_to", a: { text: "sales = []" } },
                     { t: "execute_section", a: {} }, { t: "run_state", a: {} },
                     { t: "save_document", a: {} }, { t: "shot_script", a: {} },

@@ -421,8 +421,21 @@ library studio_ui
     ' The suffixes are the `globs` of `gbasic.lang` (`*.bas;*.gb`), which is the
     ' file the EDITOR highlights from — so "is this gBASIC" has one answer here
     ' and not two that can drift apart.
+    ' `.gbas` IS gBASIC's OWN since 2026-12-12 (Matthew's ruling, for 1.0):
+    ' `.bas` is shared with VB, QB64 and FreeBASIC. `.bas` is still read for
+    ' good, and `.gb` still runs; what Studio MAKES is `.gbas`
+    ' (`gbasic_ext`), as gBASIC's loader prefers it (its source_ext.h).
     function gbasic_suffixes()
-        return [".bas", ".gb"]
+        return [".gbas", ".bas", ".gb"]
+    end function
+
+    function gbasic_ext()
+        return ".gbas"
+    end function
+
+    ' The file New Project writes and opens.
+    function main_file()
+        return "main" + studio_ui.gbasic_ext()
     end function
 
     ' WHICH SYNTAX DEFINITION AN EDITOR HIGHLIGHTS WITH, by NAME -- a Qt
@@ -2673,7 +2686,7 @@ library studio_ui
             if not one.ok then
                 return studio_ui._plan_no("no-template", one.why)
             end if
-            files = append(files, { name: "main.bas", text: one.text })
+            files = append(files, { name: studio_ui.main_file(), text: one.text })
         end if
         if opts.readme then
             rid = "project.readme"
@@ -2826,8 +2839,8 @@ library studio_ui
         ws = studio_model.set_selected_path(ws, plan.path)
         app = studio.set_workspace(app, ws)
         ' The file to start in, open in a tab.
-        if contains(made, "main.bas") then
-            o = studio.open_file(app, proj.id, plan.path + "/main.bas")
+        if contains(made, studio_ui.main_file()) then
+            o = studio.open_file(app, proj.id, plan.path + "/" + studio_ui.main_file())
             app = o.app
         end if
         if own then
@@ -2916,7 +2929,7 @@ library studio_ui
     ' name that is free rather than one that is next means a New File can never
     ' silently truncate a file the user made outside Studio.
     function next_untitled(dir)
-        return studio_ui._free_name(dir, "untitled-", ".bas")
+        return studio_ui._free_name(dir, "untitled-", studio_ui.gbasic_ext())
     end function
 
     function next_folder_name(dir)
@@ -5413,7 +5426,7 @@ library studio_ui
             return "Open Find and Replace with the caret in Replace with. Every replace is one step Ctrl+Z takes back."
         end if
         if action = "find-in-files" then
-            return "Open Find and Replace at the folder: search every file under it (the project when it is empty), with filters like *.bas !test_*."
+            return "Open Find and Replace at the folder: search every file under it (the project when it is empty), with filters like *.gbas !test_*."
         end if
         if action = "find-next" then
             return "Find the next match of the last search, without the window."
@@ -5900,7 +5913,7 @@ library studio_ui
     ' noise over something the user can already see.
     function action_notice(action, detail)
         if action = "samples-opened" then
-            return "opened the samples — start with 01_sections.bas"
+            return "opened the samples — start with 01_sections.gbas"
         end if
         if action = "no-samples" then
             return "the samples are not where Studio looks for them (" + detail + ")"
@@ -5961,7 +5974,7 @@ library studio_ui
         ' the button. Studio opens supporting files on purpose; it just cannot
         ' run them.
         if action = "not-gbasic" then
-            return leaf + " is not a gBASIC or SQL file — Run Section needs .bas, .gb or .sql"
+            return leaf + " is not a gBASIC or SQL file — Run Section needs .gbas, .bas, .gb or .sql"
         end if
         if action = "not-empty" then
             return leaf + " is not empty — empty it first"
@@ -6977,9 +6990,9 @@ library studio_ui
     ' directory listing to walk, and a list makes the shipped set a visible
     ' edit. `samples_listed` in the runner checks it against the directory.
     function sample_files()
-        return [".gstudio.json", "README.md", "01_sections.bas", "02_tables.bas",
-                "03_errors.bas", "04_records.bas", "05_branches.bas",
-                "06_overlays.bas", "07_sql.sql", "08_lesson.bas"]
+        return [".gstudio.json", "README.md", "01_sections.gbas", "02_tables.gbas",
+                "03_errors.gbas", "04_records.gbas", "05_branches.gbas",
+                "06_overlays.gbas", "07_sql.sql", "08_lesson.gbas"]
     end function
 
     function samples_dir()
@@ -11457,9 +11470,19 @@ library studio_ui
         return 10
     end function
 
+    ' Beside the lesson, in the lesson's own extension: `stats.gbas` gives
+    ' `stats.student.gbas`, a `.bas` one `.student.bas`.
     function student_path(path)
         p = studio_ui.export_path(path)
-        return left(p, len(p) - 3) + ".student.bas"
+        leaf = studio_ui._leaf(path)
+        ext = studio_ui.gbasic_ext()
+        for each e in studio_ui.gbasic_suffixes()
+            if ends_with(lower(leaf), e) then
+                ext = right(leaf, len(e))
+                break
+            end if
+        end for
+        return left(p, len(p) - 3) + ".student" + ext
     end function
 
     ' The interpreter a run of this document uses: the project's pin, else
